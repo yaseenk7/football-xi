@@ -1821,6 +1821,7 @@ function startDraft(){
   state.draftFriendly = (state.setupFriendly && state.friendlyDraft) ? state.friendlyDraft.cid : null;
   state.setupFriendly = false;
   state.draftRanked = !!state.ranked && !state.draftFriendly;
+  state.draftUsed = false;
   state.rerollsLeft = DIFFICULTIES[state.difficulty].rerolls;
   state.draftedCount = 0;
   state.currentSquad = null;
@@ -1925,7 +1926,7 @@ function restoreRankedXI(){
     if(!o || !Array.isArray(o.slots) || o.slots.length!==11) return;
     if(!o.slots.every(function(s){ return s.player && s.player.n && Array.isArray(s.player.pos) && typeof s.player.career==="number"; })) return;
     state.slots = o.slots; state.formation = o.formation || state.formation; state.teamName = o.teamName || "";
-    state.draftedCount = 11; state.draftRanked = true; state.showRatings = true; state.ratingMode = "career";
+    state.draftedCount = 11; state.draftRanked = true; state.draftUsed = false; state.showRatings = true; state.ratingMode = "career";
     state.usedNames = {}; o.slots.forEach(function(s){ state.usedNames[s.player.n] = true; });
   }catch(e){}
 }
@@ -2024,9 +2025,9 @@ function renderHome(root){
       '<button class="mode-card" data-action="go-match">'+
         '<span class="mc-icon">🏟️</span>'+
         '<h3>Match Day</h3>'+
-        '<p>Ranked matches against random clubs from across the years, from classic squads to this season\'s top teams. The full 90 minutes takes about 15 seconds, and the result comes from your players\' ratings.</p>'+
+        '<p>Ranked: draft a brand-new XI for every match, then take on a club\'s all-time XI, every player at his peak. The full 90 minutes takes about 15 seconds.</p>'+
         '<span class="mc-cta">'+(matchSrc ? 'Play a match →' : 'Start a ranked draft →')+'</span>'+
-        '<span class="mc-stat">'+(matchSrc==="mysquad" ? 'Using My Squad' : matchSrc==="draft" ? 'Using your ranked draft XI' : 'Ranked draft: you only pick the formation')+'</span>'+
+        '<span class="mc-stat">'+(matchSrc==="draft" ? 'Your new XI is ready for its match' : 'One draft, one match: you only pick the formation')+'</span>'+
       '</button>'+
       '<button class="mode-card" data-action="go-record">'+
         '<span class="mc-icon">📊</span>'+
@@ -2487,7 +2488,7 @@ function renderComplete(root){
         '<div class="breakdown-row">'+breakdown+'</div>'+
         '<div class="complete-actions">'+
           (state.showRatings ? "" : '<button class="btn btn-primary" data-action="reveal">Reveal Ratings</button>')+
-          (state.draftRanked ? pendingPlayButton()+'<button class="btn btn-primary" data-action="go-match" data-source="draft">⚽ Play a Match</button>' : '<button class="btn" data-action="go-ranked">🏟️ Ranked Match Day draft</button>')+
+          (state.draftRanked && !state.draftUsed ? pendingPlayButton()+'<button class="btn btn-primary" data-action="go-match" data-source="draft">⚽ Play a Match</button>' : '<button class="btn" data-action="go-ranked">🏟️ Ranked Match Day draft</button>')+
           '<button class="btn btn-primary" data-action="enter-ucl" data-source="draft">🏆 Enter the Champions League</button>'+
           '<button class="btn" data-action="restart">New Draft</button>'+
         '</div>'+
@@ -2905,7 +2906,7 @@ function renderMySquad(root){
       '<div class="ob-label">Team Overall</div>'+
       '<div class="ob-num num" style="'+(overallTier?("color:"+overallTier.color+";"):"")+'">'+(filledCount?overall:"—")+'</div>'+
       '<div class="ob-sub">'+obSub+'</div>'+
-      (filledCount===11 ? '<div class="ucl-actions" style="margin-top:16px;">'+pendingPlayButton()+'<button class="btn btn-primary" data-action="go-match" data-source="mysquad">⚽ Play a Match</button><button class="btn btn-primary" data-action="enter-ucl" data-source="mysquad">🏆 Enter the Champions League</button></div>' : "")+
+      (filledCount===11 ? '<div class="ucl-actions" style="margin-top:16px;">'+'<button class="btn btn-primary" data-action="enter-ucl" data-source="mysquad">🏆 Enter the Champions League</button></div>' : "")+
     '</div>';
 
   app.innerHTML =
@@ -3044,34 +3045,34 @@ function clubMatchTeam(club){
 }
 function clubTeams(){
   if(!_clubTeams){
-    /* Opponents come from every era: this season's top clubs plus every
-       historic squad in the draft, each rated on its Career Seasons ratings. */
-    _clubTeams = CURRENT_CLUBS.map(function(cc){
-      var t = clubMatchTeam(clubPackInfo(cc.club));
-      t.name = cc.club+" 2026-27";
-      t.league = cc.league;
+    /* Ranked opponents are each club's all-time best XI, every player at his peak. */
+    _clubTeams = PRIME_XIS.map(function(c){
+      var t = clubMatchTeam({club:c.club, crest:c.crest, color:c.color,
+        players:c.xi.map(function(p, i){ return {n:p[0], pos:[PRIME_POS[i]], rating:p[1]}; })});
+      t.name = c.club+" · All-time XI";
+      t.league = c.league;
       t.ovr = Math.round(teamStrength(t).ovr);
       return t;
-    }).concat(SQUADS.map(function(sq){
-      var t = clubMatchTeam({club:sq.club+" "+sq.years, crest:sq.crest, color:sq.color,
-        players:sq.players.map(function(p){ return {n:p.n, pos:p.pos, rating:p.career}; })});
-      t.league = sq.league || "Europe";
-      t.ovr = Math.round(teamStrength(t).ovr);
-      return t;
-    }));
+    });
   }
   return _clubTeams;
 }
 
+/* Ranked: one brand-new ranked draft plays exactly one match. My Squad never
+   plays ranked (it would be the same team every time). */
 function matchSourceAvailable(){
+  if(state.draftRanked && !state.draftUsed && state.slots.length && state.draftedCount>=state.slots.length) return "draft";
+  return null;
+}
+/* Offline friendlies (XI codes) can still use your ranked XI or My Squad. */
+function friendSourceAvailable(){
   if(state.draftRanked && state.slots.length && state.draftedCount>=state.slots.length) return "draft";
   if(mySquadFilled().length===11) return "mysquad";
   return null;
 }
 
 function goMatch(source){
-  if(source==="draft" && !state.draftRanked) source = null;
-  if(source!=="mysquad" && source!=="draft") source = matchSourceAvailable();
+  source = matchSourceAvailable();
   if(!source){ goRankedSetup(); return; }
   if(source==="draft") state.showRatings = true;
   state.match = {source:source, you:yourMatchTeam(source), opp:null, len:(state.match && !state.match.friend && state.match.len) || 15, seed:0, autoplay:false, recorded:false};
@@ -3080,7 +3081,7 @@ function goMatch(source){
   render();
 }
 function exitMatch(){
-  state.screen = (state.match && state.match.friend) ? "friends" : (state.match && state.match.source==="mysquad") ? "mysquad" : "complete";
+  state.screen = (state.match && state.match.friend) ? "friends" : state.draftUsed ? "home" : "complete";
   render();
 }
 
@@ -3298,7 +3299,7 @@ function finishMatch(v){
     '<p class="mft num">'+sc[0]+' – '+sc[1]+'</p>'+
     mBarRows([["Possession",Math.round(st.poss[0]/P*100),Math.round(st.poss[1]/P*100),"%"],["Shots",st.sh[0],st.sh[1]],["On target",st.ot[0],st.ot[1]]], v.cols)+
     '<div class="mpotm"><small>Player of the match</small><b>'+esc(teams[best.k].players[best.i].n)+'</b> · '+esc(why)+'</div>'+(state.match && state.match.rankLine || '')+
-    '<div class="mres-actions">'+(state.match && state.match.online ? '<button class="btn btn-primary" data-action="online-rematch">Play them again</button>' : '<button class="btn btn-primary" data-action="match-rematch">Next match</button>')+'<button class="btn" data-action="match-replay">Watch again</button>'+(state.match && state.match.friend ? '<button class="btn" data-action="go-friends">Friends</button>' : '<button class="btn" data-action="go-record">Rank &amp; record</button>')+'<button class="btn" data-action="match-copy">Copy result</button></div>';
+    '<div class="mres-actions">'+(state.match && state.match.online ? '<button class="btn btn-primary" data-action="online-rematch">Play them again</button>' : state.match && state.match.friend ? '<button class="btn btn-primary" data-action="match-rematch">Next match</button>' : '<button class="btn btn-primary" data-action="go-ranked">Draft your next XI</button>')+'<button class="btn" data-action="match-replay">Watch again</button>'+(state.match && state.match.friend ? '<button class="btn" data-action="go-friends">Friends</button>' : '<button class="btn" data-action="go-record">Rank &amp; record</button>')+'<button class="btn" data-action="match-copy">Copy result</button></div>';
   box.classList.remove("hidden");
 }
 function copyMatchResult(btn){
@@ -3397,6 +3398,42 @@ function matchFrame(v, now){
   }
 }
 
+/* ---------- Ranked opponents: every club's all-time best XI ----------
+   Each player is rated at his peak. Order: GK, RB, CB, CB, LB, CDM, CM, CAM, RW, ST, LW. */
+var PRIME_XIS = [
+  {club:"Arsenal", crest:"ARS", color:"#ef0107", league:"Premier League", xi:[["David Seaman",90],["Lee Dixon",87],["Tony Adams",92],["Sol Campbell",94],["Ashley Cole",94],["Patrick Vieira",95],["Cesc Fàbregas",91],["Dennis Bergkamp",95],["Freddie Ljungberg",91],["Thierry Henry",98],["Robert Pirès",94]]},
+  {club:"Manchester City", crest:"MCI", color:"#6cabdd", league:"Premier League", xi:[["Ederson",94],["Kyle Walker",89],["Vincent Kompany",92],["Rúben Dias",92],["João Cancelo",91],["Rodri",95],["Kevin De Bruyne",96],["David Silva",94],["Riyad Mahrez",92],["Erling Haaland",96],["Raheem Sterling",94]]},
+  {club:"Liverpool", crest:"LIV", color:"#c8102e", league:"Premier League", xi:[["Alisson Becker",92],["Trent Alexander-Arnold",90],["Virgil van Dijk",94],["Jamie Carragher",91],["Andrew Robertson",89],["Xabi Alonso",95],["Steven Gerrard",97],["Kenny Dalglish",94],["Mohamed Salah",95],["Luis Suárez",94],["Sadio Mané",92]]},
+  {club:"Chelsea", crest:"CHE", color:"#034694", league:"Premier League", xi:[["Petr Čech",93],["César Azpilicueta",88],["John Terry",93],["Ricardo Carvalho",94],["Ashley Cole",94],["Claude Makélélé",94],["N'Golo Kanté",95],["Frank Lampard",93],["Arjen Robben",95],["Didier Drogba",93],["Eden Hazard",94]]},
+  {club:"Manchester United", crest:"MUN", color:"#da020e", league:"Premier League", xi:[["Peter Schmeichel",95],["Gary Neville",89],["Rio Ferdinand",93],["Nemanja Vidić",92],["Patrice Evra",89],["Roy Keane",95],["Paul Scholes",95],["Eric Cantona",93],["David Beckham",95],["Wayne Rooney",93],["Cristiano Ronaldo",99]]},
+  {club:"Tottenham Hotspur", crest:"TOT", color:"#132257", league:"Premier League", xi:[["Hugo Lloris",88],["Kyle Walker",87],["Ledley King",89],["Jan Vertonghen",88],["Danny Rose",84],["Mousa Dembélé",87],["Luka Modrić",94],["Christian Eriksen",88],["Gareth Bale",94],["Harry Kane",93],["Son Heung-min",89]]},
+  {club:"Newcastle United", crest:"NEW", color:"#241f20", league:"Premier League", xi:[["Shay Given",86],["Kieran Trippier",84],["Fabricio Coloccini",84],["Philippe Albert",84],["John Beresford",82],["Bruno Guimarães",86],["Gary Speed",85],["Peter Beardsley",89],["Nolberto Solano",84],["Alan Shearer",93],["David Ginola",88]]},
+  {club:"Leeds United", crest:"LEE", color:"#ffcd00", league:"Premier League", xi:[["Nigel Martyn",85],["Gary Kelly",82],["Rio Ferdinand",93],["Jack Charlton",88],["Terry Cooper",85],["Billy Bremner",90],["Johnny Giles",89],["Gordon Strachan",87],["Peter Lorimer",87],["Mark Viduka",87],["Harry Kewell",89]]},
+  {club:"Barcelona", crest:"BAR", color:"#a50044", league:"La Liga", xi:[["Marc-André ter Stegen",90],["Dani Alves",94],["Carles Puyol",95],["Gerard Piqué",92],["Jordi Alba",89],["Sergio Busquets",92],["Xavi",95],["Andrés Iniesta",96],["Lionel Messi",99],["Luis Suárez",94],["Ronaldinho",98]]},
+  {club:"Real Madrid", crest:"RMA", color:"#1a2341", league:"La Liga", xi:[["Iker Casillas",95],["Dani Carvajal",90],["Sergio Ramos",94],["Fernando Hierro",94],["Roberto Carlos",95],["Fernando Redondo",95],["Luka Modrić",94],["Zinedine Zidane",98],["Luís Figo",95],["Alfredo Di Stéfano",96],["Cristiano Ronaldo",99]]},
+  {club:"Atlético Madrid", crest:"ATM", color:"#cb3524", league:"La Liga", xi:[["Jan Oblak",91],["Juanfran",85],["Diego Godín",90],["João Miranda",86],["Filipe Luís",87],["Diego Simeone",86],["Koke",86],["Antoine Griezmann",91],["Arda Turan",85],["Fernando Torres",91],["Sergio Agüero",93]]},
+  {club:"Sevilla", crest:"SEV", color:"#d4001f", league:"La Liga", xi:[["Yassine Bounou",86],["Dani Alves",94],["Jules Koundé",85],["Diego Carlos",83],["Sergio Escudero",80],["Steven N'Zonzi",83],["Ivan Rakitić",89],["Éver Banega",85],["Jesús Navas",86],["Frédéric Kanouté",87],["José Antonio Reyes",84]]},
+  {club:"Athletic Club", crest:"ATH", color:"#ee2523", league:"La Liga", xi:[["Andoni Zubizarreta",89],["Andoni Iraola",84],["Aymeric Laporte",88],["Andoni Goikoetxea",85],["Asier del Horno",83],["Javi Martínez",90],["Ander Herrera",85],["Julen Guerrero",87],["Iñaki Williams",82],["Aritz Aduriz",86],["Nico Williams",86]]},
+  {club:"Bayern Munich", crest:"FCB", color:"#dc052d", league:"Bundesliga", xi:[["Manuel Neuer",96],["Philipp Lahm",95],["Franz Beckenbauer",96],["Jérôme Boateng",91],["David Alaba",92],["Bastian Schweinsteiger",94],["Lothar Matthäus",95],["Thomas Müller",94],["Arjen Robben",95],["Gerd Müller",96],["Franck Ribéry",95]]},
+  {club:"Borussia Dortmund", crest:"BVB", color:"#fde100", league:"Bundesliga", xi:[["Roman Weidenfeller",85],["Łukasz Piszczek",86],["Mats Hummels",91],["Jürgen Kohler",89],["Raphaël Guerreiro",85],["Matthias Sammer",92],["İlkay Gündoğan",90],["Marco Reus",91],["Jadon Sancho",88],["Robert Lewandowski",96],["Mario Götze",89]]},
+  {club:"Bayer Leverkusen", crest:"B04", color:"#e32221", league:"Bundesliga", xi:[["René Adler",85],["Jeremie Frimpong",86],["Lúcio",92],["Jonathan Tah",85],["Alejandro Grimaldo",86],["Granit Xhaka",87],["Michael Ballack",93],["Florian Wirtz",90],["Bernd Schneider",87],["Ulf Kirsten",89],["Zé Roberto",87]]},
+  {club:"RB Leipzig", crest:"RBL", color:"#dd0741", league:"Bundesliga", xi:[["Péter Gulácsi",85],["Lukas Klostermann",80],["Dayot Upamecano",85],["Ibrahima Konaté",85],["Joško Gvardiol",86],["Kevin Kampl",82],["Naby Keïta",86],["Christopher Nkunku",88],["Dani Olmo",86],["Timo Werner",87],["Emil Forsberg",85]]},
+  {club:"Juventus", crest:"JUV", color:"#1a1a1a", league:"Serie A", xi:[["Gianluigi Buffon",97],["Lilian Thuram",93],["Fabio Cannavaro",94],["Giorgio Chiellini",94],["Gianluca Zambrotta",90],["Edgar Davids",94],["Andrea Pirlo",96],["Zinedine Zidane",98],["Roberto Baggio",95],["Alessandro Del Piero",95],["Pavel Nedvěd",94]]},
+  {club:"AC Milan", crest:"MIL", color:"#c8102e", league:"Serie A", xi:[["Dida",91],["Cafu",95],["Franco Baresi",95],["Alessandro Nesta",95],["Paolo Maldini",96],["Frank Rijkaard",95],["Clarence Seedorf",94],["Kaká",96],["Ruud Gullit",95],["Marco van Basten",97],["Andriy Shevchenko",97]]},
+  {club:"Inter Milan", crest:"INT", color:"#010e80", league:"Serie A", xi:[["Júlio César",91],["Javier Zanetti",92],["Lúcio",92],["Walter Samuel",91],["Giacinto Facchetti",90],["Esteban Cambiasso",89],["Lothar Matthäus",95],["Wesley Sneijder",92],["Samuel Eto'o",95],["Ronaldo Nazário",98],["Zlatan Ibrahimović",94]]},
+  {club:"Roma", crest:"ROM", color:"#8e1f2f", league:"Serie A", xi:[["Alisson Becker",92],["Cafu",95],["Aldair",89],["Walter Samuel",91],["John Arne Riise",84],["Daniele De Rossi",90],["Paulo Roberto Falcão",90],["Francesco Totti",96],["Mohamed Salah",95],["Gabriel Batistuta",95],["Bruno Conti",88]]},
+  {club:"Lazio", crest:"LAZ", color:"#87d8f7", league:"Serie A", xi:[["Angelo Peruzzi",89],["Stephan Lichtsteiner",86],["Alessandro Nesta",95],["Siniša Mihajlović",88],["Giuseppe Favalli",80],["Diego Simeone",86],["Juan Sebastián Verón",92],["Sergej Milinković-Savić",87],["Sérgio Conceição",86],["Ciro Immobile",89],["Pavel Nedvěd",94]]},
+  {club:"Napoli", crest:"NAP", color:"#12a0d7", league:"Serie A", xi:[["Pepe Reina",86],["Giovanni Di Lorenzo",87],["Kalidou Koulibaly",90],["Kim Min-jae",91],["Faouzi Ghoulam",84],["Stanislav Lobotka",87],["Marek Hamšík",89],["Diego Maradona",99],["Lorenzo Insigne",88],["Edinson Cavani",92],["Khvicha Kvaratskhelia",90]]},
+  {club:"Paris Saint-Germain", crest:"PSG", color:"#004170", league:"Ligue 1", xi:[["Keylor Navas",91],["Achraf Hakimi",88],["Thiago Silva",94],["Marquinhos",91],["Nuno Mendes",88],["Thiago Motta",87],["Marco Verratti",94],["Neymar Jr.",98],["Ángel Di María",92],["Zlatan Ibrahimović",94],["Kylian Mbappé",97]]},
+  {club:"Marseille", crest:"OM", color:"#2faee0", league:"Ligue 1", xi:[["Fabien Barthez",89],["Manuel Amoros",87],["Marcel Desailly",94],["Basile Boli",87],["Éric Di Meco",82],["Didier Deschamps",91],["Abedi Pelé",88],["Dimitri Payet",88],["Chris Waddle",89],["Jean-Pierre Papin",92],["Franck Ribéry",95]]},
+  {club:"Lyon", crest:"OL", color:"#1a3d8f", league:"Ligue 1", xi:[["Grégory Coupet",87],["Anthony Réveillère",82],["Cris",85],["Caçapa",83],["Éric Abidal",89],["Michael Essien",90],["Miralem Pjanić",90],["Juninho Pernambucano",90],["Sidney Govou",83],["Karim Benzema",95],["Florent Malouda",86]]},
+  {club:"AS Monaco", crest:"ASM", color:"#c40233", league:"Ligue 1", xi:[["Fabien Barthez",89],["Fabinho",88],["Kamil Glik",84],["Rafael Márquez",91],["Patrice Evra",89],["Tiémoué Bakayoko",83],["Bernardo Silva",92],["James Rodríguez",90],["Ludovic Giuly",87],["Radamel Falcao",92],["Kylian Mbappé",97]]},
+  {club:"Ajax", crest:"AJA", color:"#d2122e", league:"Eredivisie", xi:[["Edwin van der Sar",94],["Michael Reiziger",89],["Frank de Boer",94],["Danny Blind",89],["Ruud Krol",90],["Frank Rijkaard",95],["Johan Neeskens",92],["Johan Cruyff",98],["Finidi George",89],["Marco van Basten",97],["Marc Overmars",94]]},
+  {club:"Porto", crest:"FCP", color:"#003876", league:"Primeira Liga", xi:[["Vítor Baía",92],["Paulo Ferreira",86],["Ricardo Carvalho",94],["Pepe",91],["Alex Telles",85],["Costinha",85],["João Moutinho",87],["Deco",95],["Hulk",87],["Mário Jardel",89],["Ricardo Quaresma",86]]},
+  {club:"Benfica", crest:"SLB", color:"#e83030", league:"Primeira Liga", xi:[["Ederson",94],["João Cancelo",91],["Rúben Dias",92],["Luisão",85],["Fábio Coentrão",85],["Nemanja Matić",87],["Enzo Fernández",86],["Rui Costa",94],["Ángel Di María",92],["Eusébio",94],["Simão",86]]}
+];
+var PRIME_POS = ["GK","RB","CB","CB","LB","CDM","CM","CAM","RW","ST","LW"];
+
 /* ===================== MATCH DAY: RANKED DRAWS + RECORD ===================== */
 /* Match Day is the competitive mode: the opponent is drawn at random from this
    season's top clubs, drafted players always use Career Seasons ratings, and
@@ -3423,8 +3460,8 @@ function goRankedSetup(){
 function rankedRulesHTML(){
   return '<div class="section">'+
     '<div class="section-head"><span class="eyebrow">Ranked Match Day Draft</span><span class="section-note">Fixed rules, the same every time</span></div>'+
-    '<div class="ranked-rules"><span>🎡 Every squad, every era and league</span><span>⭐ Normal · 1 re-spin</span><span>👁️ Ratings always shown</span><span>📅 Career Seasons, no Prime</span></div>'+
-    '<p class="section-note" style="margin-top:10px;">Pick your formation and draft. Your XI then plays random clubs from across the years, and every result goes on your record. Want Prime, Easy or a single league? Use the normal Draft, which is just for fun.</p>'+
+    '<div class="ranked-rules"><span>🆕 One draft, one match</span><span>👑 Opponents: all-time XIs at their peak</span><span>🎡 Every squad, every era and league</span><span>⭐ Normal · 1 re-spin</span><span>👁️ Ratings always shown</span><span>📅 Career Seasons, no Prime</span></div>'+
+    '<p class="section-note" style="margin-top:10px;">Pick your formation and draft. Your XI plays one ranked match against a random club\'s all-time best XI, then you draft a new one. Every result goes on your record. Want Prime, Easy or a single league? Use the normal Draft, which is just for fun.</p>'+
   '</div>';
 }
 
@@ -3448,6 +3485,8 @@ function recordMatchResult(v){
   m.recorded = true;
   if(m.friend){ var sd = m.side || 0; recordFriendResult(m, v.M.st.g[sd], v.M.st.g[1-sd]); return; }
   _nextDraw = null;
+  state.draftUsed = true;
+  try{ window.localStorage.removeItem(RANKED_XI_KEY); }catch(e){}
   var st = v.M.st, scorers = [];
   v.M.kf.forEach(function(f){ if(f.ev && f.ev.t==="goal" && f.ev.k===0) scorers.push(f.ev.name); });
   var rk = applyRankResult(st.g[0], st.g[1]);
@@ -3647,7 +3686,7 @@ function decodeTeamCode(code){
   return t;
 }
 function goFriendMatch(team){
-  var src = matchSourceAvailable();
+  var src = friendSourceAvailable();
   if(!src || !team) return;
   state.match = {source:src, you:yourMatchTeam(src), opp:team, len:60,
     seed:newMatchSeed(), autoplay:false, recorded:false, friend:true, rankLine:""};
@@ -3683,7 +3722,7 @@ function copyMyCode(btn){
   }catch(e){ box.select(); btn.textContent = "Press Ctrl/Cmd+C"; }
 }
 function renderFriends(root){
-  var src = matchSourceAvailable(), h = loadH2H();
+  var src = friendSourceAvailable(), h = loadH2H();
   var keys = Object.keys(h).sort(function(a,b){ return (h[b].last||0)-(h[a].last||0); });
   var app = el('<div class="shell"></div>');
   app.innerHTML = topbarHTML()+
