@@ -1684,6 +1684,7 @@ var state = {
   state.coins = loadCoins();
   state.shop = loadShop();
 })();
+restoreRankedXI();
 
 /* ===================== HELPERS ===================== */
 
@@ -1817,7 +1818,9 @@ function startDraft(){
   state.slots = f.slots.map(function(s){ return {pos:s.pos, x:s.x, y:s.y, player:null}; });
   state.usedNames = {};
   if(state.ranked){ state.pool="all"; state.difficulty="Normal"; state.showRatings=true; state.ratingMode="career"; }
-  state.draftRanked = !!state.ranked;
+  state.draftFriendly = (state.setupFriendly && state.friendlyDraft) ? state.friendlyDraft.cid : null;
+  state.setupFriendly = false;
+  state.draftRanked = !!state.ranked && !state.draftFriendly;
   state.rerollsLeft = DIFFICULTIES[state.difficulty].rerolls;
   state.draftedCount = 0;
   state.currentSquad = null;
@@ -1903,13 +1906,34 @@ function assignPlayer(player, slotIdx){
   state.pendingPlayer = null;
   if(state.draftedCount>=state.slots.length){
     state.screen = "complete";
+    if(state.draftRanked) saveRankedXI();
+    if(state.draftFriendly && state.friendlyDraft && state.friendlyDraft.cid===state.draftFriendly){ submitFriendlyTeam(); return; }
   }
   render();
+}
+
+/* A finished ranked draft is kept (and synced to your account), so your XI is
+   still there after a refresh or on another device. */
+var RANKED_XI_KEY = "eleven_ranked_xi_v1";
+function saveRankedXI(){
+  try{ window.localStorage.setItem(RANKED_XI_KEY, JSON.stringify({formation:state.formation, teamName:state.teamName,
+    slots:state.slots.map(function(s){ return {pos:s.pos, x:s.x, y:s.y, player:s.player}; })})); }catch(e){}
+}
+function restoreRankedXI(){
+  try{
+    var o = JSON.parse(window.localStorage.getItem(RANKED_XI_KEY) || "null");
+    if(!o || !Array.isArray(o.slots) || o.slots.length!==11) return;
+    if(!o.slots.every(function(s){ return s.player && s.player.n && Array.isArray(s.player.pos) && typeof s.player.career==="number"; })) return;
+    state.slots = o.slots; state.formation = o.formation || state.formation; state.teamName = o.teamName || "";
+    state.draftedCount = 11; state.draftRanked = true; state.showRatings = true; state.ratingMode = "career";
+    state.usedNames = {}; o.slots.forEach(function(s){ state.usedNames[s.player.n] = true; });
+  }catch(e){}
 }
 
 function cancelPendingPlayer(){ state.pendingPlayer=null; render(); }
 
 function restartDraft(){
+  state.setupFriendly = !!(state.draftFriendly && state.friendlyDraft);
   if(state.draftedCount>0){
     askConfirm("Restart and lose your current XI?", function(){
       state.screen = "setup";
@@ -2067,7 +2091,7 @@ function renderSetup(root){
 
   var app = el('<div class="shell"></div>');
   app.innerHTML =
-    topbarHTML() +
+    topbarHTML() + (isOnline() ? renderFriendlyBanner() : '') +
     '<div class="section">'+
       '<div class="section-head"><span class="eyebrow">Formation</span></div>'+
       '<div class="formation-grid">'+formationChips+'</div>'+
@@ -2463,7 +2487,7 @@ function renderComplete(root){
         '<div class="breakdown-row">'+breakdown+'</div>'+
         '<div class="complete-actions">'+
           (state.showRatings ? "" : '<button class="btn btn-primary" data-action="reveal">Reveal Ratings</button>')+
-          (state.draftRanked ? '<button class="btn btn-primary" data-action="go-match" data-source="draft">⚽ Play a Match</button>' : '<button class="btn" data-action="go-ranked">🏟️ Ranked Match Day draft</button>')+
+          (state.draftRanked ? pendingPlayButton()+'<button class="btn btn-primary" data-action="go-match" data-source="draft">⚽ Play a Match</button>' : '<button class="btn" data-action="go-ranked">🏟️ Ranked Match Day draft</button>')+
           '<button class="btn btn-primary" data-action="enter-ucl" data-source="draft">🏆 Enter the Champions League</button>'+
           '<button class="btn" data-action="restart">New Draft</button>'+
         '</div>'+
@@ -2881,7 +2905,7 @@ function renderMySquad(root){
       '<div class="ob-label">Team Overall</div>'+
       '<div class="ob-num num" style="'+(overallTier?("color:"+overallTier.color+";"):"")+'">'+(filledCount?overall:"—")+'</div>'+
       '<div class="ob-sub">'+obSub+'</div>'+
-      (filledCount===11 ? '<div class="ucl-actions" style="margin-top:16px;"><button class="btn btn-primary" data-action="go-match" data-source="mysquad">⚽ Play a Match</button><button class="btn btn-primary" data-action="enter-ucl" data-source="mysquad">🏆 Enter the Champions League</button></div>' : "")+
+      (filledCount===11 ? '<div class="ucl-actions" style="margin-top:16px;">'+pendingPlayButton()+'<button class="btn btn-primary" data-action="go-match" data-source="mysquad">⚽ Play a Match</button><button class="btn btn-primary" data-action="enter-ucl" data-source="mysquad">🏆 Enter the Champions League</button></div>' : "")+
     '</div>';
 
   app.innerHTML =
@@ -3391,7 +3415,7 @@ var _nextDraw = null;
 /* Ranked drafts have fixed rules: every squad on the wheel, Normal (one
    re-spin), ratings shown, Career Seasons. Only the formation is yours. */
 function goRankedSetup(){
-  state.ranked = true;
+  state.ranked = true; state.setupFriendly = false;
   state.pool = "all"; state.difficulty = "Normal"; state.showRatings = true; state.ratingMode = "career";
   state.screen = "setup";
   render();
@@ -4087,10 +4111,10 @@ function refreshSocial(){
   if(online.loading){ online.again = true; return; }
   online.loading = true;
   var me = online.user.id;
-  var since = new Date(Date.now()+online.skew-15*60000).toISOString();
+  var since = new Date(Date.now()+online.skew-45*60000).toISOString();
   Promise.all([
     sb.from("friendships").select("*"),
-    sb.from("challenges").select("*").in("status", ["pending","ready"]).gte("created_at", since).order("created_at", {ascending:false})
+    sb.from("challenges").select("*").in("status", ["pending","drafting","ready"]).gte("created_at", since).order("created_at", {ascending:false})
   ]).then(function(res){
     var fr = res[0].data || [], ch = res[1].data || [], ids = {};
     fr.forEach(function(f){ ids[f.requester===me ? f.addressee : f.requester] = 1; });
@@ -4110,6 +4134,9 @@ function refreshSocial(){
       online.invites = ch.filter(function(c){ return c.status==="pending" && c.to_user===me && P[c.from_user]; }).map(function(c){ return {c:c, p:P[c.from_user]}; });
       var w = ch.filter(function(c){ return c.status==="pending" && c.from_user===me; })[0];
       online.waiting = w ? {c:w, p:P[w.to_user]} : null;
+      var dr = ch.filter(function(c){ return c.status==="drafting"; })[0];
+      online.drafting = dr ? {c:dr, p:P[dr.from_user===me ? dr.to_user : dr.from_user], mine:dr.from_user===me ? dr.from_team : dr.to_team} : null;
+      syncFriendlyDraft();
       var now = Date.now()+online.skew;
       ch.forEach(function(c){
         if(c.status==="ready" && !online.started[c.id] && Date.parse(c.kickoff_at) > now-55000) startOnlineMatch(c, P);
@@ -4117,10 +4144,11 @@ function refreshSocial(){
       var sig = JSON.stringify([
         online.friends.map(function(x){ return [x.fid, x.p.username, x.p.rank_tier, x.p.rank_pct, x.p.rank_season]; }),
         online.incoming.map(function(x){ return x.fid; }), online.outgoing.map(function(x){ return x.fid; }),
-        online.invites.map(function(x){ return x.c.id; }), online.waiting && online.waiting.c.id]);
+        online.invites.map(function(x){ return x.c.id; }), online.waiting && online.waiting.c.id,
+        online.drafting && [online.drafting.c.id, !!online.drafting.mine]]);
       if(sig!==online.sig){
         online.sig = sig;
-        if(state.screen==="friends" || state.screen==="leaderboard") renderKeepingInput();
+        if(state.screen==="friends" || state.screen==="leaderboard" || state.screen==="fwait") renderKeepingInput();
       }
       updateToast();
     });
@@ -4135,6 +4163,11 @@ function renderKeepingInput(){
   var j = qs("#add-friend");
   if(j && v!=null){ j.value = v; if(f) j.focus(); }
 }
+function pendingPlayButton(){
+  if(typeof isOnline!=="function" || !isOnline() || !online.pendingPlay) return '';
+  var p = online.people[online.pendingPlay];
+  return '<button class="btn btn-primary" data-action="friend-play-online" data-id="'+esc(online.pendingPlay)+'">🤝 Play '+esc(p ? p.username : 'your friend')+' now</button>';
+}
 function onlineTeam(){
   var src = matchSourceAvailable();
   if(!src) return null;
@@ -4143,15 +4176,16 @@ function onlineTeam(){
     return {n:p.n, pos:p.pos, r:Math.round(p.r), x:Math.round(p.x), y:Math.round(p.y)};
   })};
 }
-function needXI(){
-  online.msg = "Build your XI first: finish a ranked draft, or fill all 11 places in My Squad.";
+function needXI(uid){
+  if(uid) online.pendingPlay = uid;
+  var who = uid && online.people[uid] ? online.people[uid].username : "your friend";
+  online.msg = "You need a team before you can play "+who+". Do a ranked draft (you only pick the formation) or fill all 11 places in My Squad. When it's done, you'll get a button to play "+who+" straight away.";
+  window.scrollTo(0, 0);
   state.screen = "friends";
   render();
 }
 function playFriend(uid){
-  var t = onlineTeam();
-  if(!t) return needXI();
-  sb.rpc("create_challenge", {friend:uid, team:t}).then(function(r){
+  sb.rpc("create_challenge", {friend:uid}).then(function(r){
     online.msg = r.error ? "Couldn't send the invite: "+r.error.message : "";
     state.screen = "friends";
     render();
@@ -4159,9 +4193,7 @@ function playFriend(uid){
   });
 }
 function acceptInvite(cid){
-  var t = onlineTeam();
-  if(!t) return needXI();
-  sb.rpc("accept_challenge", {cid:cid, team:t}).then(function(r){
+  sb.rpc("accept_challenge", {cid:cid}).then(function(r){
     if(r.error){ online.msg = "That invite has run out. Ask your friend to tap Play again."; state.screen = "friends"; render(); }
     refreshSocial();
   });
@@ -4191,10 +4223,93 @@ function removeFriend(fid, name){
   });
 }
 
+/* Every friend match is played with a brand-new XI: once the invite is
+   accepted, both players draft (ranked rules, only the formation is theirs),
+   and the match kicks off when the second XI arrives. */
+function syncFriendlyDraft(){
+  var d = online.drafting, fd = state.friendlyDraft;
+  if(fd && (!d || d.c.id!==fd.cid)){
+    if(!online.started[fd.cid]){
+      var onIt = state.setupFriendly || state.draftFriendly || state.screen==="fwait";
+      endFriendlyDraft();
+      if(onIt){ online.msg = "That match was called off."; state.screen = "friends"; render(); }
+    }
+    return;
+  }
+  if(d && !fd && !d.mine){
+    state.friendlyDraft = {cid:d.c.id, name:d.p ? d.p.username : "your friend", friendId:d.p ? d.p.id : null};
+    var busy = state.screen==="draft" || (state.screen==="match" && mv && mv.playing);
+    if(!busy) goFriendlySetup();
+  }
+}
+function goFriendlySetup(){
+  if(!state.friendlyDraft) return;
+  state.ranked = true; state.setupFriendly = true;
+  state.pool = "all"; state.difficulty = "Normal"; state.showRatings = true; state.ratingMode = "career";
+  state.screen = "setup";
+  render();
+}
+function endFriendlyDraft(){
+  var was = state.draftFriendly;
+  state.friendlyDraft = null; state.draftFriendly = null; state.setupFriendly = false;
+  if(was){
+    state.slots = []; state.draftedCount = 0; state.draftRanked = false; state.ranked = false;
+    restoreRankedXI();
+  }
+}
+function friendlyTeam(){
+  return {v:1, name:online.profile.username+"'s XI", players:state.slots.map(function(s){
+    return {n:s.player.n, pos:s.pos, r:Math.max(1, s.player.career - oopPenalty(s.player, s.pos)), x:Math.round(s.x), y:Math.round(s.y)};
+  })};
+}
+function submitFriendlyTeam(){
+  var fd = state.friendlyDraft;
+  if(!fd) return;
+  state.screen = "fwait";
+  render();
+  sb.rpc("submit_team", {cid:fd.cid, team:friendlyTeam()}).then(function(r){
+    if(r.error){
+      endFriendlyDraft();
+      online.msg = "That match was called off before your XI got there.";
+      state.screen = "friends";
+      render();
+    }
+    refreshSocial();
+  });
+}
+function renderFriendlyBanner(){
+  var fd = state.friendlyDraft;
+  if(!fd || !state.setupFriendly) return '';
+  return '<div class="card mcard fmsg"><p>🤝 <b>Friendly vs '+esc(fd.name)+'</b>: draft a brand-new XI for this match. Pick your formation and go. It kicks off as soon as you\'re both done.</p>'+
+    '<div class="mres-actions"><button class="btn" data-action="cancel-friendly">Call off the match</button></div></div>';
+}
+function renderFriendlyWait(root){
+  var fd = state.friendlyDraft, app = el('<div class="shell"></div>');
+  app.innerHTML = topbarHTML()+
+    '<div class="card welcome-card"><div class="welcome-ball">⏳</div><h2>Your XI is in</h2>'+
+    '<p class="section-note">Waiting for <b>'+esc(fd ? fd.name : 'your friend')+'</b> to finish their draft. The match starts for both of you the moment they do.</p>'+
+    (state.slots.length===11 && state.slots[0].player ? '<p class="section-note">Your XI: '+overallRating()+' OVR · '+esc(state.formation)+'</p>' : '')+
+    '<div class="mres-actions"><button class="btn" data-action="cancel-friendly">Call off the match</button></div></div>';
+  root.appendChild(app);
+}
+function cancelFriendly(){
+  var fd = state.friendlyDraft, cid = fd ? fd.cid : (online.drafting && online.drafting.c.id);
+  if(!cid) return;
+  var name = fd ? fd.name : (online.drafting.p ? online.drafting.p.username : "your friend");
+  askConfirm("Call off your match with "+name+"?", function(){
+    endFriendlyDraft();
+    online.msg = "";
+    state.screen = "friends";
+    render();
+    closeChallenge(cid);
+  });
+}
+
 /* Both phones build the match from the same two XIs and the same seed, so they
    play exactly the same game; the countdown lines up the kick-off. */
 function startOnlineMatch(c, P){
   online.started[c.id] = true;
+  if(state.friendlyDraft && state.friendlyDraft.cid===c.id) endFriendlyDraft();
   var me = online.user.id, side = c.from_user===me ? 0 : 1;
   var home = decodeTeamCode(encodeTeamCode(c.from_team)), away = decodeTeamCode(encodeTeamCode(c.to_team));
   if(!home || !away) return;
@@ -4241,12 +4356,19 @@ function updateToast(){
       if(a==="accept-invite") acceptInvite(parseInt(b.getAttribute("data-id"),10));
       else if(a==="decline-invite") closeChallenge(parseInt(b.getAttribute("data-id"),10));
       else if(a==="go-friends"){ state.screen = "friends"; render(); updateToast(); }
+      else if(a==="friendly-setup") goFriendlySetup();
+      else if(a==="cancel-friendly") cancelFriendly();
     });
   }
-  var inv = online.invites[0];
+  var inv = online.invites[0], fd = state.friendlyDraft;
   var hide = !isOnline() || state.screen==="friends" || (state.screen==="match" && state.match && state.match.online);
-  if(hide || (!inv && !online.incoming.length)){ t.innerHTML = ""; return; }
-  t.innerHTML = '<div class="toast">'+(inv
+  var draftNudge = fd && !state.draftFriendly && !state.setupFriendly && state.screen!=="fwait";
+  if(hide || (!inv && !online.incoming.length && !draftNudge)){ t.innerHTML = ""; return; }
+  t.innerHTML = '<div class="toast">'+(draftNudge
+    ? '<span>🤝 Draft your XI for your match with <b>'+esc(fd.name)+'</b></span>'+
+      '<button class="btn btn-primary" data-action="friendly-setup">Draft</button>'+
+      '<button class="btn" data-action="cancel-friendly">Call off</button>'
+    : inv
     ? '<span>⚽ <b>'+esc(inv.p.username)+'</b> wants to play you</span>'+
       '<button class="btn btn-primary" data-action="accept-invite" data-id="'+inv.c.id+'">Play</button>'+
       '<button class="btn" data-action="decline-invite" data-id="'+inv.c.id+'">No thanks</button>'
@@ -4262,7 +4384,7 @@ function renderFriendsOnline(root){
   var src = matchSourceAvailable(), h = loadH2H(), app = el('<div class="shell"></div>');
   function li(left, mid, right){ return '<li><span>'+left+'</span><span>'+mid+'</span><span class="row-btns">'+right+'</span></li>'; }
   var invites = online.invites.map(function(x){
-    return li('<span class="chip W">⚽</span>', '<b>'+esc(x.p.username)+'</b> wants to play you<br><span class="section-note">60-second friendly · never changes your rank</span>',
+    return li('<span class="chip W">⚽</span>', '<b>'+esc(x.p.username)+'</b> wants to play you<br><span class="section-note">60-second friendly · you both draft a new XI · never changes your rank</span>',
       '<button class="btn btn-primary" data-action="accept-invite" data-id="'+x.c.id+'">Play</button><button class="btn" data-action="decline-invite" data-id="'+x.c.id+'">No thanks</button>');
   }).join("");
   var reqIn = online.incoming.map(function(x){
@@ -4278,17 +4400,19 @@ function renderFriendsOnline(root){
     var waiting = online.waiting && online.waiting.p && online.waiting.p.id===x.p.id;
     return li('<span class="chip '+(e ? (e.W>e.L ? 'W' : e.W<e.L ? 'L' : 'D') : 'D')+'">'+esc(x.p.username.charAt(0).toUpperCase())+'</span>',
       '<b>'+esc(x.p.username)+'</b> '+friendRankHTML(x.p)+'<br><span class="section-note">You vs them: '+rec+'</span>',
-      (waiting ? '<button class="btn" disabled>Invite sent</button>' : '<button class="btn btn-primary" data-action="friend-play-online" data-id="'+x.p.id+'"'+(src ? '' : ' disabled')+'>Play</button>')+
+      (waiting ? '<button class="btn" disabled>Invite sent</button>' : online.drafting ? '' : '<button class="btn btn-primary" data-action="friend-play-online" data-id="'+x.p.id+'">Play</button>')+
       '<button class="link-btn" data-action="friend-remove" data-id="'+x.fid+'" data-name="'+esc(x.p.username)+'">remove</button>');
   }).join("");
   app.innerHTML = topbarHTML()+
-    '<div class="draft-head"><div class="draft-id"><h2>Friends</h2><span class="formation-tag">Live 60-second friendlies · never change your rank</span></div></div>'+
+    '<div class="draft-head"><div class="draft-id"><h2>Friends</h2><span class="formation-tag">Live 60-second friendlies · a new XI every match · never change your rank</span></div></div>'+
     (online.msg ? '<div class="card mcard fmsg"><p>'+esc(online.msg)+'</p></div>' : '')+
     (online.waiting ? '<div class="card mcard waiting"><p>⏳ Waiting for <b>'+esc(online.waiting.p ? online.waiting.p.username : 'your friend')+'</b> to accept. The match starts for both of you as soon as they do.</p>'+
       '<div class="mres-actions"><button class="btn" data-action="cancel-invite" data-id="'+online.waiting.c.id+'">Cancel invite</button></div></div>' : '')+
     (invites ? '<div class="card mcard"><h3>Match invites</h3><ul class="rec-list">'+invites+'</ul></div>' : '')+
-    (src ? '' : '<div class="card mcard"><h3>Your XI</h3><p class="section-note">You play friends with your ranked draft XI or your My Squad. Build one first.</p>'+
-      '<div class="mres-actions"><button class="btn btn-primary" data-action="go-ranked">Start a ranked draft</button><button class="btn" data-action="go-mysquad">My Squad</button></div></div>')+
+    (online.drafting ? '<div class="card mcard waiting"><p>🤝 Match with <b>'+esc(online.drafting.p ? online.drafting.p.username : 'your friend')+'</b>: '+
+      (online.drafting.mine ? 'your XI is in, waiting for them to finish drafting.' : 'draft your brand-new XI.')+'</p>'+
+      '<div class="mres-actions">'+(online.drafting.mine ? '' : '<button class="btn btn-primary" data-action="friendly-setup">Draft my XI</button>')+
+      '<button class="btn" data-action="cancel-friendly">Call off</button></div></div>' : '')+
     '<div class="card mcard"><h3>Add a friend</h3><p class="section-note">Type their username exactly. Yours is <b>'+esc(online.profile.username)+'</b>.</p>'+
       '<div class="add-row"><input class="text-field" id="add-friend" maxlength="20" autocomplete="off" placeholder="Their username"><button class="btn btn-primary" data-action="add-friend">Send request</button></div></div>'+
     (reqIn || reqOut ? '<div class="card mcard"><h3>Friend requests</h3><ul class="rec-list">'+reqIn+reqOut+'</ul></div>' : '')+
@@ -4359,6 +4483,7 @@ function render(){
   else if(state.screen==="match") renderMatch(root);
   else if(state.screen==="record") renderRecord(root);
   else if(state.screen==="friends") (isOnline() ? renderFriendsOnline : renderFriends)(root);
+  else if(state.screen==="fwait") renderFriendlyWait(root);
   else if(state.screen==="leaderboard") (isOnline() ? renderLeaderboardOnline : renderLeaderboard)(root);
   if(sb) updateToast();
 }
@@ -4400,7 +4525,9 @@ document.getElementById("app").addEventListener("click", function(e){
       break;
 
     case "go-home": goHome(); break;
-    case "go-draft": state.ranked=false; state.screen="setup"; render(); break;
+    case "go-draft": state.ranked=false; state.setupFriendly=false; state.screen="setup"; render(); break;
+    case "friendly-setup": goFriendlySetup(); break;
+    case "cancel-friendly": cancelFriendly(); break;
     case "go-ranked": goRankedSetup(); break;
     case "go-packs": state.screen="packs"; state.packReveal=null; render(); break;
     case "go-mysquad": state.screen="mysquad"; state.squadPickingSlotIdx=null; render(); break;
