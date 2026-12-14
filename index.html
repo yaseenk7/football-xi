@@ -4106,8 +4106,21 @@ function startOnlineLoops(){
   }catch(e){}
   setInterval(refreshSocial, 5000);
 }
+/* One browser holds one sign-in for every tab. If another tab signs in as
+   someone else (or logs out), this tab reloads so it shows who is really
+   signed in, instead of acting as the wrong player. */
+function checkSameAccount(){
+  if(!sb || !online.ready || online.busy) return;
+  sb.auth.getSession().then(function(r){
+    var s = r.data && r.data.session;
+    if(isOnline() ? (!s || s.user.id!==online.user.id) : !!s) location.reload();
+  });
+}
+window.addEventListener("focus", checkSameAccount);
+document.addEventListener("visibilitychange", function(){ if(!document.hidden) checkSameAccount(); });
 function refreshSocial(){
   if(!isOnline()) return;
+  checkSameAccount();
   if(online.loading){ online.again = true; return; }
   online.loading = true;
   var me = online.user.id;
