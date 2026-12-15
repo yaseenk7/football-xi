@@ -472,6 +472,13 @@
   .welcome-card .mres-actions{justify-content:center;}
 
   /* ---------- Ranks + friendlies ---------- */
+  .rank-ladder{margin:14px 0 6px;}
+  .rank-ladder h4{margin:0 0 8px;font-size:14px;}
+  .rank-ladder ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;}
+  .rank-ladder li{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;border-radius:10px;border:1px solid transparent;}
+  .rank-ladder li.ladder-next{opacity:.45;}
+  .rank-ladder li.ladder-now{border-color:var(--gold);background:var(--surface);}
+  .rank-ladder .ladder-tag{font-size:12px;font-weight:700;color:var(--gold);}
   .rbadge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-weight:700;font-size:13px;white-space:nowrap;}
   .rbadge.big{font-size:18px;padding:8px 16px;}
   .rank-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
@@ -3630,6 +3637,16 @@ function rankLineHTML(rk){
     '<div class="section-note">'+rk.parts.map(function(p){ return esc(p[0])+' '+(p[1]>=0 ? '+' : '')+fmtNum(p[1])+'%'; }).join(' · ')+'</div>'+
   '</div>';
 }
+/* Every rank you can reach, bottom to top: done ones ticked, yours
+   highlighted, the rest still to come. */
+function rankLadderHTML(r){
+  var items = RANK_NAMES.map(function(name, i){
+    var c = rankColor(i), cls = i<r.tier ? 'done' : i===r.tier ? 'now' : 'next';
+    return '<li class="ladder-'+cls+'"><span class="rbadge" style="background:'+c+';color:'+(i===RANK_TOP ? '#f3d36b' : textColor(c))+'">'+rankIcon(i)+' '+name+'</span>'+
+      '<span class="ladder-tag">'+(cls==='done' ? '✓' : cls==='now' ? 'You' : '')+'</span></li>';
+  }).join("");
+  return '<div class="rank-ladder"><h4>All ranks <span class="section-note">('+RANK_NAMES.length+', from Bronze 1 to Global Champion)</span></h4><ol>'+items+'</ol></div>';
+}
 function rankPanelHTML(){
   var r = rankState(), days = Math.max(1, Math.ceil((seasonEnds()-new Date())/864e5));
   var rows = RANK_NAMES.slice(0, RANK_TOP).map(function(n, i){
@@ -3643,6 +3660,7 @@ function rankPanelHTML(){
         '<p class="section-note"><b class="num">'+fmtNum(r.pct)+'%</b> of the way to '+RANK_NAMES[r.tier+1]+'</p>')+
     '<p class="section-note">Best this season: '+RANK_NAMES[r.best]+
       (r.past.length ? ' · Past seasons: '+r.past.slice().reverse().map(function(p){ return seasonLabel(p.season)+' '+RANK_NAMES[Math.min(RANK_TOP, parseInt(p.best,10) || 0)]; }).join(', ') : '')+'</p>'+
+    rankLadderHTML(r)+
     '<details class="rank-how"><summary>How ranks work</summary>'+
       '<p class="section-note">Win a ranked match and you get your rank\'s win %. Lose and you drop 80% of it. A draw is 0. On top: +1% for every goal you score, −1% for every goal you concede, +3% for a clean sheet. Reach 100% and you go up a rank; fall below 0% and you drop one. Friendlies never count. Everyone resets to Bronze 1 on 1 January and 1 July.</p>'+
       '<table class="rank-table"><thead><tr><th>Rank</th><th>Win</th><th>Loss</th></tr></thead><tbody>'+rows+'</tbody></table>'+
