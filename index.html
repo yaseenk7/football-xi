@@ -3045,12 +3045,16 @@ function clubMatchTeam(club){
 }
 /* Ranked difficulty: every all-time XI player gets this boost, so team OVR goes up by the same amount. */
 var PRIME_BOOST = 4;
+var PRIME_MAX_OVR = 98;
 function clubTeams(){
   if(!_clubTeams){
     /* Ranked opponents are each club's all-time best XI, every player at his peak. */
     _clubTeams = PRIME_XIS.map(function(c){
+      /* +PRIME_BOOST to every player, but never past a 98 team OVR. */
+      var avg = c.xi.reduce(function(s, p){ return s+p[1]; }, 0)/c.xi.length;
+      var boost = Math.max(0, Math.min(PRIME_BOOST, Math.floor(PRIME_MAX_OVR+0.49-avg)));
       var t = clubMatchTeam({club:c.club, crest:c.crest, color:c.color,
-        players:c.xi.map(function(p, i){ return {n:p[0], pos:[PRIME_POS[i]], rating:p[1]+PRIME_BOOST}; })});
+        players:c.xi.map(function(p, i){ return {n:p[0], pos:[PRIME_POS[i]], rating:p[1]+boost}; })});
       t.name = c.club+" · All-time XI";
       t.league = c.league;
       t.ovr = Math.round(teamStrength(t).ovr);
