@@ -24,9 +24,11 @@
   gtag('consent', 'default', {ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied', analytics_storage:'denied',
     region:['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IE','IT','LV','LT','LU','MT','NL','PL','PT','RO','SK','SI','ES','SE','IS','LI','NO','GB','CH']});
   gtag('consent', 'default', {ad_storage:'granted', ad_user_data:'granted', ad_personalization:'granted', analytics_storage:'granted'});
+  try{ var c = localStorage.getItem('fxi_consent'); if(c) gtag('consent', 'update', {analytics_storage:c==='yes'?'granted':'denied', ad_storage:c==='yes'?'granted':'denied', ad_user_data:c==='yes'?'granted':'denied', ad_personalization:c==='yes'?'granted':'denied'}); }catch(e){}
   gtag('js', new Date());
   gtag('config', 'G-R1TZL53YBC');
 </script>
+<script src="consent.js" defer></script>
 </head>
 <body><main>
 <a class="back" href="./">← Back to Football XI</a>
@@ -51,7 +53,7 @@
   <li><b>Supabase</b> stores accounts and game data.</li>
   <li><b>GitHub Pages</b> hosts the website.</li>
   <li><b>Google Fonts</b> provides the text fonts. Your browser downloads them from Google.</li>
-  <li><b>Google Analytics</b> counts visits and shows which parts of the game are used, such as pages viewed, rough location (country or city), device and browser. It uses cookies and does not receive your username or password. Visitors in the UK, EU and EEA are asked for consent first. You can opt out with <a href="https://tools.google.com/dlpage/gaoptout">Google's opt-out add-on</a>.</li>
+  <li><b>Google Analytics</b> counts visits and shows which parts of the game are used, such as pages viewed, rough location (country or city), device and browser. It uses cookies and does not receive your username or password. Visitors in the UK, EU and EEA are asked for consent first, and can change their choice at any time with the Cookie settings link at the bottom of every page. You can opt out with <a href="https://tools.google.com/dlpage/gaoptout">Google's opt-out add-on</a>.</li>
 </ul>
 <p>Like any website host, these services may keep technical logs such as IP addresses for security and to keep things running.</p>
 
@@ -70,5 +72,5 @@
 
 <h2>Changes</h2>
 <p>If this policy changes, the new version will be posted on this page with a new date.</p>
-<footer>Football XI is a free, fan-made game. It is not affiliated with, endorsed by or connected to any football club, league, federation or player. · <a href="privacy.html">Privacy policy</a> · <a href="about.html">About &amp; contact</a></footer>
+<footer>Football XI is a free, fan-made game. It is not affiliated with, endorsed by or connected to any football club, league, federation or player. · <a href="privacy.html">Privacy policy</a> · <a href="about.html">About &amp; contact</a> · <a href="#" onclick="if(window.fxiCookieSettings){fxiCookieSettings();}return false;">Cookie settings</a></footer>
 </main></body></html>

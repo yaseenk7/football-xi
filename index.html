@@ -7,9 +7,11 @@
   gtag('consent', 'default', {ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied', analytics_storage:'denied',
     region:['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IE','IT','LV','LT','LU','MT','NL','PL','PT','RO','SK','SI','ES','SE','IS','LI','NO','GB','CH']});
   gtag('consent', 'default', {ad_storage:'granted', ad_user_data:'granted', ad_personalization:'granted', analytics_storage:'granted'});
+  try{ var c = localStorage.getItem('fxi_consent'); if(c) gtag('consent', 'update', {analytics_storage:c==='yes'?'granted':'denied', ad_storage:c==='yes'?'granted':'denied', ad_user_data:c==='yes'?'granted':'denied', ad_personalization:c==='yes'?'granted':'denied'}); }catch(e){}
   gtag('js', new Date());
   gtag('config', 'G-R1TZL53YBC');
 </script>
+<script src="consent.js" defer></script>
 </head><body>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -2018,7 +2020,7 @@ function goHome(){
    official product, and where the privacy policy is. */
 function siteFooterHTML(){
   return '<footer class="site-foot"><p>Football XI is a free, fan-made game. It is not affiliated with, endorsed by or connected to any football club, league, federation or player. Club and player names are used only to identify them.</p>'+
-    '<p><a href="privacy.html">Privacy policy</a> · <a href="about.html">About &amp; contact</a></p></footer>';
+    '<p><a href="privacy.html">Privacy policy</a> · <a href="about.html">About &amp; contact</a> · <a href="#" onclick="if(window.fxiCookieSettings){fxiCookieSettings();}return false;">Cookie settings</a></p></footer>';
 }
 function renderHome(root){
   var app = el('<div class="shell"></div>');
