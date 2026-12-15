@@ -2,7 +2,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Football XI</title>
-<meta name="claude:search" content="A football squad-building game: draft an all-time XI from random historic club squads, open player card packs, build your own squad and spend coins in a shop. Then take your XI into ranked Match Day games against a random club from this season's top teams in the Premier League, La Liga, Bundesliga, Serie A and Ligue 1, watched as an animated top-down match that runs 90 minutes in about 15 seconds, with a record of wins, draws, losses, form and top scorers. Or enter a Champions League knockout. Similar to football draft games and Ultimate Team style card collecting.">
+<meta name="claude:search" content="A football squad-building game: draft an all-time XI from random historic club squads, open player card packs, build your own squad and spend coins in a shop. Then draft a fresh XI for each ranked Match Day game against a legendary club's all-time XI, watched as an animated top-down match that runs 90 minutes in about 15 seconds, with a record of wins, draws, losses, form and top scorers. Or enter a Champions League knockout. Similar to football draft games and Ultimate Team style card collecting.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap">
@@ -479,6 +479,12 @@
   .rank-ladder li.ladder-next{opacity:.45;}
   .rank-ladder li.ladder-now{border-color:var(--gold);background:var(--surface);}
   .rank-ladder .ladder-tag{font-size:12px;font-weight:700;color:var(--gold);}
+  .site-foot{max-width:720px;margin:28px auto 18px;padding:0 16px;text-align:center;font-size:12px;line-height:1.5;color:var(--ink);opacity:.6;}
+  .site-foot p{margin:4px 0;}
+  .site-foot a{color:inherit;text-decoration:underline;}
+  .site-intro{max-width:560px;margin:22px auto 0;padding:0 16px;text-align:center;font-size:14px;line-height:1.55;}
+  .site-intro h3{font-size:18px;margin-bottom:6px;}
+  .site-intro p{margin:0;opacity:.8;}
   .rbadge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-weight:700;font-size:13px;white-space:nowrap;}
   .rbadge.big{font-size:18px;padding:8px 16px;}
   .rank-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
@@ -1996,6 +2002,12 @@ function goHome(){
   render();
 }
 
+/* Shown on the home and login screens: who runs the site, that it is not an
+   official product, and where the privacy policy is. */
+function siteFooterHTML(){
+  return '<footer class="site-foot"><p>Football XI is a free, fan-made game. It is not affiliated with, endorsed by or connected to any football club, league, federation or player. Club and player names are used only to identify them.</p>'+
+    '<p><a href="privacy.html">Privacy policy</a> · <a href="about.html">About &amp; contact</a></p></footer>';
+}
 function renderHome(root){
   var app = el('<div class="shell"></div>');
   var ownedCount = state.collection.length;
@@ -2064,7 +2076,7 @@ function renderHome(root){
         '<span class="mc-cta">Visit the shop →</span>'+
         '<span class="mc-stat">Resets daily</span>'+
       '</button>'+
-    '</div>';
+    '</div>'+siteFooterHTML();
 
   root.appendChild(app);
 }
@@ -4092,7 +4104,10 @@ function renderAuth(root){
     '<p class="section-note ferr" id="au-err"></p>'+
     '<div class="mres-actions"><button class="btn btn-primary" id="au-go" data-action="auth-submit">'+(su ? 'Create account' : 'Log in')+'</button></div>'+
     '<p style="margin-top:14px;"><button class="link-btn" data-action="auth-toggle">'+(su ? 'Already have an account? Log in' : 'New here? Create an account')+'</button></p>'+
-  '</div>';
+  '</div>'+
+  '<div class="site-intro"><h3>What is Football XI?</h3>'+
+    '<p>A free football squad-building game. Spin through real squads from across football history and draft an all-time XI, open player packs, and build your own squad. Then play ranked Match Day games against legendary all-time club XIs, climb from Bronze 1 to Global Champion, and challenge your friends to live 60-second matches.</p>'+
+  '</div>'+siteFooterHTML();
   root.appendChild(app);
   var u = qs("#au-user", app), p = qs("#au-pass", app);
   if(online.authU) u.value = online.authU;
