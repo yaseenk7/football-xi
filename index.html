@@ -675,7 +675,7 @@ var TRK = (function(){
     try{ var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; return /^Europe\//.test(tz) || /^Atlantic\/(Reykjavik|Canary|Madeira|Azores|Faroe)$/.test(tz); }catch(e){ return false; }
   }
   function allowed(){
-    if(!URL || !KEY || navigator.webdriver) return false;
+    if(!URL || !KEY || navigator.webdriver || !/(^|\.)footballxi\.co$/.test(location.hostname)) return false;
     var c = ls("fxi_consent");
     return c==="yes" || (c!=="no" && !inEurope());
   }
