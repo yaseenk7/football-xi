@@ -19,6 +19,7 @@ begin
   if not public.is_admin(admin_key) then raise exception 'not allowed'; end if;
 
   create temp table _gs on commit drop as
+    select q.*, (q.secs >= 10 or q.views >= 2 or q.matches > 0) engaged from (
     select e.sid, min(e.did) did, min(e.ts) s_ts,
            -- engaged time: span of the session's events, capped at 2 hours
            least(extract(epoch from max(e.ts) - min(e.ts)), 7200) secs,
@@ -26,9 +27,7 @@ begin
            count(*) filter (where e.name = 'match_start') matches,
            count(*) n
     from public.events e where e.ts >= p0
-    group by e.sid;
-  alter table _gs add column engaged boolean;
-  update _gs set engaged = (secs >= 10 or views >= 2 or matches > 0);
+    group by e.sid) q;
 
   create temp table _gfirst on commit drop as
     select did, min(ts) first_ts from public.events group by did;
