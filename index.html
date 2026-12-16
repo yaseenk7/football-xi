@@ -3125,8 +3125,21 @@ function exitMatch(){
   render();
 }
 
+/* Ranked difficulty scales with your rank (friendlies are never affected).
+   Your XI plays RANKED_BOOST_LOW points above its ratings at Bronze 1, sliding
+   down to RANKED_BOOST_HIGH (a handicap) at Global Champion: easy to climb out
+   of the low ranks, really hard to win near the top. */
+var RANKED_BOOST_LOW = 8, RANKED_BOOST_HIGH = -4;
+function rankedBoost(){
+  var tier = 0, top = (typeof RANK_NAMES!=="undefined" && RANK_NAMES.length) ? RANK_NAMES.length-1 : 17;
+  try { tier = rankState().tier || 0; } catch(e) { tier = 0; }
+  var f = Math.max(0, Math.min(1, tier/top));
+  return RANKED_BOOST_LOW + (RANKED_BOOST_HIGH-RANKED_BOOST_LOW)*f;
+}
 function simulateMatch(teams){
   var G = teams.map(matchLines), S = teams.map(teamStrength);
+  var RB = (state.match && !state.match.friend) ? rankedBoost() : 0;
+  if(RB){ S[0].att += RB; S[0].mid += RB; S[0].def += RB; S[0].gk += RB; }
   var kf = [], st = {g:[0,0], sh:[0,0], ot:[0,0], poss:[0,0], pl:{}};
   function credit(k,i,key){ var id = k+"-"+i; var o = st.pl[id] || (st.pl[id] = {k:k, i:i, g:0, a:0, sv:0}); o[key]++; }
   function add(w,m,p,k,h,ev){ kf.push({w:w, min:m, x:p[0], y:p[1], k:k, h:h, ev:ev||null}); }
@@ -3155,9 +3168,10 @@ function simulateMatch(teams){
       add(1.3, lm(.85), mAbs(k, mrr(80,93), mrr(14,54)), k, h2, null);
       st.sh[k]++;
       var sh = teams[k].players[h2], an = h1!==h2 ? teams[k].players[h1].n : null, gk = teams[o].players[gkI].n;
-      if(mr() < mclamp(.5+(sh.r-D.def)/60, .3, .7)){
+      var shR = sh.r + (k===0 ? RB : 0);
+      if(mr() < mclamp(.5+(shR-D.def)/60, .3, .7)){
         st.ot[k]++;
-        if(mr() < mclamp(.42+(sh.r-D.gk)/40, .22, .62)){
+        if(mr() < mclamp(.42+(shR-D.gk)/40, .22, .62)){
           st.g[k]++; credit(k, h2, "g"); if(an) credit(k, h1, "a");
           var gp = mAbs(k, 106.3, mrr(31,37));
           add(1, lm(1), gp, k, -1, {t:"goal", k:k, name:sh.n, text:"GOAL! "+sh.n+" scores"+(an ? ", assisted by "+an : "")+". "+st.g[0]+"–"+st.g[1]});
