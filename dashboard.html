@@ -358,6 +358,7 @@ function paint(){
   html += '<section id="s-kpi"><h2>Headlines</h2><p class="sub">Last '+rangeLabel(d.hours)+', compared with the '+rangeLabel(d.hours)+' before.</p><div class="tiles">'+
     tile("Visitors", k.visitors, kb.visitors)+
     tile("New visitors", k.new_visitors, kb.new_visitors)+
+    tile("Views", (d.screens || []).reduce(function(a, x){ return a+(x.views || 0); }, 0), null)+
     tile("Sessions", k.sessions, kb.sessions)+
     tile("Median visit length", k.median_session_sec, kb.median_session_sec, {f:dur})+
     tile("Bounce rate", k.bounce_rate, kb.bounce_rate, {f:function(x){ return fmt(x, 1)+"%"; }, lowerBetter:true})+
@@ -400,7 +401,7 @@ function paint(){
   '</div></section>';
 
   html += '<section id="s-feat"><h2>Features</h2><p class="sub">What people use, how long they stay on each screen, and where visits end. Use it to decide what to improve, promote or remove.</p><div class="grid g2">'+
-    '<div class="card"><h3>Screens</h3>'+barTable(d.screens, [{k:"screen", h:"Screen"}, {k:"views", h:"Views"}, {k:"visitors", h:"Visitors", n:1}, {k:"avg_sec", h:"Avg time", n:1, f:dur}, {k:"exits", h:"Visits ended here", n:1}], "views")+'</div>'+
+    '<div class="card"><h3>Screens <small>like “Pages and screens” in Google Analytics</small></h3>'+barTable(d.screens, [{k:"screen", h:"Screen"}, {k:"views", h:"Views"}, {k:"visitors", h:"Visitors", n:1}, {k:"avg_sec", h:"Avg time", n:1, f:dur}, {k:"exits", h:"Visits ended here", n:1}], "views")+'</div>'+
     '<div class="card"><h3>Game modes</h3>'+barTable(d.modes, [{k:"mode", h:"Mode"}, {k:"started", h:"Started"}, {k:"finished", h:"Finished", n:1}, {k:"skipped", h:"Skipped", n:1}, {k:"players", h:"Players", n:1}, {k:"win_pct", h:"Win %", n:1, f:function(x){ return x==null ? "–" : fmt(x, 1)+"%"; }}], "started")+
       '<h3 style="margin-top:16px">Most-used buttons</h3>'+barTable((d.actions || []).slice(0, 15), [{k:"action", h:"Button"}, {k:"clicks", h:"Presses"}, {k:"visitors", h:"Visitors", n:1}], "clicks")+'</div>'+
   '</div></section>';
