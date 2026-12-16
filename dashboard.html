@@ -131,6 +131,16 @@ function getKey(){ return localStorage.getItem(KEY_LS) || ""; }
 function load(){
   if(state.loading) return;
   state.loading = true; state.err = ""; paintStatus();
+  function googleGA(){
+    return fetch(C.supabaseUrl.replace(/\/$/, "")+"/functions/v1/ga-report", {
+      method:"POST",
+      headers:{"apikey":C.supabaseAnonKey, "Content-Type":"application/json"},
+      body:JSON.stringify({hours:state.hours, admin_key:getKey()})
+    }).then(function(r){
+      if(r.status===404) return {setup:"no_function"};
+      return r.json().catch(function(){ return {error:"HTTP "+r.status}; });
+    }).catch(function(e){ return {setup:"no_function", detail:String(e && e.message || e)}; });
+  }
   function rpc(fn){
     return fetch(C.supabaseUrl.replace(/\/$/, "")+"/rest/v1/rpc/"+fn, {
       method:"POST",
@@ -139,8 +149,8 @@ function load(){
     }).then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j && (j.message || j.hint) || ("HTTP "+r.status)); return j; }); });
   }
   var p = state.demo ? Promise.resolve(sampleData(state.hours)) :
-    Promise.all([rpc("admin_dashboard"), rpc("admin_ga").catch(function(){ return {missing:true}; })])
-      .then(function(r){ r[0].ga = r[1]; return r[0]; });
+    Promise.all([rpc("admin_dashboard"), rpc("admin_ga").catch(function(){ return {missing:true}; }), googleGA()])
+      .then(function(r){ r[0].ga = r[1]; r[0].google = r[2]; return r[0]; });
   p.then(function(d){ state.data = d; state.loading = false; paint(); })
    .catch(function(e){
      state.loading = false;
@@ -181,7 +191,7 @@ function shell(){
     '</div></header>'+
     '<div class="status-line" id="status"></div>'+
     '<nav class="jump" aria-label="Sections">'+
-      [["s-brief","Write-up & flags"],["s-ga","Google-style stats"],["s-kpi","Headlines"],["s-acq","Acquisition"],["s-funnel","Funnel"],["s-ret","Retention & stickiness"],["s-feat","Features"],["s-viral","Virality"],["s-perf","Speed & UX"]]
+      [["s-brief","Write-up & flags"],["s-google","Google Analytics"],["s-ga","Football XI's own count"],["s-kpi","Headlines"],["s-acq","Acquisition"],["s-funnel","Funnel"],["s-ret","Retention & stickiness"],["s-feat","Features"],["s-viral","Virality"],["s-perf","Speed & UX"]]
       .map(function(x){ return '<a href="#'+x[0]+'">'+x[1]+'</a>'; }).join("")+'</nav>'+
     '<div id="body"><div class="empty">Loading…</div></div>';
   root.querySelector(".seg").addEventListener("click", function(e){
@@ -358,6 +368,7 @@ function paint(){
       fl.map(function(x){ return '<div class="flag"><span class="ic '+x.level+'" aria-hidden="true">'+(x.level==="good" ? "✓" : x.level==="warning" ? "!" : "✕")+'</span><div><b>'+esc(x.title)+'</b><span class="muted">'+esc(x.why)+'</span></div></div>'; }).join("")+'</div>'+
   '</div></section>';
 
+  html += googleSection(d);
   html += gaSection(d);
 
   var comp = k.matches_started ? pct(k.matches_finished, k.matches_started) : null, compB = kb.matches_started ? pct(kb.matches_finished, kb.matches_started) : null;
@@ -454,15 +465,51 @@ function cohortTable(rows){
     '</tbody></table></div>';
 }
 
+/* ---------------- real Google Analytics numbers (Edge Function ga-report) ---------------- */
+function googleSection(d){
+  var g = d.google, head = '<section id="s-google"><h2>Google Analytics</h2>';
+  if(!g || g.setup){
+    return head+'<div class="card"><p class="muted">'+(g && g.setup==="missing_secrets" ?
+      'Almost there: the connection to Google is installed but its two secrets aren\'t saved yet (GA_PROPERTY_ID and GA_SA_KEY in Supabase → Edge Functions → Secrets).' :
+      'Not connected to Google Analytics yet. Follow the setup steps Claude gave you (they install the “ga-report” function in Supabase), then refresh.')+'</p></div></section>';
+  }
+  if(g.error) return head+'<div class="card"><div class="err">Couldn\'t read Google Analytics: '+esc(g.error)+'</div></div></section>';
+  var n = g.totals.now || {}, b = g.totals.before || {}, pc = function(x){ return fmt(x, 1)+"%"; }, f0 = function(x){ return fmt(x); };
+  var label = g.days===1 ? "today" : "the last "+g.days+" days (including today)";
+  return head+'<p class="sub">Straight from your Google Analytics property, for '+label+', compared with the '+(g.days===1 ? "day" : g.days+" days")+' before. Google counts whole days, so 1h, 6h and 24h all show today. '+
+      (g.realtime_users!=null ? '<b>'+fmt(g.realtime_users)+'</b> active right now (last 30 minutes). ' : '')+'Updated '+new Date(g.fetched_at).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"})+'.</p>'+
+    '<div class="tiles">'+
+      tile("Active users", n.activeUsers, b.activeUsers)+
+      tile("New users", n.newUsers, b.newUsers)+
+      tile("Average engagement time per active user", n.avgEngagementSec, b.avgEngagementSec, {f:dur})+
+      tile("Event count", n.eventCount, b.eventCount)+
+      tile("Views", n.screenPageViews, b.screenPageViews)+
+      tile("Sessions", n.sessions, b.sessions)+
+      tile("Engaged sessions", n.engagedSessions, b.engagedSessions)+
+      tile("Bounce rate", n.bounceRate, b.bounceRate, {f:pc, lowerBetter:true})+
+    '</div>'+
+    '<div class="card" style="margin-top:12px"><h3>Top pages/screens <small>page title and screen class</small></h3>'+
+      barTable(g.pages, [{k:"page", h:"Page title and screen class"}, {k:"views", h:"Views"}, {k:"active_users", h:"Active users", n:1, f:f0}, {k:"event_count", h:"Event count", n:1, f:f0}, {k:"bounce_rate", h:"Bounce rate", n:1, f:pc}], "views")+'</div>'+
+    '<div class="grid g2" style="margin-top:12px">'+
+      '<div class="card"><h3>Active users per day</h3>'+lineChart(g.daily, [{k:"users", n:"Active users", c:"var(--series-1)"}])+'</div>'+
+      '<div class="card"><h3>Views per day</h3>'+lineChart(g.daily, [{k:"views", n:"Views", c:"var(--series-1)"}])+'</div>'+
+      '<div class="card"><h3>Where users come from <small>session source / medium</small></h3>'+barTable(g.sources, [{k:"source", h:"Source / medium"}, {k:"active_users", h:"Active users"}, {k:"new_users", h:"New users", n:1, f:f0}, {k:"sessions", h:"Sessions", n:1, f:f0}, {k:"engaged_pct", h:"Engaged", n:1, f:pc}, {k:"avg_engagement_sec", h:"Avg time", n:1, f:dur}], "active_users")+'</div>'+
+      '<div class="card"><h3>Countries</h3>'+barTable(g.countries, [{k:"country", h:"Country"}, {k:"active_users", h:"Active users"}, {k:"new_users", h:"New users", n:1, f:f0}, {k:"sessions", h:"Sessions", n:1, f:f0}], "active_users")+'</div>'+
+      '<div class="card"><h3>Events <small>event name</small></h3>'+barTable(g.events, [{k:"event", h:"Event name"}, {k:"count", h:"Event count"}, {k:"users", h:"Users", n:1, f:f0}], "count")+'</div>'+
+      '<div class="card"><h3>Devices</h3>'+barTable(g.devices, [{k:"device", h:"Device"}, {k:"active_users", h:"Active users"}, {k:"sessions", h:"Sessions", n:1, f:f0}, {k:"bounce_rate", h:"Bounce rate", n:1, f:pc}], "active_users")+
+        '<h3 style="margin-top:16px">Landing pages</h3>'+barTable(g.landing, [{k:"page", h:"Landing page"}, {k:"sessions", h:"Sessions"}, {k:"active_users", h:"Active users", n:1, f:f0}, {k:"bounce_rate", h:"Bounce rate", n:1, f:pc}], "sessions")+'</div>'+
+    '</div></section>';
+}
+
 /* ---------------- Google Analytics-style section ---------------- */
 var SCREEN_NAMES = {welcome:"Welcome", home:"Home", draft:"Draft", match:"Match", packs:"Packs", career:"Career", login:"Log in", shop:"Shop", ranked:"Ranked", squad:"Squad", leaderboard:"Leaderboard", friends:"Friends", online:"Online", settings:"Settings", about:"About & contact"};
 function screenName(s){ return SCREEN_NAMES[s] || (s ? s.charAt(0).toUpperCase()+s.slice(1).replace(/[-_]/g, " ") : "–"); }
 function gaSection(d){
-  var g = d.ga, head = '<section id="s-ga"><h2>Google-style stats</h2>';
+  var g = d.ga, head = '<section id="s-ga"><h2>Football XI\'s own count</h2>';
   if(!g || g.missing) return head+'<div class="card"><p class="muted">One more step to turn this on: run <b>supabase/update-3-google-style.sql</b> in Supabase (SQL Editor → paste → Run), then refresh this page.</p></div></section>';
   var n = g.now || {}, b = g.before || {}, pc = function(x){ return fmt(x, 1)+"%"; };
   var pages = (g.pages || []).map(function(r){ return {screen:screenName(r.screen), views:r.views, active_users:r.active_users, event_count:r.event_count, bounce_rate:r.bounce_rate}; });
-  return head+'<p class="sub">The same numbers Google Analytics shows on its Reports snapshot, counted by Football XI itself for the last '+rangeLabel(d.hours)+'. They won\'t match Google exactly: ad blockers stop Google but not this, and this only started counting on 16 Dec 2026.</p>'+
+  return head+'<p class="sub">The same kinds of numbers, counted by Football XI itself for the last '+rangeLabel(d.hours)+' (to the hour, not whole days). They won\'t match Google exactly: ad blockers stop Google but not this, and this only started counting on 16 Dec 2026.</p>'+
     '<div class="tiles">'+
       tile("Active users", n.active_users, b.active_users)+
       tile("New users", n.new_users, b.new_users)+
@@ -513,6 +560,15 @@ function sampleData(h){
     rpc:[{fn:"report_ranked", calls:Math.round(tot*.9), fail_pct:1.2, p50_ms:160, p90_ms:520}, {fn:"leaderboard", calls:Math.round(tot*.3), fail_pct:0.4, p50_ms:210, p90_ms:690}, {fn:"login_email", calls:Math.round(tot*.05), fail_pct:0, p50_ms:150, p90_ms:400}],
     errors:[{message:"TypeError: Cannot read properties of null (reading 'textContent')", count:14, devices:9, screen:"match", where:"index.html:3401:22", last:new Date().toISOString()}, {message:"Unhandled promise: Failed to fetch", count:6, devices:5, screen:"leaderboard", where:"", last:new Date().toISOString()}],
     frustration:[{target:"match-skip", screen:"match", rage_clicks:7, devices:5}, {target:"pack-open", screen:"packs", rage_clicks:3, devices:3}],
+    google:{source:"google-analytics", days:h<=24 ? 1 : h<=48 ? 2 : h<=168 ? 7 : 30, fetched_at:new Date().toISOString(), realtime_users:4,
+      totals:{now:{activeUsers:38, newUsers:38, avgEngagementSec:462, eventCount:1200, screenPageViews:864, sessions:52, engagedSessions:30, bounceRate:42.6}, before:{activeUsers:21, newUsers:20, avgEngagementSec:390, eventCount:640, screenPageViews:410, sessions:29, engagedSessions:15, bounceRate:48.3}},
+      pages:[{page:"Football XI", views:833, active_users:38, event_count:1200, bounce_rate:42.6}, {page:"Tim Sepak Bola XI", views:27, active_users:1, event_count:28, bounce_rate:0}, {page:"About & contact · Football XI", views:4, active_users:3, event_count:11, bounce_rate:0}],
+      daily:[0,1,2,3,4,5,6].map(function(i){ return {t:new Date(now-(6-i)*864e5).toISOString().slice(0, 10), users:[3,5,4,8,6,17,21][i], views:[60,90,70,150,120,380,453][i]}; }),
+      sources:[{source:"(direct) / (none)", active_users:19, new_users:19, sessions:27, engaged_pct:55.6, avg_engagement_sec:520}, {source:"youtube.com / referral", active_users:11, new_users:11, sessions:14, engaged_pct:64.3, avg_engagement_sec:610}, {source:"google / organic", active_users:6, new_users:6, sessions:8, engaged_pct:37.5, avg_engagement_sec:140}],
+      countries:[{country:"United Arab Emirates", active_users:14, new_users:14, sessions:22}, {country:"United Kingdom", active_users:9, new_users:9, sessions:12}, {country:"Indonesia", active_users:5, new_users:5, sessions:6}],
+      events:[{event:"screen_view", count:640, users:38}, {event:"user_engagement", count:310, users:36}, {event:"page_view", count:224, users:38}, {event:"session_start", count:52, users:38}, {event:"first_visit", count:38, users:38}],
+      devices:[{device:"mobile", active_users:27, sessions:37, bounce_rate:44.1}, {device:"desktop", active_users:11, sessions:15, bounce_rate:38.0}],
+      landing:[{page:"/", sessions:47, active_users:34, bounce_rate:43.2}, {page:"/about.html", sessions:3, active_users:3, bounce_rate:0}]},
     ga:{now:{active_users:tot, new_users:Math.round(tot*.62), avg_engagement_sec:462, event_count:tot*38, views:Math.round(tot*7.5), sessions:Math.round(tot*1.3), engaged_sessions:Math.round(tot*.75), bounce_rate:42.6},
       before:{active_users:Math.round(tot*.86), new_users:Math.round(tot*.55), avg_engagement_sec:430, event_count:tot*33, views:Math.round(tot*6.4), sessions:Math.round(tot*1.1), engaged_sessions:Math.round(tot*.6), bounce_rate:45.1},
       pages:[{screen:"home", views:Math.round(tot*2.4), active_users:tot, event_count:tot*9, bounce_rate:38.2}, {screen:"match", views:Math.round(tot*1.9), active_users:Math.round(tot*.5), event_count:tot*12, bounce_rate:4.1}, {screen:"draft", views:Math.round(tot*1.7), active_users:Math.round(tot*.55), event_count:tot*10, bounce_rate:6.3}, {screen:"login", views:Math.round(tot*.3), active_users:Math.round(tot*.22), event_count:tot*2, bounce_rate:22.0}]},
