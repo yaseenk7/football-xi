@@ -657,6 +657,160 @@
 <script>
 (function(){
 "use strict";
+/* ===================== FIRST-PARTY ANALYTICS ===================== */
+/* Anonymous usage events for the owner dashboard (dashboard.html): visits and
+   where they came from, screens, button presses, matches, speed and errors.
+   No names, emails or anything typed is sent: only a random id for this
+   device and this visit. It follows the same cookie choice as Google
+   Analytics: in Europe and the UK it only runs after "Accept". Events are
+   sent in small batches to the "events" table in Supabase. */
+var TRK = (function(){
+  var C = window.FXI_CONFIG || {};
+  var URL = C.supabaseUrl ? C.supabaseUrl.replace(/\/$/, "")+"/rest/v1/events" : null;
+  var KEY = C.supabaseAnonKey || "";
+  var q = [], did = null, sid = null, started = false, curScreen = null, screenAt = Date.now(), hb = 0, errN = 0;
+  function rid(){ return (Date.now().toString(36)+Math.random().toString(36).slice(2, 10)).slice(0, 20); }
+  function ls(k, v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){ return null; } }
+  function inEurope(){
+    try{ var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; return /^Europe\//.test(tz) || /^Atlantic\/(Reykjavik|Canary|Madeira|Azores|Faroe)$/.test(tz); }catch(e){ return false; }
+  }
+  function allowed(){
+    if(!URL || !KEY || navigator.webdriver) return false;
+    var c = ls("fxi_consent");
+    return c==="yes" || (c!=="no" && !inEurope());
+  }
+  function device(){
+    var w = Math.min(window.screen ? screen.width : 9999, window.innerWidth || 9999);
+    return /iPad|Tablet/i.test(navigator.userAgent) || (w>=600 && w<1024 && "ontouchstart" in window) ? "tablet" : w<600 ? "mobile" : "desktop";
+  }
+  function source(){
+    var p = new URLSearchParams(location.search), r = document.referrer, host = "";
+    if(p.get("ref")) return p.get("ref")==="result" || p.get("ref")==="code" ? "shared-link" : p.get("ref").slice(0, 30);
+    if(p.get("utm_source")) return p.get("utm_source").slice(0, 30).toLowerCase();
+    if(p.get("gclid") || p.get("gad_source")) return "google-ads";
+    try{ host = r ? new URL(r).hostname.replace(/^www\.|^m\./, "") : ""; }catch(e){}
+    if(!host || host===location.hostname) return "direct";
+    if(/google\./.test(host)) return "google";
+    if(/youtube\.|youtu\.be/.test(host)) return "youtube";
+    if(/bing\.|duckduckgo|yahoo\.|ecosia|brave/.test(host)) return "other-search";
+    if(/tiktok/.test(host)) return "tiktok";
+    if(/instagram|facebook|fb\.|threads/.test(host)) return "meta";
+    if(/t\.co$|twitter|x\.com/.test(host)) return "x";
+    if(/reddit/.test(host)) return "reddit";
+    if(/whatsapp|wa\.me|telegram|discord|snapchat/.test(host)) return "messaging";
+    if(/claude\.ai|claudeusercontent/.test(host)) return "claude";
+    return host.slice(0, 30);
+  }
+  function send(useBeacon){
+    if(!q.length || !allowed()) { q = []; return; }
+    var batch = q.splice(0, 40), body = JSON.stringify(batch);
+    try{
+      fetch(URL, {method:"POST", keepalive:!!useBeacon || body.length<60000, headers:{"apikey":KEY, "Authorization":"Bearer "+KEY, "Content-Type":"application/json", "Prefer":"return=minimal"}, body:body}).catch(function(){});
+    }catch(e){}
+    if(q.length) send(useBeacon);
+  }
+  function ev(name, props, screen){
+    if(!allowed()) return;
+    if(!started) start();
+    q.push({did:did, sid:sid, name:name, screen:(screen || curScreen || null), props:props || {}});
+    if(q.length>=25) send();
+  }
+  function session(){
+    var now = Date.now(), last = parseInt(ls("fxi_last") || "0", 10), s = null;
+    try{ s = sessionStorage.getItem("fxi_sid"); }catch(e){}
+    if(!s || now-last>30*60*1000){ s = rid(); try{ sessionStorage.setItem("fxi_sid", s); }catch(e){} }
+    ls("fxi_last", String(now));
+    return s;
+  }
+  function start(){
+    started = true;
+    did = ls("fxi_did"); var isNew = !did;
+    if(!did){ did = rid(); ls("fxi_did", did); ls("fxi_first", String(Date.now())); }
+    var prevSid = null; try{ prevSid = sessionStorage.getItem("fxi_sid"); }catch(e){}
+    sid = session();
+    if(sid!==prevSid){
+      var n = parseInt(ls("fxi_visits") || "0", 10)+1; ls("fxi_visits", String(n));
+      var first = parseInt(ls("fxi_first") || String(Date.now()), 10), tz = "";
+      try{ tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; }catch(e){}
+      q.push({did:did, sid:sid, name:"session_start", screen:null, props:{src:source(), ref:(document.referrer || "").slice(0, 120), new:isNew, visit_n:n,
+        days_since_first:Math.floor((Date.now()-first)/864e5), dev:device(), w:window.innerWidth, h:window.innerHeight, lang:(navigator.language || "").slice(0, 10),
+        tz:tz, landing:(location.pathname+location.search).slice(0, 80), standalone:!!(window.matchMedia && matchMedia("(display-mode: standalone)").matches),
+        signed_in:!!(typeof isOnline==="function" && sb && isOnline())}});
+      if(isNew) q.push({did:did, sid:sid, name:"first_visit", screen:null, props:{src:source()}});
+    }
+  }
+  /* screens: called from trackScreen() */
+  function screen(name){
+    var now = Date.now();
+    if(curScreen) ev("screen", {from:curScreen, to:name, dur:now-screenAt}, name);
+    else ev("screen", {to:name}, name);
+    curScreen = name; screenAt = now; ls("fxi_last", String(now));
+  }
+  /* every button with a data-action, plus rage clicks (4+ presses on the same thing in 1.5s) */
+  var rage = {t:0, k:"", n:0};
+  document.addEventListener("click", function(e){
+    var t = e.target && e.target.closest ? e.target.closest("[data-action],button,a,[role=button]") : null;
+    var k = t ? (t.getAttribute("data-action") || t.id || t.tagName.toLowerCase()) : (e.target && e.target.tagName || "?").toLowerCase();
+    var now = Date.now();
+    if(k===rage.k && now-rage.t<1500){ rage.n++; if(rage.n===4) ev("rage", {a:k}); } else { rage.k = k; rage.n = 1; }
+    rage.t = now;
+    if(t && t.getAttribute("data-action")){
+      var a = t.getAttribute("data-action"), dk = t.getAttribute("data-key") || t.getAttribute("data-tab") || t.getAttribute("data-len");
+      ev("act", dk ? {a:a, k:String(dk).slice(0, 30)} : {a:a});
+    }
+  }, true);
+  /* errors */
+  function err(msg, at, stack){
+    if(errN>=8) return; errN++;
+    ev("err", {msg:String(msg || "error").slice(0, 200), at:String(at || "").slice(0, 120), stack:String(stack || "").slice(0, 400)});
+    send();
+  }
+  window.addEventListener("error", function(e){
+    if(e && e.target && e.target!==window && (e.target.src || e.target.href)){
+      var u = String(e.target.src || e.target.href), h = ""; try{ h = new URL(u).hostname; }catch(x){}
+      ev("load_fail", {host:h || "same-site", file:u.split("?")[0].split("/").pop().slice(0, 60), blocked:!!h && h!==location.hostname});
+      return;
+    }
+    err(e.message, (e.filename || "").split("/").pop()+":"+e.lineno+":"+e.colno, e.error && e.error.stack);
+  }, true);
+  window.addEventListener("unhandledrejection", function(e){
+    var r = e && e.reason; err("Unhandled promise: "+(r && (r.message || r.toString()) || "?"), "", r && r.stack);
+  });
+  /* speed: page timings, largest contentful paint, layout shift, long tasks */
+  var perf = {lcp:0, cls:0, long_n:0, long_ms:0, inp:0}, perfSent = false;
+  try{
+    new PerformanceObserver(function(l){ var es = l.getEntries(); if(es.length) perf.lcp = Math.round(es[es.length-1].startTime); }).observe({type:"largest-contentful-paint", buffered:true});
+    new PerformanceObserver(function(l){ l.getEntries().forEach(function(x){ if(!x.hadRecentInput) perf.cls += x.value; }); }).observe({type:"layout-shift", buffered:true});
+    new PerformanceObserver(function(l){ l.getEntries().forEach(function(x){ perf.long_n++; perf.long_ms += Math.round(x.duration); }); }).observe({type:"longtask", buffered:true});
+    new PerformanceObserver(function(l){ l.getEntries().forEach(function(x){ if(x.interactionId && x.duration>perf.inp) perf.inp = Math.round(x.duration); }); }).observe({type:"event", buffered:true, durationThreshold:40});
+  }catch(e){}
+  function sendPerf(){
+    if(perfSent) return; perfSent = true;
+    var n = (performance.getEntriesByType && performance.getEntriesByType("navigation")[0]) || {}, fcp = 0;
+    try{ var p = performance.getEntriesByName("first-contentful-paint")[0]; if(p) fcp = Math.round(p.startTime); }catch(e){}
+    ev("perf", {ttfb:Math.round(n.responseStart || 0), fcp:fcp, dcl:Math.round(n.domContentLoadedEventEnd || 0), load:Math.round(n.loadEventEnd || 0),
+      lcp:perf.lcp, cls:Math.round(perf.cls*1000)/1000, long_n:perf.long_n, long_ms:perf.long_ms, inp:perf.inp, dev:device(),
+      size_kb:Math.round((n.transferSize || 0)/1024), conn:(navigator.connection && navigator.connection.effectiveType) || "",
+      ga_ok:typeof window.google_tag_manager!=="undefined", ads_ok:!!(window.adsbygoogle && window.adsbygoogle.loaded)});
+  }
+  /* send on a timer, when the tab is hidden, and a heartbeat each minute so time spent is counted */
+  setInterval(function(){
+    if(document.visibilityState==="visible" && started && hb<120){ hb++; ev("hb", {}); }
+    send();
+  }, 60000);
+  setInterval(function(){ send(); }, 8000);
+  window.addEventListener("load", function(){ setTimeout(sendPerf, 12000); });
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState==="hidden"){ sendPerf(); if(curScreen) ev("screen_leave", {screen:curScreen, dur:Date.now()-screenAt}); send(true); }
+    else if(started){ var s = session(); if(s!==sid){ sid = s; started = false; start(); } }
+  });
+  window.addEventListener("pagehide", function(){ sendPerf(); send(true); });
+  return {ev:ev, screen:screen, flush:send, start:function(){ if(allowed() && !started) start(); }};
+})();
+/* time each screen draw; report the slow ones (over 50ms) */
+function trkRender(name, ms){ if(ms>50) TRK.ev("render", {ms:Math.round(ms)}, name); }
+function trkMode(m){ return !m ? "other" : m.career ? "career" : m.online ? "online" : m.friend ? "friendly" : "ranked"; }
+
 
 /* ===================== DATA ===================== */
 
@@ -3350,6 +3504,7 @@ function matchPlay(){
   qs("#m-feed", v.app).innerHTML = "";
   v.goals = [];
   v.interactive = !!(state.match && state.match.career && !state.match.careerDone);
+  TRK.ev("match_start", {mode:trkMode(state.match), src:(state.match && state.match.source) || "", len:(state.match && state.match.len) || 0, replay:!!(state.match && state.match.recorded)});
   recordMatchResult(v);
   v.playing = true;
 }
@@ -3385,6 +3540,7 @@ function finishMatch(v){
   } else { best = {k:0, i:M.G[0].Midfield[0]}; why = "Ran the midfield"; }
   var side = (state.match && state.match.side) || 0;
   var verdict = sc[side]>sc[1-side] ? "You win" : sc[side]<sc[1-side] ? "You lose" : "Draw";
+  TRK.ev("match_finish", {mode:trkMode(state.match), res:sc[side]>sc[1-side] ? "W" : sc[side]<sc[1-side] ? "L" : "D", gf:sc[side], ga:sc[1-side], skipped:!!v.skipping});
   var box = qs("#match-result", v.app);
   box.innerHTML =
     '<h3>Full-time · '+verdict+'</h3>'+
@@ -3397,7 +3553,8 @@ function finishMatch(v){
 }
 function copyMatchResult(btn){
   var v = mv; if(!v) return;
-  var txt = "Football XI: "+v.M.teams[0].name+" "+v.sc[0]+"–"+v.sc[1]+" "+v.M.teams[1].name;
+  var txt = "Football XI: "+v.M.teams[0].name+" "+v.sc[0]+"–"+v.sc[1]+" "+v.M.teams[1].name+". Can you beat it? https://footballxi.co/?ref=result";
+  TRK.ev("share", {kind:"result", mode:trkMode(state.match)});
   try{
     navigator.clipboard.writeText(txt).then(function(){ btn.textContent = "Copied"; }, function(){ btn.textContent = "Couldn't copy"; });
   }catch(e){ btn.textContent = "Couldn't copy"; }
@@ -3823,6 +3980,7 @@ function friendAgain(key){
 }
 function copyMyCode(btn){
   var box = qs("#my-code"); if(!box) return;
+  TRK.ev("share", {kind:"friend-code"});
   try{
     navigator.clipboard.writeText(box.value).then(function(){ btn.textContent = "Copied"; }, function(){ box.select(); btn.textContent = "Press Ctrl/Cmd+C"; });
   }catch(e){ box.select(); btn.textContent = "Press Ctrl/Cmd+C"; }
@@ -4027,6 +4185,20 @@ function renderRecord(root){
 var CFG = window.FXI_CONFIG || {};
 var sb = (CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase)
   ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
+/* time every server call for the dashboard's speed section */
+if(sb){
+  var _rpc = sb.rpc.bind(sb);
+  sb.rpc = function(fn, args){
+    var t0 = performance.now();
+    return _rpc(fn, args).then(function(r){
+      TRK.ev("rpc", {fn:fn, ms:Math.round(performance.now()-t0), ok:!r.error, e:r.error ? String(r.error.message || "").slice(0, 80) : ""});
+      return r;
+    }, function(e){
+      TRK.ev("rpc", {fn:fn, ms:Math.round(performance.now()-t0), ok:false, e:String(e && e.message || e).slice(0, 80)});
+      throw e;
+    });
+  };
+}
 var online = {ready:!sb, user:null, profile:null, people:{}, friends:[], incoming:[], outgoing:[], invites:[],
   waiting:null, msg:"", started:{}, skew:0, authMode:"signup", busy:false, sig:"", lb:null, myPos:null};
 var SYNC_AT_KEY = "eleven_sync_at";
@@ -4152,6 +4324,7 @@ function randHex(n){
 }
 function authError(m){
   online.busy = false;
+  TRK.ev("auth_fail", {why:String(m).slice(0, 60), mode:online.authMode || ""});
   var e = qs("#au-err"), b = qs("#au-go");
   if(e) e.textContent = m;
   if(b) b.disabled = false;
@@ -4203,6 +4376,7 @@ function authSubmit(){
       return sb.auth.signUp({email:email, password:pw, options:{data:{username:u}}}).then(function(r2){
         if(r2.error) return authError(/already|unique|duplicate|Database error/i.test(r2.error.message) ? "Someone already has that username. Try another one." : r2.error.message);
         if(!r2.data.session) return authError("Your account was made, but the database owner needs to turn off “Confirm email” in Supabase before you can log in.");
+        TRK.ev("signup", {});
         afterSignIn(r2.data.user);
       });
     });
@@ -4212,6 +4386,7 @@ function authSubmit(){
       if(!r.data) return authError("There's no player called "+u+".");
       return sb.auth.signInWithPassword({email:r.data, password:pw}).then(function(r2){
         if(r2.error) return authError(/invalid/i.test(r2.error.message) ? "Wrong password." : r2.error.message);
+        TRK.ev("login", {});
         afterSignIn(r2.data.user);
       });
     });
@@ -4631,9 +4806,11 @@ function renderLeaderboardOnline(root){
 var _lastTrackedScreen = null;
 /* Tell Google Analytics which game screen is showing, once per change. */
 function trackScreen(){
-  var name = (sb && !isOnline()) ? "login" : (state.screen || "home");
-  if(name===_lastTrackedScreen || typeof window.gtag!=="function") return;
+  var name = (sb && !isOnline()) ? "login" : (!playerName() ? "welcome" : (state.screen || "home"));
+  if(name===_lastTrackedScreen) return;
   _lastTrackedScreen = name;
+  TRK.screen(name);
+  if(typeof window.gtag!=="function") return;
   try{ window.gtag("event", "screen_view", {screen_name:name}); }catch(e){}
 }
 /* ===================== CAREER MODE ===================== */
@@ -5162,6 +5339,10 @@ function careerHistoryHTML(){
 }
 
 function render(){
+  var _t0 = performance.now();
+  try{ renderInner(); } finally { trkRender(_lastTrackedScreen, performance.now()-_t0); }
+}
+function renderInner(){
   var root = document.getElementById("app");
   trackScreen();
   root.innerHTML = "";
