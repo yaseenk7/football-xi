@@ -508,6 +508,19 @@
   .rank-pts{font-family:var(--font-display);font-size:24px;margin:4px 0;}
   .rank-how{margin-top:10px;}
   .rank-how summary{cursor:pointer;font-weight:600;font-size:13px;}
+  .car-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 16px;}
+  .car-list{list-style:none;margin:8px 0 0;padding:0;}
+  .car-list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);}
+  .car-list li:last-child{border-bottom:none;}
+  .car-list .grow{flex:1;min-width:0;}
+  .car-list .btn{padding:7px 12px;font-size:13px;}
+  .car-r{font-family:var(--font-display);font-size:20px;width:32px;text-align:center;}
+  .car-scroll{overflow-x:auto;}
+  .car-vs{display:flex;align-items:center;justify-content:center;gap:24px;margin:14px 0;text-align:center;}
+  .car-vs span{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;}
+  .car-vs em{font-style:normal;color:var(--ink-dim);font-weight:700;}
+  .car-vs small{color:var(--ink-dim);}
+  .car-trophies{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
   .rank-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px;}
   .rank-table th,.rank-table td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--border);}
   .rank-table tr.me td{background:var(--surface-2);font-weight:700;}
@@ -2084,6 +2097,13 @@ function renderHome(root){
         '<span class="mc-cta">View leaderboard →</span>'+
         '<span class="mc-stat">#'+(function(){ var rs = leaderboardRows(); for(var i=0;i<rs.length;i++){ if(rs[i].me) return i+1; } return 1; })()+' of '+leaderboardRows().length+'</span>'+
       '</button>'+
+      '<button class="mode-card" data-action="go-career">'+
+        '<span class="mc-icon">📋</span>'+
+        '<h3>Career</h3>'+
+        '<p>Manage a real club through league seasons. Play your matches, buy and sell players, and chase the title for XI Coins.</p>'+
+        '<span class="mc-cta">'+(loadCareer() ? 'Continue your career →' : 'Start a career →')+'</span>'+
+        '<span class="mc-stat">'+(function(){ var c = loadCareer(); return c ? esc(c.teams[c.me].club)+' · season '+careerSeasonLabel(c.season) : 'Premier League, La Liga, Bundesliga, Serie A, Ligue 1'; })()+'</span>'+
+      '</button>'+
       '<button class="mode-card" data-action="go-shop">'+
         '<span class="mc-icon">💰</span>'+
         '<h3>Shop</h3>'+
@@ -3121,7 +3141,7 @@ function goMatch(source){
   render();
 }
 function exitMatch(){
-  state.screen = (state.match && state.match.friend) ? "friends" : state.draftUsed ? "home" : "complete";
+  state.screen = (state.match && state.match.career) ? "career" : (state.match && state.match.friend) ? "friends" : state.draftUsed ? "home" : "complete";
   render();
 }
 
@@ -3138,7 +3158,7 @@ function rankedBoost(){
 }
 function simulateMatch(teams){
   var G = teams.map(matchLines), S = teams.map(teamStrength);
-  var RB = (state.match && !state.match.friend) ? rankedBoost() : 0;
+  var RB = (state.match && !state.match.friend && !state.match.career && !_careerSimulating) ? rankedBoost() : 0;
   if(RB){ S[0].att += RB; S[0].mid += RB; S[0].def += RB; S[0].gk += RB; }
   var kf = [], st = {g:[0,0], sh:[0,0], ot:[0,0], poss:[0,0], pl:{}};
   function credit(k,i,key){ var id = k+"-"+i; var o = st.pl[id] || (st.pl[id] = {k:k, i:i, g:0, a:0, sv:0}); o[key]++; }
@@ -3246,7 +3266,7 @@ function renderMatch(root){
     topbarHTML() +
     '<div class="draft-head">'+
       '<div class="draft-id"><h2>Match Day</h2><span class="formation-tag">'+esc(you.name)+' vs '+esc(opp.name)+' · '+esc(opp.league)+'</span></div>'+
-      '<div class="head-actions"><button class="btn btn-ghost" data-action="go-ranked">New ranked draft</button><button class="btn btn-ghost" data-action="match-back">← Back to squad</button></div>'+
+      '<div class="head-actions">'+(m.career ? '<button class="btn btn-ghost" data-action="match-back">← Back to career</button>' : '<button class="btn btn-ghost" data-action="go-ranked">New ranked draft</button><button class="btn btn-ghost" data-action="match-back">← Back to squad</button>')+'</div>'+
     '</div>'+
     '<div class="match-grid">'+
       '<div>'+
@@ -3260,11 +3280,11 @@ function renderMatch(root){
         '<div class="mpitch"><canvas id="match-canvas" aria-label="Animated pitch showing the match"></canvas>'+
           '<div class="mover" id="match-over"><button class="btn btn-primary" data-action="match-play">▶ Kick off</button></div></div>'+
         '<div class="mcontrols">'+
-          '<div class="mfield"><span class="eyebrow">Opponent</span><div class="mopp">'+crest(m.friendTeam || opp, cols[m.side ? 0 : 1])+'<span><b>'+esc((m.friendTeam || opp).name)+'</b><br><span class="section-note">'+esc(opp.league)+' · '+(m.friendTeam || opp).ovr+' OVR · '+(m.friend ? 'your friend\'s XI' : 'drawn at random')+'</span></span></div></div>'+
+          '<div class="mfield"><span class="eyebrow">Opponent</span><div class="mopp">'+crest(m.friendTeam || opp, cols[m.side ? 0 : 1])+'<span><b>'+esc((m.friendTeam || opp).name)+'</b><br><span class="section-note">'+esc(opp.league)+' · '+(m.friendTeam || opp).ovr+' OVR · '+(m.friend ? 'your friend\'s XI' : m.career ? 'matchday '+(m.round+1) : 'drawn at random')+'</span></span></div></div>'+
           '<div class="mfield"><span class="eyebrow">Match length</span><div class="mlen">'+(m.friend ? '<span class="formation-chip active">60 sec · friendlies</span>' : lenChips)+'</div></div>'+
           '<div class="mfield"><button class="btn btn-ghost hidden" id="match-skip" data-action="match-skip">Skip to full-time</button></div>'+
         '</div>'+
-        '<p class="section-note mnote">'+(m.friend ? 'Friendly: it goes on your head-to-head and never changes your rank.' : 'Ranked match: it counts for your rank ('+RANK_NAMES[rankState().tier]+' · '+rankProgressText(rankState())+') as soon as you kick off.')+(m.source==="draft" ? ' Drafted players always use Career Seasons ratings here, never Prime.' : '')+'</p>'+
+        '<p class="section-note mnote">'+(m.career ? 'Career match: it counts for your league table as soon as you kick off, and never changes your rank.' : m.friend ? 'Friendly: it goes on your head-to-head and never changes your rank.' : 'Ranked match: it counts for your rank ('+RANK_NAMES[rankState().tier]+' · '+rankProgressText(rankState())+') as soon as you kick off.')+(m.source==="draft" ? ' Drafted players always use Career Seasons ratings here, never Prime.' : '')+'</p>'+
       '</div>'+
       '<div>'+
         '<div class="card mcard hidden" id="match-result"></div>'+
@@ -3353,7 +3373,7 @@ function finishMatch(v){
     '<p class="mft num">'+sc[0]+' – '+sc[1]+'</p>'+
     mBarRows([["Possession",Math.round(st.poss[0]/P*100),Math.round(st.poss[1]/P*100),"%"],["Shots",st.sh[0],st.sh[1]],["On target",st.ot[0],st.ot[1]]], v.cols)+
     '<div class="mpotm"><small>Player of the match</small><b>'+esc(teams[best.k].players[best.i].n)+'</b> · '+esc(why)+'</div>'+(state.match && state.match.rankLine || '')+
-    '<div class="mres-actions">'+(state.match && state.match.online ? '<button class="btn btn-primary" data-action="online-rematch">Play them again</button>' : state.match && state.match.friend ? '<button class="btn btn-primary" data-action="match-rematch">Next match</button>' : '<button class="btn btn-primary" data-action="go-ranked">Draft your next XI</button>')+'<button class="btn" data-action="match-replay">Watch again</button>'+(state.match && state.match.friend ? '<button class="btn" data-action="go-friends">Friends</button>' : '<button class="btn" data-action="go-record">Rank &amp; record</button>')+'<button class="btn" data-action="match-copy">Copy result</button></div>';
+    '<div class="mres-actions">'+(state.match && state.match.career ? '<button class="btn btn-primary" data-action="career-home">Continue</button><button class="btn" data-action="match-replay">Watch again</button></div>' : '')+(state.match && state.match.career ? '<div class="hidden">' : '')+(state.match && state.match.online ? '<button class="btn btn-primary" data-action="online-rematch">Play them again</button>' : state.match && state.match.friend ? '<button class="btn btn-primary" data-action="match-rematch">Next match</button>' : '<button class="btn btn-primary" data-action="go-ranked">Draft your next XI</button>')+'<button class="btn" data-action="match-replay">Watch again</button>'+(state.match && state.match.friend ? '<button class="btn" data-action="go-friends">Friends</button>' : '<button class="btn" data-action="go-record">Rank &amp; record</button>')+'<button class="btn" data-action="match-copy">Copy result</button></div>';
   box.classList.remove("hidden");
 }
 function copyMatchResult(btn){
@@ -3527,6 +3547,7 @@ function randomOpponent(exclude){
    back doesn't re-draw. */
 function loadNextMatch(){
   state.match.rankLine = "";
+  if(state.match.career) return;
   if(state.match.friend){ state.match.seed = newMatchSeed(); state.match.recorded = false; return; }
   if(!_nextDraw) _nextDraw = {opp:randomOpponent(state.match && state.match.opp), seed:newMatchSeed()};
   state.match.opp = _nextDraw.opp;
@@ -3537,6 +3558,7 @@ function recordMatchResult(v){
   var m = state.match;
   if(!m || m.recorded) return;
   m.recorded = true;
+  if(m.career){ careerAfterKickoff(m, v.M); return; }
   if(m.friend){ var sd = m.side || 0; recordFriendResult(m, v.M.st.g[sd], v.M.st.g[1-sd]); return; }
   _nextDraw = null;
   state.draftUsed = true;
@@ -4595,6 +4617,442 @@ function trackScreen(){
   _lastTrackedScreen = name;
   try{ window.gtag("event", "screen_view", {screen_name:name}); }catch(e){}
 }
+/* ===================== CAREER MODE ===================== */
+/* Take charge of one real club for season after season. Every club and player
+   uses the same squads and ratings as the rest of Football XI. You play your
+   own matches on the Match Day pitch (or quick-sim them); every other match of
+   the matchday is simulated with the same engine. Buy and sell players with a
+   transfer budget, chase the title, and earn XI Coins for a top-3 finish. */
+var CAREER_KEY = "eleven_career_v1";
+var CAREER_LEAGUES = ["Premier League","La Liga","Bundesliga","Serie A","Ligue 1"];
+var CAREER_EXTRA_LEAGUE = {"Manchester United":"Premier League","Tottenham Hotspur":"Premier League","Newcastle United":"Premier League","Juventus":"Serie A","Napoli":"Serie A"};
+var CAREER_COINS = [300,150,75];
+var CAREER_START_BUDGET = 60;
+var CAREER_SQUAD_MAX = 30, CAREER_SQUAD_MIN = 14;
+var career = null, _careerSimulating = false;
+
+function loadCareer(){
+  try{ var c = JSON.parse(window.localStorage.getItem(CAREER_KEY) || "null"); return (c && c.v===1 && Array.isArray(c.teams)) ? c : null; }catch(e){ return null; }
+}
+function saveCareer(){
+  try{
+    if(career) window.localStorage.setItem(CAREER_KEY, JSON.stringify(career));
+    else window.localStorage.removeItem(CAREER_KEY);
+  }catch(e){}
+}
+function careerSeasonLabel(s){ var y = 2025+s; return y+"-"+String(y+1).slice(2); }
+function careerClubLeague(c){ return c.league || CAREER_EXTRA_LEAGUE[c.club] || null; }
+function careerLeagueClubs(league){
+  return CLUBS.filter(function(c){ return careerClubLeague(c)===league && c.players.length>=11; });
+}
+function careerClubByName(name){ return CLUBS.filter(function(c){ return c.club===name; })[0] || null; }
+
+/* Transfer value in millions: a 90 is about €120M, an 85 about €70M, an 80 about €36M. */
+function careerValue(r){ return Math.max(0.5, Math.round(Math.pow(Math.max(0, r-60)/30, 3)*1200)/10); }
+function fmtM(x){ x = Math.round(x*10)/10; return "€"+(x>=10 ? Math.round(x) : x)+"M"; }
+
+/* Best XI for a formation: fill the goalkeeper first, then attack, midfield
+   and defence, always taking the best-rated free player who fits. */
+function careerBestXI(players, fKey, name, crest, color){
+  var f = FORMATIONS[fKey] || FORMATIONS["4-3-3"], used = {}, picks = [];
+  var w = {GK:0, Attack:1, Midfield:2, Defence:3};
+  var order = f.slots.map(function(s, i){ return i; }).sort(function(a, b){ return w[POS_CATEGORY[f.slots[a].pos]]-w[POS_CATEGORY[f.slots[b].pos]]; });
+  order.forEach(function(i){
+    var s = f.slots[i], cat = POS_CATEGORY[s.pos];
+    var free = players.filter(function(p){ return !used[p.n]; });
+    var tiers = [
+      free.filter(function(p){ return p.pos.indexOf(s.pos)!==-1; }),
+      free.filter(function(p){ return p.pos.some(function(q){ return POS_CATEGORY[q]===cat; }); }),
+      free.filter(function(p){ return (cat==="GK")===(p.pos.indexOf("GK")!==-1); }),
+      free
+    ];
+    var penalty = [0,2,6,6], tier = 0;
+    while(tier<tiers.length && !tiers[tier].length) tier++;
+    if(tier>=tiers.length){ picks[i] = {n:"Academy player", pos:s.pos, r:64, x:s.x, y:s.y}; return; }
+    var best = tiers[tier].slice().sort(function(a, b){ return b.rating-a.rating; })[0];
+    used[best.n] = true;
+    picks[i] = {n:best.n, pos:s.pos, r:best.rating-penalty[tier], x:s.x, y:s.y};
+  });
+  return {name:name, crest:crest, color:color, players:picks};
+}
+function careerRoster(i){
+  if(i===career.me) return career.squad;
+  var c = careerClubByName(career.teams[i].club), mine = {};
+  career.squad.forEach(function(p){ mine[p.n] = true; });
+  return c ? c.players.filter(function(p){ return !mine[p.n]; }) : [];
+}
+function careerTeam(i){
+  var t = career.teams[i];
+  var team = careerBestXI(careerRoster(i), i===career.me ? career.formation : "4-3-3", t.club, t.crest, t.color);
+  team.league = career.league;
+  team.ovr = Math.round(teamStrength(team).ovr);
+  return team;
+}
+
+/* Round-robin fixtures (a bye week when the league has an odd number of
+   clubs). Big leagues play everyone twice, small ones three times. */
+function careerFixtures(n){
+  var arr = []; for(var i=0; i<n; i++) arr.push(i);
+  if(n%2) arr.push(-1);
+  arr = shuffled(arr);
+  var m = arr.length, base = [], rounds = [], cycles = n>=7 ? 2 : 3;
+  for(var r=0; r<m-1; r++){
+    var pairs = [];
+    for(var j=0; j<m/2; j++){
+      var a = arr[j], b = arr[m-1-j];
+      if(a<0 || b<0) pairs.push([a<0 ? b : a, -1]);
+      else pairs.push(r%2 ? [b, a] : [a, b]);
+    }
+    base.push(pairs);
+    arr = [arr[0], arr[m-1]].concat(arr.slice(1, m-1));
+  }
+  for(var c=0; c<cycles; c++) base.forEach(function(p){ rounds.push(p.map(function(x){ return (c%2 && x[1]>=0) ? [x[1], x[0]] : x.slice(); })); });
+  return rounds;
+}
+function careerUserFixture(round){
+  var f = career.fixtures[round]; if(!f) return null;
+  for(var i=0; i<f.length; i++){
+    var p = f[i];
+    if(p[0]===career.me) return {opp:p[1]};
+    if(p[1]===career.me) return {opp:p[0]};
+  }
+  return null;
+}
+
+function careerSim(a, b){
+  _careerSimulating = true;
+  mSeed = newMatchSeed();
+  try{ return simulateMatch([careerTeam(a), careerTeam(b)]); }
+  finally{ _careerSimulating = false; }
+}
+function careerStore(a, b, M){
+  var res = {a:a, b:b, ga:M.st.g[0], gb:M.st.g[1]};
+  M.kf.forEach(function(f){
+    if(f.ev && f.ev.t==="goal"){
+      var t = f.ev.k===0 ? a : b, key = t+"|"+f.ev.name;
+      var s = career.scorers[key] || (career.scorers[key] = {n:f.ev.name, t:t, g:0});
+      s.g++;
+    }
+  });
+  career.results[career.round].push(res);
+  return res;
+}
+/* Plays out the whole current matchday. userM is your match if you watched it
+   (index 0 is always your club); otherwise your match is simulated too. */
+function careerPlayRound(userM){
+  if(!career || career.seasonOver) return;
+  var round = career.round, f = career.fixtures[round];
+  career.results[round] = [];
+  career.last = null;
+  f.forEach(function(p){
+    if(p[1]<0) return;
+    var mine = p[0]===career.me || p[1]===career.me;
+    if(mine){
+      var opp = p[0]===career.me ? p[1] : p[0];
+      var res = careerStore(career.me, opp, userM || careerSim(career.me, opp));
+      career.last = {round:round, opp:opp, gf:res.ga, ga:res.gb};
+    } else {
+      careerStore(p[0], p[1], careerSim(p[0], p[1]));
+    }
+  });
+  career.round++;
+  if(career.round>=career.fixtures.length) careerEndSeason();
+  saveCareer();
+}
+function careerTable(){
+  var rows = career.teams.map(function(t, i){ return {i:i, P:0, W:0, D:0, L:0, GF:0, GA:0, Pts:0, form:[]}; });
+  career.results.forEach(function(rr){
+    (rr || []).forEach(function(x){
+      var A = rows[x.a], B = rows[x.b];
+      A.P++; B.P++; A.GF += x.ga; A.GA += x.gb; B.GF += x.gb; B.GA += x.ga;
+      if(x.ga>x.gb){ A.W++; A.Pts += 3; B.L++; A.form.push("W"); B.form.push("L"); }
+      else if(x.ga<x.gb){ B.W++; B.Pts += 3; A.L++; A.form.push("L"); B.form.push("W"); }
+      else { A.D++; B.D++; A.Pts++; B.Pts++; A.form.push("D"); B.form.push("D"); }
+    });
+  });
+  rows.sort(function(a, b){ return (b.Pts-a.Pts) || ((b.GF-b.GA)-(a.GF-a.GA)) || (b.GF-a.GF) || career.teams[a.i].club.localeCompare(career.teams[b.i].club); });
+  return rows;
+}
+function careerTopScorers(n){
+  var list = Object.keys(career.scorers).map(function(k){ return career.scorers[k]; }).filter(function(s){ return s.n!=="Academy player"; });
+  list.sort(function(a, b){ return (b.g-a.g) || a.n.localeCompare(b.n); });
+  return list.slice(0, n || 10);
+}
+function careerEndSeason(){
+  var table = careerTable(), n = career.teams.length, pos = 1;
+  table.forEach(function(r, idx){ if(r.i===career.me) pos = idx+1; });
+  var me = table[pos-1];
+  var prize = (n-pos+1)*6 + (pos===1 ? 30 : 0);
+  var coins = CAREER_COINS[pos-1] || 0;
+  career.budget = Math.round((career.budget+prize)*10)/10;
+  if(coins){ state.coins += coins; saveCoins(state.coins); }
+  var top = careerTopScorers(1)[0];
+  career.history.push({season:career.season, pos:pos, n:n, pts:me.Pts, W:me.W, D:me.D, L:me.L, prize:prize, coins:coins,
+    champ:career.teams[table[0].i].club, top:top ? {n:top.n, g:top.g, club:career.teams[top.t].club} : null});
+  if(pos===1) career.trophies.push({season:career.season, league:career.league});
+  career.seasonOver = {pos:pos, prize:prize, coins:coins};
+}
+function careerNextSeason(){
+  if(!career || !career.seasonOver) return;
+  career.season++;
+  career.fixtures = careerFixtures(career.teams.length);
+  career.round = 0; career.results = []; career.scorers = {}; career.seasonOver = null; career.last = null;
+  saveCareer();
+  state.careerTab = "overview";
+  render();
+}
+function careerStart(league, clubName){
+  var clubs = careerLeagueClubs(league), me = -1;
+  clubs.forEach(function(c, i){ if(c.club===clubName) me = i; });
+  if(me<0) return;
+  career = {v:1, league:league, me:me, season:1, budget:CAREER_START_BUDGET, formation:"4-3-3",
+    teams:clubs.map(function(c){ return {club:c.club, crest:c.crest, color:c.color}; }),
+    squad:clubs[me].players.map(function(p){ return {n:p.n, nat:p.nat, pos:p.pos.slice(), rating:p.rating}; }),
+    fixtures:careerFixtures(clubs.length), round:0, results:[], scorers:{}, history:[], trophies:[], seasonOver:null, last:null};
+  saveCareer();
+  state.careerTab = "overview";
+  render();
+}
+function careerQuit(){
+  askConfirm("End this career? Your club, seasons and trophies will be deleted.", function(){
+    career = null; saveCareer(); state.careerPick = null; render();
+  });
+}
+
+/* ---------- career actions ---------- */
+function careerPlayMatch(){
+  if(!career || career.seasonOver) return;
+  var fx = careerUserFixture(career.round);
+  if(!fx || fx.opp<0){ careerPlayRound(null); render(); return; }
+  state.match = {career:true, source:"career", round:career.round, you:careerTeam(career.me), opp:careerTeam(fx.opp),
+    len:(state.match && state.match.career && state.match.len) || 15, seed:newMatchSeed(), autoplay:false, recorded:false, rankLine:""};
+  state.screen = "match";
+  render();
+}
+function careerQuickSim(){
+  if(!career || career.seasonOver) return;
+  careerPlayRound(null);
+  render();
+}
+function careerAfterKickoff(m, M){
+  if(!career || career.seasonOver || m.round!==career.round) return;
+  careerPlayRound(M);
+  m.rankLine = '<div class="mrank"><div class="section-note">Career: result saved for matchday '+(m.round+1)+'. The rest of the matchday has been played too.</div></div>';
+}
+function careerBuy(name){
+  if(!career) return;
+  var p = careerMarket().filter(function(x){ return x.n===name; })[0];
+  if(!p) return;
+  var price = careerValue(p.rating);
+  if(career.budget<price || career.squad.length>=CAREER_SQUAD_MAX) return;
+  askConfirm("Sign "+p.n+" ("+p.rating+") for "+fmtM(price)+"?", function(){
+    career.budget = Math.round((career.budget-price)*10)/10;
+    career.squad.push({n:p.n, nat:p.nat, pos:p.pos.slice(), rating:p.rating});
+    saveCareer(); render();
+  });
+}
+function careerSell(name){
+  if(!career || career.squad.length<=CAREER_SQUAD_MIN) return;
+  var p = career.squad.filter(function(x){ return x.n===name; })[0];
+  if(!p) return;
+  var fee = Math.round(careerValue(p.rating)*0.8*10)/10;
+  askConfirm("Sell "+p.n+" for "+fmtM(fee)+"?", function(){
+    career.squad = career.squad.filter(function(x){ return x.n!==name; });
+    career.budget = Math.round((career.budget+fee)*10)/10;
+    saveCareer(); render();
+  });
+}
+var _careerIcons = null;
+function careerMarket(){
+  if(!_careerIcons){ _careerIcons = {}; ICONS.forEach(function(p){ _careerIcons[p.n] = true; }); }
+  var mine = {};
+  career.squad.forEach(function(p){ mine[p.n] = true; });
+  return PACK_POOL.filter(function(p){ return !_careerIcons[p.n] && !mine[p.n]; });
+}
+
+/* ---------- career screens ---------- */
+function careerCrest(t, size){
+  size = size || 30;
+  return '<span class="fx-crest" style="width:'+size+'px;height:'+size+'px;background:'+t.color+';color:'+textColor(t.color)+'">'+esc(t.crest)+'</span>';
+}
+function renderCareer(root){
+  if(!career) career = loadCareer();
+  var app = el('<div class="shell"></div>');
+  if(!career){ app.innerHTML = topbarHTML()+careerSetupHTML(); root.appendChild(app); return; }
+  var me = career.teams[career.me], tab = state.careerTab || "overview";
+  var tabs = [["overview","Overview"],["table","Table"],["squad","Squad"],["transfers","Transfers"],["fixtures","Fixtures"],["history","History"]].map(function(t){
+    return '<button class="formation-chip'+(t[0]===tab ? ' active' : '')+'" data-action="career-tab" data-tab="'+t[0]+'">'+t[1]+'</button>';
+  }).join("");
+  var body = tab==="table" ? careerTableHTML() : tab==="squad" ? careerSquadHTML() : tab==="transfers" ? careerTransfersHTML()
+    : tab==="fixtures" ? careerFixturesHTML() : tab==="history" ? careerHistoryHTML() : careerOverviewHTML();
+  app.innerHTML = topbarHTML()+
+    '<div class="draft-head">'+
+      '<div class="draft-id">'+careerCrest(me, 34)+'<h2>'+esc(me.club)+'</h2><span class="formation-tag">'+esc(career.league)+' · Season '+careerSeasonLabel(career.season)+'</span></div>'+
+      '<div class="head-actions"><span class="section-note">Budget <b class="num">'+fmtM(career.budget)+'</b></span><button class="btn btn-ghost" data-action="career-quit">End career</button></div>'+
+    '</div>'+
+    '<div class="car-tabs">'+tabs+'</div>'+body+siteFooterHTML();
+  root.appendChild(app);
+  var q = qs("#car-search", app);
+  if(q){
+    q.addEventListener("input", function(){ state.careerQuery = q.value; var box = qs("#car-market", app); if(box) box.innerHTML = careerMarketRows(); });
+    if(state.careerFocus){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); state.careerFocus = false; }
+  }
+}
+function careerSetupHTML(){
+  var league = state.careerLeague || CAREER_LEAGUES[0];
+  var chips = CAREER_LEAGUES.map(function(l){
+    return '<button class="formation-chip'+(l===league ? ' active' : '')+'" data-action="career-league" data-key="'+esc(l)+'">'+esc(l)+'</button>';
+  }).join("");
+  var clubs = careerLeagueClubs(league).map(function(c){
+    var t = careerBestXI(c.players, "4-3-3", c.club, c.crest, c.color), ovr = Math.round(teamStrength(t).ovr);
+    return {c:c, ovr:ovr};
+  }).sort(function(a, b){ return b.ovr-a.ovr; });
+  var list = clubs.map(function(x){
+    return '<li>'+careerCrest(x.c)+'<span class="grow"><b>'+esc(x.c.club)+'</b><br><span class="section-note">'+x.c.players.length+' players · '+x.ovr+' OVR</span></span>'+
+      '<button class="btn btn-primary" data-action="career-start" data-club="'+esc(x.c.club)+'">Manage</button></li>';
+  }).join("");
+  return '<div class="draft-head"><div class="draft-id"><h2>Career</h2><span class="formation-tag">Start a new career</span></div></div>'+
+    '<div class="card mcard"><h3>Pick a league</h3><p class="section-note">Take charge of a real club, with its real squad and the same ratings as the rest of Football XI. Play a full league season, buy and sell players, and win the title. A top-3 finish earns XI Coins for the Shop (300 for the title).</p>'+
+      '<div class="car-tabs">'+chips+'</div>'+
+      '<ul class="car-list">'+list+'</ul></div>';
+}
+function careerOverviewHTML(){
+  var table = careerTable(), pos = 1, row = null;
+  table.forEach(function(r, i){ if(r.i===career.me){ pos = i+1; row = r; } });
+  var tiles = '<div class="rec-tiles">'+
+    '<div class="rec-tile"><b class="num">'+(row.P ? ordinal(pos) : '—')+'</b><span>League position</span></div>'+
+    '<div class="rec-tile"><b class="num">'+row.Pts+'</b><span>Points · '+row.W+'W '+row.D+'D '+row.L+'L</span></div>'+
+    '<div class="rec-tile"><b class="num">'+Math.min(career.round+1, career.fixtures.length)+'/'+career.fixtures.length+'</b><span>Matchday</span></div>'+
+    '<div class="rec-tile"><b class="num">'+career.trophies.length+'</b><span>League titles</span></div>'+
+  '</div>';
+  var main = "";
+  if(career.seasonOver){
+    var so = career.seasonOver, h = career.history[career.history.length-1];
+    main = '<div class="ucl-banner ucl-champion">'+
+      '<div class="ub-emoji">'+(so.pos===1 ? '🏆' : so.pos<=3 ? '🥇' : '📋')+'</div>'+
+      '<div class="ub-title">'+(so.pos===1 ? esc(career.teams[career.me].club)+' are champions!' : 'Season over: you finished '+ordinal(so.pos))+'</div>'+
+      '<div class="ub-sub">'+(so.pos===1 ? '' : esc(h.champ)+' won the '+esc(career.league)+'. ')+'Prize money: '+fmtM(so.prize)+(h.top ? ' · Golden Boot: '+esc(h.top.n)+' ('+h.top.g+')' : '')+'</div>'+
+      (so.coins ? '<div class="ucl-reward">'+coinIcon(18)+' +'+so.coins+' XI Coins</div>' : '')+
+    '</div>'+
+    '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-next">Start season '+careerSeasonLabel(career.season+1)+'</button><button class="btn" data-action="career-tab" data-tab="transfers">Transfers</button></div>';
+  } else {
+    var fx = careerUserFixture(career.round), you = careerTeam(career.me);
+    if(fx && fx.opp>=0){
+      var opp = careerTeam(fx.opp), ot = career.teams[fx.opp];
+      main = '<div class="card mcard car-next"><h3>Matchday '+(career.round+1)+' · next match</h3>'+
+        '<div class="car-vs"><span>'+careerCrest(career.teams[career.me], 40)+'<b>'+esc(you.name)+'</b><small class="num">'+you.ovr+' OVR</small></span><em>vs</em>'+
+        '<span>'+careerCrest(ot, 40)+'<b>'+esc(opp.name)+'</b><small class="num">'+opp.ovr+' OVR</small></span></div>'+
+        '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-play">▶ Play match</button><button class="btn" data-action="career-sim">⏩ Quick sim</button></div></div>';
+    } else {
+      main = '<div class="card mcard car-next"><h3>Matchday '+(career.round+1)+' · rest week</h3><p class="section-note">No match for your club this week.</p>'+
+        '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-sim">⏩ Play the matchday</button></div></div>';
+    }
+  }
+  var last = "";
+  if(career.last){
+    var L = career.last, code = L.gf>L.ga ? "W" : L.gf<L.ga ? "L" : "D";
+    last = '<div class="card mcard"><h3>Last result</h3><ul class="car-list"><li><span class="chip '+code+'">'+code+'</span><span class="grow">'+esc(career.teams[career.me].club)+' <b class="num">'+L.gf+'–'+L.ga+'</b> '+esc(career.teams[L.opp].club)+'</span></li></ul>'+
+      careerRoundResultsHTML(L.round)+'</div>';
+  }
+  return tiles+main+last+'<div class="card mcard"><h3>Table</h3>'+careerTableRows(table, 5)+'</div>';
+}
+function ordinal(n){ var s = ["th","st","nd","rd"], v = n%100; return n+(s[(v-20)%10] || s[v] || s[0]); }
+function careerRoundResultsHTML(round){
+  var rr = career.results[round] || [];
+  var others = rr.filter(function(x){ return x.a!==career.me && x.b!==career.me; });
+  if(!others.length) return '';
+  return '<p class="section-note" style="margin-top:10px;">Elsewhere: '+others.map(function(x){
+    return esc(career.teams[x.a].club)+' '+x.ga+'–'+x.gb+' '+esc(career.teams[x.b].club);
+  }).join(' · ')+'</p>';
+}
+function careerTableRows(table, limit){
+  var rows = table.map(function(r, idx){
+    var t = career.teams[r.i];
+    if(limit && idx>=limit && r.i!==career.me) return '';
+    return '<tr'+(r.i===career.me ? ' class="me"' : '')+'><td class="num">'+(idx+1)+'</td><td>'+esc(t.club)+'</td><td class="num">'+r.P+'</td><td class="num">'+r.W+'</td><td class="num">'+r.D+'</td><td class="num">'+r.L+'</td><td class="num">'+(r.GF-r.GA>0 ? '+' : '')+(r.GF-r.GA)+'</td><td class="num"><b>'+r.Pts+'</b></td></tr>';
+  }).join("");
+  return '<div class="car-scroll"><table class="rank-table"><thead><tr><th>#</th><th>Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+function careerTableHTML(){
+  var top = careerTopScorers(10);
+  return '<div class="card mcard"><h3>'+esc(career.league)+' · '+careerSeasonLabel(career.season)+'</h3>'+careerTableRows(careerTable())+
+    '<p class="section-note" style="margin-top:8px;">The top 3 win XI Coins: 300, 150 and 75. Everyone gets prize money for the transfer budget.</p></div>'+
+    '<div class="card mcard"><h3>Top scorers</h3>'+(top.length ? '<ol class="car-list">'+top.map(function(s){
+      return '<li><span class="grow"><b>'+esc(s.n)+'</b><br><span class="section-note">'+esc(career.teams[s.t].club)+'</span></span><b class="num">'+s.g+'</b></li>';
+    }).join("")+'</ol>' : '<p class="section-note">No goals yet this season.</p>')+'</div>';
+}
+function careerSquadHTML(){
+  var you = careerTeam(career.me), inXI = {};
+  you.players.forEach(function(p){ inXI[p.n] = true; });
+  var chips = FORMATION_KEYS.map(function(k){
+    return '<button class="formation-chip'+(k===career.formation ? ' active' : '')+'" data-action="career-formation" data-key="'+k+'">'+k+'</button>';
+  }).join("");
+  var canSell = career.squad.length>CAREER_SQUAD_MIN;
+  function row(p, pos, r){
+    var sq = career.squad.filter(function(x){ return x.n===p; })[0];
+    return '<li><span class="pos-tag">'+pos+'</span><span class="grow"><b>'+esc(p)+'</b>'+(sq ? '<br><span class="section-note">'+sq.nat+' '+sq.pos.join(" · ")+' · worth '+fmtM(careerValue(sq.rating))+'</span>' : '')+'</span><b class="num">'+r+'</b>'+
+      (sq ? '<button class="btn btn-ghost" data-action="career-sell" data-name="'+esc(p)+'"'+(canSell ? '' : ' disabled')+'>Sell</button>' : '')+'</li>';
+  }
+  var xi = you.players.map(function(p){ return row(p.n, p.pos, p.r); }).join("");
+  var bench = career.squad.filter(function(p){ return !inXI[p.n]; }).sort(function(a, b){ return b.rating-a.rating; })
+    .map(function(p){ return row(p.n, p.pos[0], p.rating); }).join("");
+  return '<div class="card mcard"><h3>Formation</h3><div class="formation-grid">'+chips+'</div>'+
+      '<p class="section-note" style="margin-top:8px;">Your best players are picked for the formation automatically. Team overall: <b class="num">'+you.ovr+'</b> · squad '+career.squad.length+'/'+CAREER_SQUAD_MAX+'</p></div>'+
+    '<div class="card mcard"><h3>Starting XI</h3><ul class="car-list">'+xi+'</ul></div>'+
+    '<div class="card mcard"><h3>Bench &amp; reserves</h3>'+(bench ? '<ul class="car-list">'+bench+'</ul>' : '<p class="section-note">No reserves. Sign players in Transfers.</p>')+
+      (canSell ? '' : '<p class="section-note">You need at least '+CAREER_SQUAD_MIN+' players, so you can\'t sell right now.</p>')+'</div>';
+}
+function careerMarketRows(){
+  var q = (state.careerQuery || "").toLowerCase().trim(), f = state.careerPos || "all";
+  var cats = {GK:"GK", DEF:"Defence", MID:"Midfield", ATT:"Attack"};
+  var list = careerMarket().filter(function(p){
+    if(f!=="all" && !p.pos.some(function(x){ return POS_CATEGORY[x]===cats[f]; })) return false;
+    if(state.careerAfford && careerValue(p.rating)>career.budget) return false;
+    if(q && p.n.toLowerCase().indexOf(q)===-1 && String(p.club).toLowerCase().indexOf(q)===-1) return false;
+    return true;
+  }).sort(function(a, b){ return b.rating-a.rating; }).slice(0, 60);
+  if(!list.length) return '<p class="section-note">No players match.</p>';
+  var full = career.squad.length>=CAREER_SQUAD_MAX;
+  return '<ul class="car-list">'+list.map(function(p){
+    var price = careerValue(p.rating), ok = !full && price<=career.budget;
+    return '<li><b class="num car-r" style="color:'+tierFor(p.rating).color+'">'+p.rating+'</b><span class="grow"><b>'+p.nat+' '+esc(p.n)+'</b><br><span class="section-note">'+esc(p.club)+' · '+p.pos.join(" · ")+'</span></span>'+
+      '<button class="btn'+(ok ? ' btn-primary' : '')+'" data-action="career-buy" data-name="'+esc(p.n)+'"'+(ok ? '' : ' disabled')+'>'+fmtM(price)+'</button></li>';
+  }).join("")+'</ul>';
+}
+function careerTransfersHTML(){
+  var f = state.careerPos || "all";
+  var chips = [["all","All"],["GK","GK"],["DEF","Defenders"],["MID","Midfielders"],["ATT","Attackers"]].map(function(c){
+    return '<button class="formation-chip'+(c[0]===f ? ' active' : '')+'" data-action="career-pos" data-key="'+c[0]+'">'+c[1]+'</button>';
+  }).join("");
+  return '<div class="card mcard"><h3>Transfer market</h3>'+
+    '<p class="section-note" style="margin-bottom:12px;">Budget <b class="num">'+fmtM(career.budget)+'</b> · squad '+career.squad.length+'/'+CAREER_SQUAD_MAX+'. Every current player in the game is for sale at a price set by his rating. Sell players from the Squad tab for 80% of their value. You earn prize money at the end of every season.</p>'+
+    '<input class="text-field" id="car-search" type="text" placeholder="Search a player or club" value="'+esc(state.careerQuery || "")+'">'+
+    '<div class="car-tabs" style="margin-top:10px;">'+chips+
+      '<button class="formation-chip'+(state.careerAfford ? ' active' : '')+'" data-action="career-afford">Affordable only</button></div>'+
+    '<div id="car-market">'+careerMarketRows()+'</div></div>';
+}
+function careerFixturesHTML(){
+  var rows = career.fixtures.map(function(f, r){
+    var fx = careerUserFixture(r), res = (career.results[r] || []).filter(function(x){ return x.a===career.me || x.b===career.me; })[0];
+    if(!fx || fx.opp<0) return '<li><span class="pos-tag">'+(r+1)+'</span><span class="grow section-note">Rest week</span></li>';
+    var opp = career.teams[fx.opp];
+    var score = res ? '<b class="num">'+res.ga+'–'+res.gb+'</b>' : (r===career.round ? '<span class="section-note">Next</span>' : '<span class="section-note">—</span>');
+    var code = res ? (res.ga>res.gb ? "W" : res.ga<res.gb ? "L" : "D") : "";
+    return '<li><span class="pos-tag">'+(r+1)+'</span>'+careerCrest(opp, 26)+'<span class="grow">'+esc(opp.club)+'</span>'+(code ? '<span class="chip '+code+'">'+code+'</span>' : '')+score+'</li>';
+  }).join("");
+  return '<div class="card mcard"><h3>Your fixtures</h3><ul class="car-list">'+rows+'</ul></div>';
+}
+function careerHistoryHTML(){
+  var trophies = career.trophies.length
+    ? '<div class="car-trophies">'+career.trophies.map(function(t){ return '<span class="rbadge" style="background:#c9a227;color:#1a1a1a">🏆 '+esc(t.league)+' '+careerSeasonLabel(t.season)+'</span>'; }).join("")+'</div>'
+    : '<p class="section-note">No trophies yet. Win the league to fill the cabinet.</p>';
+  var seasons = career.history.length ? '<ul class="car-list">'+career.history.slice().reverse().map(function(h){
+    return '<li><span class="pos-tag">'+careerSeasonLabel(h.season)+'</span><span class="grow"><b>'+ordinal(h.pos)+'</b> of '+h.n+' · '+h.pts+' pts ('+h.W+'W '+h.D+'D '+h.L+'L)<br><span class="section-note">Champions: '+esc(h.champ)+(h.top ? ' · Golden Boot: '+esc(h.top.n)+' ('+h.top.g+')' : '')+'</span></span>'+
+      '<span class="section-note num">+'+fmtM(h.prize)+(h.coins ? ' · +'+h.coins+' coins' : '')+'</span></li>';
+  }).join("")+'</ul>' : '<p class="section-note">Finish your first season to see it here.</p>';
+  return '<div class="card mcard"><h3>Trophy cabinet</h3>'+trophies+'</div><div class="card mcard"><h3>Seasons</h3>'+seasons+'</div>';
+}
+
 function render(){
   var root = document.getElementById("app");
   trackScreen();
@@ -4609,6 +5067,7 @@ function render(){
   else if(state.screen==="mysquad") renderMySquad(root);
   else if(state.screen==="ucl") renderUCL(root);
   else if(state.screen==="shop") renderShop(root);
+  else if(state.screen==="career") renderCareer(root);
   else if(state.screen==="match") renderMatch(root);
   else if(state.screen==="record") renderRecord(root);
   else if(state.screen==="friends") (isOnline() ? renderFriendsOnline : renderFriends)(root);
@@ -4673,6 +5132,20 @@ document.getElementById("app").addEventListener("click", function(e){
     case "squad-cancel-pick": state.squadPickingSlotIdx=null; render(); break;
     case "reset-collection": resetCollection(); break;
     case "go-shop": state.screen="shop"; render(); break;
+    case "go-career": career = loadCareer(); state.screen="career"; render(); break;
+    case "career-home": state.screen="career"; state.careerTab="overview"; render(); break;
+    case "career-league": state.careerLeague = t.getAttribute("data-key"); render(); break;
+    case "career-start": careerStart(state.careerLeague || CAREER_LEAGUES[0], t.getAttribute("data-club")); break;
+    case "career-tab": state.careerTab = t.getAttribute("data-tab"); render(); break;
+    case "career-play": careerPlayMatch(); break;
+    case "career-sim": careerQuickSim(); break;
+    case "career-next": careerNextSeason(); break;
+    case "career-quit": careerQuit(); break;
+    case "career-formation": if(career){ career.formation = t.getAttribute("data-key"); saveCareer(); render(); } break;
+    case "career-buy": careerBuy(t.getAttribute("data-name")); break;
+    case "career-sell": careerSell(t.getAttribute("data-name")); break;
+    case "career-pos": state.careerPos = t.getAttribute("data-key"); render(); break;
+    case "career-afford": state.careerAfford = !state.careerAfford; render(); break;
     case "shop-buy": buyShopItem(t.getAttribute("data-name")); break;
     case "enter-ucl": enterChampionsLeague(t.getAttribute("data-source")); break;
     case "ucl-sim": simulateUclRound(); break;
