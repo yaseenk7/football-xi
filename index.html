@@ -4892,6 +4892,22 @@ function careerLoadWorld(){
   s.onerror = function(){ _careerWorldLoading = false; state.careerLoadError = true; if(state.screen==="career") render(); };
   document.head.appendChild(s);
 }
+/* Real squads for one country (career-squads/<country>.js), loaded when you
+   pick that country. */
+var _careerSqLoading = {};
+function careerSquadsReady(ci){
+  if(window.FXI_SQ && window.FXI_SQ[ci]) return true;
+  if(state.careerSqError && state.careerSqError[ci]) return true; /* play on with made-up squads */
+  if(_careerSqLoading[ci]) return false;
+  _careerSqLoading[ci] = true;
+  var s = document.createElement("script");
+  s.src = "career-squads/"+ci+".js?v=1";
+  s.onload = function(){ _careerTeamCache = {}; _careerMarket = null; if(state.screen==="career") render(); };
+  s.onerror = function(){ (state.careerSqError = state.careerSqError || {})[ci] = true; if(state.screen==="career") render(); };
+  document.head.appendChild(s);
+  return false;
+}
+function careerLoadingHTML(){ return '<div class="card mcard"><p class="section-note">Loading the squads…</p></div>'; }
 function careerCountry(){ var w = careerWorld(); return w && career ? w.countries[career.country] : null; }
 function careerClub(id){ return careerCountry().clubs[id]; }
 
@@ -4999,8 +5015,39 @@ var CAREER_STARS = {
 function careerStars(clubName){
   return (CAREER_STARS[clubName] || []).map(function(a){ return {k:"s:"+a[0], n:a[0], nat:a[1], pos:a[2].slice(), rating:a[3], born:a[4]}; });
 }
+/* A club's real squad from Wikipedia (names, nationality, position group and
+   shirt number). Ratings are Football XI's own: worked out from the club's
+   level, with regular starters (shirt numbers 1 to 11) a little above it and
+   squad players a little below. */
+function careerWorldPos(code, no){
+  if(code==="G") return ["GK"];
+  if(code==="D") return no===2 ? ["RB","CB"] : no===3 ? ["LB","CB"] : ["CB"];
+  if(code==="M") return no===6 ? ["CDM","CM"] : no===10 ? ["CAM","CM"] : no===8 ? ["CM","CDM"] : ["CM","CAM"];
+  return no===7 ? ["RW","ST"] : no===11 ? ["LW","ST"] : no===9 ? ["ST"] : ["ST","RW","LW"];
+}
+function careerWorldSquad(c, club, rating){
+  var sq = window.FXI_SQ && window.FXI_SQ[c.i] && window.FXI_SQ[c.i][club.id];
+  if(!sq || club.real) return null;
+  var starNames = {}, stars = careerStars(club.n);
+  stars.forEach(function(st){ starNames[careerNorm(st.n)] = true; });
+  var gkSeen = 0;
+  var list = sq.filter(function(a){ return !starNames[careerNorm(a[0])]; }).map(function(a, i){
+    var no = a[3], h = careerHash(club.n+"|"+a[0]), off;
+    if(a[2]==="G"){ off = gkSeen++===0 || no===1 ? 1 : -5; }
+    else off = no>=1 && no<=11 ? 1 : no>=12 && no<=25 ? -2 : -4;
+    return {k:"w:"+c.i+":"+club.id+":"+i, n:a[0], nat:a[1], pos:careerWorldPos(a[2], no), rating:Math.max(35, Math.min(90, Math.round(rating+off+(h%7)-3)))};
+  });
+  list = stars.concat(list).slice(0, CAREER_SQUAD_REAL_MAX);
+  if(list.length<18){
+    var gen = careerGenSquad(c, club, rating), i = 0;
+    while(list.length<CAREER_SQUAD_FLOOR && i<gen.length) list.push(gen[i++]);
+  }
+  return list;
+}
 function careerClubPlayers(c, club, rating){
   var gen = careerGenSquad(c, club, rating);
+  var ws = careerWorldSquad(c, club, rating);
+  if(ws) return ws;
   if(!club.real){
     /* each star takes the place of a made-up player in his position */
     careerStars(club.n).forEach(function(st){
@@ -5501,7 +5548,7 @@ function careerMarket(){
     career.pyr[t].forEach(function(g){ g.forEach(function(id){
       if(id===career.club) return;
       var club = careerClub(id); if(club.real) return;
-      careerRoster(id).forEach(function(p){ list.push({k:p.k, n:p.n, nat:p.nat, pos:p.pos, rating:p.rating, born:p.born, club:club.n, div:t}); });
+      careerRoster(id).forEach(function(p){ if(seen[p.k]) return; seen[p.k] = true; list.push({k:p.k, n:p.n, nat:p.nat, pos:p.pos, rating:p.rating, born:p.born, club:club.n, div:t}); });
     }); });
   }
   Object.keys(CAREER_STARS).forEach(function(cn){
@@ -5595,6 +5642,7 @@ function renderCareer(root){
     root.appendChild(app); return;
   }
   if(!career) career = loadCareer();
+  if(career && !careerSquadsReady(career.country)){ app.innerHTML = topbarHTML()+careerLoadingHTML()+siteFooterHTML(); root.appendChild(app); return; }
   if(!career){ app.innerHTML = topbarHTML()+careerSetupHTML()+siteFooterHTML(); root.appendChild(app); careerBindSearch(app); return; }
   careerForfeitIfLeft();
   var c = careerCountry(), club = careerClub(career.club), tab = state.careerTab || "overview";
@@ -5649,6 +5697,7 @@ function careerSetupHTML(){
     }).join("")+'</div>';
     return head+intro+'<div class="card mcard"><h3>Pick a country</h3>'+list+'</div>';
   }
+  if(!careerSquadsReady(pick.c)) return head+careerLoadingHTML();
   var c = w.countries[pick.c];
   var back = '<button class="btn btn-ghost" data-action="career-pick-back">← Countries</button>';
   var divs = c.tiers.map(function(t, ti){
