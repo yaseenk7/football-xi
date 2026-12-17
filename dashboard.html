@@ -144,6 +144,17 @@ function load(){
       return r.json().catch(function(){ return {error:"HTTP "+r.status}; });
     }).catch(function(e){ return {setup:"no_function", detail:String(e && e.message || e)}; });
   }
+  /* exact ranked totals: every account's ranked matches this season (the leaderboard) */
+  function ranked(){
+    return fetch(C.supabaseUrl.replace(/\/$/, "")+"/rest/v1/rpc/leaderboard", {
+      method:"POST",
+      headers:{"apikey":C.supabaseAnonKey, "Authorization":"Bearer "+C.supabaseAnonKey, "Content-Type":"application/json"},
+      body:JSON.stringify({lim:500})
+    }).then(function(r){ return r.ok ? r.json() : null; }).then(function(rows){
+      if(!Array.isArray(rows)) return null;
+      return {games:rows.reduce(function(a, x){ return a+(x.ranked_played || 0); }, 0), players:rows.length};
+    }).catch(function(){ return null; });
+  }
   function rpc(fn, hours){
     return fetch(C.supabaseUrl.replace(/\/$/, "")+"/rest/v1/rpc/"+fn, {
       method:"POST",
@@ -153,10 +164,10 @@ function load(){
   }
   /* games played over the longest window the database keeps (90 days) */
   var LONG = 24*90;
-  var p = state.demo ? Promise.resolve(sampleData(state.hours)).then(function(d){ d.long = state.hours>=LONG ? d : sampleData(LONG); return d; }) :
+  var p = state.demo ? Promise.resolve(sampleData(state.hours)).then(function(d){ d.long = state.hours>=LONG ? d : sampleData(LONG); d.ranked = {games:Math.round(d.long.kpis.now.matches_started*0.6), players:140}; return d; }) :
     Promise.all([rpc("admin_dashboard"), rpc("admin_ga").catch(function(){ return {missing:true}; }), googleGA(),
-                 state.hours>=LONG ? Promise.resolve(null) : rpc("admin_dashboard", LONG).catch(function(){ return null; })])
-      .then(function(r){ r[0].ga = r[1]; r[0].google = r[2]; r[0].long = r[3] || (state.hours>=LONG ? r[0] : null); return r[0]; });
+                 state.hours>=LONG ? Promise.resolve(null) : rpc("admin_dashboard", LONG).catch(function(){ return null; }), ranked()])
+      .then(function(r){ r[0].ga = r[1]; r[0].google = r[2]; r[0].long = r[3] || (state.hours>=LONG ? r[0] : null); r[0].ranked = r[4]; return r[0]; });
   p.then(function(d){ state.data = d; state.loading = false; paint(); })
    .catch(function(e){
      state.loading = false;
@@ -246,8 +257,10 @@ function gamesSection(d){
     return '<div class="gm"><b class="num">'+fmt(m.started)+'</b><span>'+esc(MODE_NAMES[m.mode] || m.mode)+'</span><small class="muted">'+fmt(m.finished)+' to full-time</small></div>';
   }).join("") || '<p class="muted">No games in this period.</p>';
   var longTotal = L ? L.kpis.now.matches_started : null;
-  return '<section id="s-games"><h2>Games played</h2><p class="sub">Every match kicked off: ranked, career, friendlies and online. Quick-simmed career matches aren\'t included.</p>'+
+  var R = d.ranked;
+  return '<section id="s-games"><h2>Games played</h2><p class="sub">Tracked games: every match kicked off (ranked, career, friendlies, online) by visitors the tracker can count. It started on 16 December 2026 and can\'t see visitors in Europe who haven\'t accepted cookies, anyone who declined them, or some ad-blockers, so these are lower than the real totals. Quick-simmed career matches aren\'t included.</p>'+
     '<div class="tiles">'+
+      (R ? tile("Ranked games this season · exact, all accounts", R.games, null)+tile("Players with a ranked game", R.players, null) : '')+
       tile("Games played · last "+rangeLabel(d.hours), k.matches_started, kb.matches_started)+
       tile("Played to full-time", k.matches_finished, kb.matches_finished)+
       tile("Games per player", k.visitors ? Math.round(10*k.matches_started/k.visitors)/10 : null, kb.visitors ? Math.round(10*kb.matches_started/kb.visitors)/10 : null, {d:1})+
