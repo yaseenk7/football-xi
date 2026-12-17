@@ -549,6 +549,9 @@
   .car-table tr.zdown td:first-child{box-shadow:inset 4px 0 0 #c8463a;}
   .zkey{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle;margin-right:4px;}
   .zkey.zup{background:#2f8f4e;} .zkey.zdown{background:#c8463a;}
+  .car-slot.sel{background:var(--surface-2);box-shadow:inset 4px 0 0 #2f8f4e;border-radius:6px;padding-left:8px;}
+  .car-pen{color:#c8463a;}
+  .car-hint{position:sticky;top:8px;z-index:5;margin:0 0 12px;padding:10px 14px;border-radius:var(--radius-sm);background:#1f6b45;color:#fff;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.15);}
   .car-list li.me{background:var(--surface-2);border-radius:6px;padding-left:6px;}
   .rank-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px;}
   .rank-table th,.rank-table td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--border);}
@@ -4992,17 +4995,60 @@ function careerBestXI(players, fKey, name, crest, color){
     if(tier>=tiers.length){ picks[i] = {n:"Academy player", pos:s.pos, r:Math.max(35, careerAcademyRating()), x:s.x, y:s.y}; return; }
     var best = tiers[tier].slice().sort(function(a, b){ return b.rating-a.rating; })[0];
     used[best.k || best.n] = true;
-    picks[i] = {n:best.n, pos:s.pos, r:best.rating-penalty[tier], x:s.x, y:s.y};
+    picks[i] = {k:best.k, n:best.n, pos:s.pos, r:best.rating-penalty[tier], x:s.x, y:s.y};
   });
   return {name:name, crest:crest, color:color, players:picks};
+}
+/* How much a player loses out of position: nothing in his own position, 2 in
+   the same part of the pitch (a CB at RB), 5 anywhere else outfield, and 20
+   for a goalkeeper outfield or an outfielder in goal. */
+function careerFitPenalty(p, slotPos){
+  if(p.pos.indexOf(slotPos)!==-1) return 0;
+  var cat = POS_CATEGORY[slotPos], gk = p.pos.indexOf("GK")!==-1;
+  if((cat==="GK")!==gk) return 20;
+  return p.pos.some(function(q){ return POS_CATEGORY[q]===cat; }) ? 2 : 5;
+}
+/* Your starting XI: the players you picked (career.xi, one squad key per
+   formation slot). Any empty or invalid slot (a player you sold, say) is
+   filled with the best player left. With no picks it's the best XI. */
+function careerMyXI(name, crest, color){
+  var f = FORMATIONS[career.formation] || FORMATIONS["4-3-3"], byK = {}, used = {};
+  career.squad.forEach(function(p){ byK[p.k] = p; });
+  var xi = career.xi && career.xi.length===f.slots.length ? career.xi : [];
+  var chosen = f.slots.map(function(s, i){
+    var p = byK[xi[i]];
+    if(p && !used[p.k]){ used[p.k] = true; return p; }
+    return null;
+  });
+  var auto = careerBestXI(career.squad.filter(function(p){ return !used[p.k]; }), career.formation, name, crest, color);
+  var players = f.slots.map(function(s, i){
+    var p = chosen[i];
+    if(p) return {k:p.k, n:p.n, pos:s.pos, r:p.rating-careerFitPenalty(p, s.pos), x:s.x, y:s.y};
+    return auto.players[i];
+  });
+  return {name:name, crest:crest, color:color, players:players};
+}
+/* Tap a starter, then tap another starter or a bench player to swap them. */
+function careerLineupTap(kind, val){
+  if(!career) return;
+  var team = careerTeam(career.club), xi = team.players.map(function(p){ return p.k || null; });
+  var sel = state.careerSel;
+  if(!sel){ state.careerSel = {kind:kind, val:val}; render(); return; }
+  if(sel.kind===kind && sel.val===val){ state.careerSel = null; render(); return; }
+  if(sel.kind==="bench" && kind==="bench"){ state.careerSel = {kind:kind, val:val}; render(); return; }
+  if(sel.kind==="xi" && kind==="xi"){ var a = xi[sel.val]; xi[sel.val] = xi[val]; xi[val] = a; }
+  else { var slot = kind==="xi" ? val : sel.val, k = kind==="xi" ? sel.val : val; xi[slot] = k; }
+  career.xi = xi;
+  state.careerSel = null;
+  saveCareer(); render();
 }
 function careerAcademyRating(){ var c = careerCountry(); return c && career ? Math.round(careerTierBase(c, career.tier)-8) : 60; }
 var _careerTeamCache = {};
 function careerTeam(id){
   var club = careerClub(id), cr = careerCrestOf(club), mine = id===career.club;
-  var key = career.season+"|"+id+"|"+(mine ? career.formation+"|"+career.squad.map(function(p){ return p.k; }).join(",") : Object.keys(career.taken || {}).length);
+  var key = career.season+"|"+id+"|"+(mine ? career.formation+"|"+(career.xi || []).join(",")+"|"+career.squad.map(function(p){ return p.k+p.rating; }).join(",") : Object.keys(career.taken || {}).length);
   if(_careerTeamCache[id] && _careerTeamCache[id].key===key) return _careerTeamCache[id].team;
-  var team = careerBestXI(careerRoster(id), mine ? career.formation : "4-3-3", club.n, cr.crest, cr.color);
+  var team = mine ? careerMyXI(club.n, cr.crest, cr.color) : careerBestXI(careerRoster(id), "4-3-3", club.n, cr.crest, cr.color);
   team.league = careerCountry().tiers[career.tier].name;
   team.ovr = Math.round(teamStrength(team).ovr);
   _careerTeamCache[id] = {key:key, team:team};
@@ -5649,26 +5695,38 @@ function careerTableHTML(){
     }).join("")+'</ol>' : '<p class="section-note">No goals yet this season.</p>')+'</div>';
 }
 function careerSquadHTML(){
-  var you = careerTeam(career.club), inXI = {};
-  you.players.forEach(function(p){ inXI[p.n] = true; });
+  var you = careerTeam(career.club), inXI = {}, sel = state.careerSel, byK = {};
+  career.squad.forEach(function(p){ byK[p.k] = p; });
+  you.players.forEach(function(p){ if(p.k) inXI[p.k] = true; });
   var chips = FORMATION_KEYS.map(function(k){
     return '<button class="formation-chip'+(k===career.formation ? ' active' : '')+'" data-action="career-formation" data-key="'+k+'">'+k+'</button>';
   }).join("");
   var canSell = career.squad.length>CAREER_SQUAD_MIN;
   var worth = career.squad.reduce(function(s, p){ return s+careerValue(p.rating); }, 0);
-  function row(p, pos, r){
-    var sq = career.squad.filter(function(x){ return x.n===p; })[0];
-    return '<li><span class="pos-tag">'+pos+'</span><span class="grow"><b>'+esc(p)+'</b>'+(sq ? '<br><span class="section-note">'+sq.nat+' '+sq.pos.join(" · ")+' · worth '+fmtMoney(careerValue(sq.rating))+'</span>' : '')+'</span><b class="num">'+r+'</b>'+
-      (sq ? '<button class="btn btn-ghost" data-action="career-sell" data-key="'+esc(sq.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(sq.rating))+'</button>' : '')+'</li>';
-  }
-  var xi = you.players.map(function(p){ return row(p.n, p.pos, p.r); }).join("");
-  var bench = career.squad.filter(function(p){ return !inXI[p.n]; }).sort(function(a, b){ return b.rating-a.rating; })
-    .map(function(p){ return row(p.n, p.pos[0], p.rating); }).join("");
+  var selName = sel ? (sel.kind==="xi" ? you.players[sel.val].n : (byK[sel.val] || {}).n) : "";
+  var catOrder = {GK:0, Defence:1, Midfield:2, Attack:3};
+  var order = you.players.map(function(p, i){ return i; }).sort(function(a, b){ return (catOrder[POS_CATEGORY[you.players[a].pos]]-catOrder[POS_CATEGORY[you.players[b].pos]]) || (you.players[b].y-you.players[a].y) || (you.players[a].x-you.players[b].x); });
+  var xi = order.map(function(i){
+    var p = you.players[i], sq = byK[p.k], on = sel && sel.kind==="xi" && sel.val===i, pen = sq ? sq.rating-p.r : 0;
+    var btn = on ? 'Cancel' : sel ? (sel.kind==="bench" ? 'Bring on here' : 'Swap here') : 'Change';
+    return '<li class="car-slot'+(on ? ' sel' : '')+'"><span class="pos-tag">'+p.pos+'</span><span class="grow"><b>'+esc(p.n)+'</b><br><span class="section-note">'+(sq ? sq.nat+' '+sq.pos.join(" · ") : 'No player for this spot')+(pen>0 ? ' · <span class="car-pen">−'+pen+' out of position</span>' : '')+'</span></span><b class="num">'+p.r+'</b>'+
+      '<button class="btn'+(sel && !on ? ' btn-primary' : '')+'" data-action="career-xi" data-i="'+i+'">'+btn+'</button></li>';
+  }).join("");
+  var bench = career.squad.filter(function(p){ return !inXI[p.k]; }).sort(function(a, b){ return b.rating-a.rating; }).map(function(p){
+    var on = sel && sel.kind==="bench" && sel.val===p.k;
+    var btn = on ? 'Cancel' : sel && sel.kind==="xi" ? 'Bring on' : 'Put in team';
+    return '<li class="car-slot'+(on ? ' sel' : '')+'"><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+esc(p.n)+'</b><br><span class="section-note">'+p.nat+' '+p.pos.join(" · ")+' · worth '+fmtMoney(careerValue(p.rating))+'</span></span><b class="num">'+p.rating+'</b>'+
+      '<button class="btn'+(sel && sel.kind==="xi" ? ' btn-primary' : '')+'" data-action="career-bench" data-key="'+esc(p.k)+'">'+btn+'</button>'+
+      '<button class="btn btn-ghost" data-action="career-sell" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(p.rating))+'</button></li>';
+  }).join("");
+  var hint = sel ? '<div class="car-hint">'+(sel.kind==="xi" ? 'Now tap <b>Bring on</b> next to a bench player, or <b>Swap here</b> on another starter, to swap them with '+esc(selName)+'.' : 'Now tap <b>Bring on here</b> on the starter that '+esc(selName)+' should replace.')+'</div>' : '';
   return '<div class="card mcard"><h3>Formation</h3><div class="formation-grid">'+chips+'</div>'+
-      '<p class="section-note" style="margin-top:8px;">Your best players are picked for the formation automatically. Team overall: <b class="num">'+you.ovr+'</b> · squad '+career.squad.length+'/'+CAREER_SQUAD_MAX+' · squad value '+fmtMoney(worth)+'</p></div>'+
-    '<div class="card mcard"><h3>Starting XI</h3><ul class="car-list">'+xi+'</ul></div>'+
+      '<p class="section-note" style="margin-top:8px;">Team overall: <b class="num">'+you.ovr+'</b> · squad '+career.squad.length+'/'+CAREER_SQUAD_MAX+' · squad value '+fmtMoney(worth)+'</p>'+
+      '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn" data-action="career-auto">Auto-pick best XI</button></div></div>'+
+    hint+
+    '<div class="card mcard"><h3>Starting XI</h3><p class="section-note">Tap <b>Change</b> on a player, then pick who comes in. Players lose rating out of their position.</p><ul class="car-list">'+xi+'</ul></div>'+
     '<div class="card mcard"><h3>Bench &amp; reserves</h3>'+(bench ? '<ul class="car-list">'+bench+'</ul>' : '<p class="section-note">No reserves. Sign players in Transfers.</p>')+
-      '<p class="section-note">You get 85% of a player\'s value when you sell him.'+(canSell ? '' : ' You need at least '+CAREER_SQUAD_MIN+' players, so you can\'t sell anyone right now.')+'</p></div>';
+      '<p class="section-note">To sell a starter, take him out of the team first. You get 85% of a player\'s value when you sell him.'+(canSell ? '' : ' You need at least '+CAREER_SQUAD_MIN+' players, so you can\'t sell anyone right now.')+'</p></div>';
 }
 function careerMarketRows(){
   var q = (state.careerQuery || "").toLowerCase().trim(), f = state.careerPos || "all", src = state.careerSrc || "all";
@@ -5868,13 +5926,23 @@ document.getElementById("app").addEventListener("click", function(e){
       render(); window.scrollTo(0, 0); break;
     case "career-pick-back": state.careerPick = null; render(); break;
     case "career-start": careerStart(+t.getAttribute("data-c"), +t.getAttribute("data-club")); break;
-    case "career-tab": if(t.tagName==="A") e.preventDefault(); state.careerTab = t.getAttribute("data-tab"); render(); break;
+    case "career-tab": if(t.tagName==="A") e.preventDefault(); state.careerSel = null; state.careerTab = t.getAttribute("data-tab"); render(); break;
     case "career-play": careerPlayMatch(); break;
     case "career-sim": careerQuickSim(); break;
     case "career-sim-all": careerSimToEnd(); break;
     case "career-next": careerNextSeason(); break;
     case "career-quit": careerQuit(); break;
-    case "career-formation": if(career){ career.formation = t.getAttribute("data-key"); saveCareer(); render(); } break;
+    case "career-formation":
+      if(career){
+        var keep = careerTeam(career.club).players.map(function(p){ return p.k; }).filter(Boolean);
+        career.formation = t.getAttribute("data-key");
+        var eleven = career.squad.filter(function(p){ return keep.indexOf(p.k)!==-1; });
+        career.xi = careerBestXI(eleven, career.formation, "", "", "#000").players.map(function(p){ return p.k || null; });
+        state.careerSel = null; saveCareer(); render();
+      } break;
+    case "career-xi": careerLineupTap("xi", +t.getAttribute("data-i")); break;
+    case "career-bench": careerLineupTap("bench", t.getAttribute("data-key")); break;
+    case "career-auto": if(career){ career.xi = null; state.careerSel = null; saveCareer(); render(); } break;
     case "career-buy": careerBuy(t.getAttribute("data-key")); break;
     case "career-sell": careerSell(t.getAttribute("data-key")); break;
     case "career-bank": careerExchange(t.getAttribute("data-n")); break;
