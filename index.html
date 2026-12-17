@@ -4926,7 +4926,7 @@ function careerSquadsReady(ci){
   if(_careerSqLoading[ci]) return false;
   _careerSqLoading[ci] = true;
   var s = document.createElement("script");
-  s.src = "career-squads/"+ci+".js?v=2";
+  s.src = "career-squads/"+ci+".js?v=3";
   s.onload = function(){ _careerTeamCache = {}; _careerMarket = null; if(state.screen==="career") render(); };
   s.onerror = function(){ (state.careerSqError = state.careerSqError || {})[ci] = true; if(state.screen==="career") render(); };
   document.head.appendChild(s);
@@ -4944,7 +4944,7 @@ function careerAllSquadsReady(load){
       if(_careerSqLoading[c.i]) return;
       _careerSqLoading[c.i] = true; _careerAllSqPending++;
       var s = document.createElement("script");
-      s.src = "career-squads/"+c.i+".js?v=2";
+      s.src = "career-squads/"+c.i+".js?v=3";
       var done = function(){ if(--_careerAllSqPending===0){ _careerMarket = null; if(state.screen==="career" && state.careerTab==="transfers"){ var box = qs("#car-market"); if(box) box.innerHTML = careerMarketRows(); } } };
       s.onload = done;
       s.onerror = function(){ (state.careerSqError = state.careerSqError || {})[c.i] = true; done(); };
