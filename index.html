@@ -557,6 +557,23 @@
   .car-f select{padding:8px 10px;font-size:14px;}
   .car-empty{text-align:center;padding:26px 10px 10px;}
   .car-free{color:#2f8f4e;}
+  .car-packs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:10px;}
+  .car-pack{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border-radius:12px;border:1px solid var(--line,#ddd);background:linear-gradient(180deg,#fff8dc,#f3e2a6);color:#1a1a1a;cursor:pointer;font:inherit;}
+  .car-pack .cp-money{font-weight:800;font-size:1.15rem;color:#1d6f42;}
+  .car-pack .cp-cost{display:flex;align-items:center;gap:4px;font-weight:700;}
+  .car-pack.off{opacity:.45;cursor:not-allowed;}
+  .car-pack:not(.off):hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.12);}
+  .car-tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:10px;}
+  .car-trophy{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:12px 8px;border-radius:12px;border:1px solid var(--line,#ddd);opacity:.75;}
+  .car-trophy.won{opacity:1;border-color:#c9a227;box-shadow:inset 0 0 0 1px #c9a227;}
+  .car-trophy .ct-cup{font-size:1.8rem;filter:grayscale(1);}
+  .car-trophy.won .ct-cup{filter:none;}
+  .car-trophy b{font-size:.85rem;line-height:1.2;}
+  .ct-won{font-size:.8rem;font-weight:700;color:#a8841a;}
+  .ct-w{font-weight:700;}
+  .car-round{margin:14px 0 6px;font-size:.95rem;}
+  .car-cupicon{font-size:1.3rem;}
+  .car-cupnext h3{color:#a8841a;}
   .car-list li.me{background:var(--surface-2);border-radius:6px;padding-left:6px;}
   .rank-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px;}
   .rank-table th,.rank-table td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--border);}
@@ -3471,11 +3488,11 @@ function renderMatch(root){
         '<div class="mpitch"><canvas id="match-canvas" aria-label="Animated pitch showing the match"></canvas>'+
           '<div class="mover" id="match-over"><button class="btn btn-primary" data-action="match-play">▶ Kick off</button></div></div>'+
         '<div class="mcontrols">'+
-          '<div class="mfield"><span class="eyebrow">Opponent</span><div class="mopp">'+crest(m.friendTeam || opp, cols[m.side ? 0 : 1])+'<span><b>'+esc((m.friendTeam || opp).name)+'</b><br><span class="section-note">'+esc(opp.league)+' · '+(m.friendTeam || opp).ovr+' OVR · '+(m.friend ? 'your friend\'s XI' : m.career ? 'matchday '+(m.round+1) : 'drawn at random')+'</span></span></div></div>'+
+          '<div class="mfield"><span class="eyebrow">Opponent</span><div class="mopp">'+crest(m.friendTeam || opp, cols[m.side ? 0 : 1])+'<span><b>'+esc((m.friendTeam || opp).name)+'</b><br><span class="section-note">'+esc(opp.league)+' · '+(m.friendTeam || opp).ovr+' OVR · '+(m.friend ? 'your friend\'s XI' : m.cupKey ? esc(m.cupName)+' · '+esc(m.cupRound) : m.career ? 'matchday '+(m.round+1) : 'drawn at random')+'</span></span></div></div>'+
           '<div class="mfield"><span class="eyebrow">Match length</span><div class="mlen">'+(m.friend ? '<span class="formation-chip active">60 sec · friendlies</span>' : lenChips)+'</div></div>'+
           '<div class="mfield"><button class="btn btn-ghost hidden" id="match-skip" data-action="match-skip">Skip to full-time</button></div>'+
         '</div>'+
-        '<p class="section-note mnote">'+(m.career ? 'Career match: when your club gets a chance, tap to shoot. Wins and draws earn match money. Once you kick off, leaving early counts as a 3-0 defeat.' : m.friend ? 'Friendly: it goes on your head-to-head and never changes your rank.' : 'Ranked match: it counts for your rank ('+RANK_NAMES[rankState().tier]+' · '+rankProgressText(rankState())+') as soon as you kick off.')+(m.source==="draft" ? ' Drafted players always use Career Seasons ratings here, never Prime.' : '')+'</p>'+
+        '<p class="section-note mnote">'+(m.cupKey ? 'Cup match: when your club gets a chance, tap to shoot. A draw goes to penalties. Once you kick off, leaving early counts as a 3-0 defeat.' : m.career ? 'Career match: when your club gets a chance, tap to shoot. Wins and draws earn match money. Once you kick off, leaving early counts as a 3-0 defeat.' : m.friend ? 'Friendly: it goes on your head-to-head and never changes your rank.' : 'Ranked match: it counts for your rank ('+RANK_NAMES[rankState().tier]+' · '+rankProgressText(rankState())+') as soon as you kick off.')+(m.source==="draft" ? ' Drafted players always use Career Seasons ratings here, never Prime.' : '')+'</p>'+
       '</div>'+
       '<div>'+
         '<div class="card mcard hidden" id="match-result"></div>'+
@@ -4863,6 +4880,9 @@ function careerWorld(){
   var W = window.FXI_WORLD;
   if(!W) return null;
   var realByNorm = {};
+  /* Football XI's own club squads are all from these countries (so Uruguay's
+     Liverpool isn't mixed up with Liverpool). */
+  var REAL_COUNTRIES = {"England":1,"Spain":1,"Germany":1,"Italy":1,"France":1,"Netherlands":1,"Portugal":1};
   CLUBS.forEach(function(c){ if(c.players.length>=6) realByNorm[careerNorm(c.club)] = c; });
   CURRENT_CLUBS.forEach(function(cc){
     var c = careerClubByName(cc.club);
@@ -4871,7 +4891,7 @@ function careerWorld(){
   _cw = {names:W.names, countries:W.c.map(function(x, ci){
     var clubs = [], tiers = x[6].map(function(t, ti){
       return {name:t[0], groups:t[1].map(function(g){
-        return g.map(function(n){ clubs.push({id:clubs.length, n:n, home:ti, real:realByNorm[careerNorm(n)] || null}); return clubs.length-1; });
+        return g.map(function(n){ clubs.push({id:clubs.length, n:n, home:ti, real:(REAL_COUNTRIES[x[0]] && realByNorm[careerNorm(n)]) || null}); return clubs.length-1; });
       })};
     });
     return {i:ci, name:x[0], flag:x[1], top:x[2], money:x[3], cm:x[4], region:x[5], tiers:tiers, clubs:clubs};
@@ -4942,13 +4962,12 @@ function fmtMoney(x){
 function moneyHTML(x){ return '<span class="money num">'+fmtMoney(x)+'</span>'; }
 function cmIcon(){ return '<span class="cm-coin">CM</span>'; }
 function fmtCM(x){ return cmIcon()+'<span class="num">'+Math.round(x).toLocaleString()+'</span>'; }
-/* CM Coins for winning a division for the first time: 30 for the Premier
-   League, La Liga, Bundesliga, Serie A or Ligue 1, less in smaller countries,
-   and less again for each division further down. */
-function careerTrophyCM(c, tier){ return Math.max(2, Math.round(c.cm*Math.pow(0.6, tier))); }
+/* CM Coins for winning a league for the first time: 30 for every league,
+   whatever the country or division. */
+function careerTrophyCM(c, tier){ return CAREER_LEAGUE_CM; }
 function careerTrophyKey(c, tier){ return c.name+"|"+tier; }
-/* One CM Coin buys 3% of a season's typical spending money in your division. */
-function careerCMRate(){ var c = careerCountry(); var v = careerScale(c, career.tier)*0.03; var step = v>=1e6 ? 1e5 : 1e3; return Math.max(25000, Math.round(v/step)*step); }
+/* CM Bank packs: CM Coins → club money. */
+var CAREER_PACKS = [[10,1.5e6],[25,4.5e6],[50,10e6],[100,21e6],[300,66e6],[500,115e6],[1000,240e6],[2500,700e6]];
 
 /* ---------- squads ---------- */
 var CAREER_GEN_POS = [["GK"],["GK"],["CB"],["CB"],["CB"],["CB"],["LB"],["LB","LM"],["RB"],["RB","RM"],["CDM"],["CDM","CM"],["CM"],["CM"],["CM","CAM"],["CAM"],["LW","LM"],["LW"],["RW","RM"],["RW"],["ST"],["ST"]];
@@ -5215,7 +5234,7 @@ function careerStore(a, b, M){
 /* Plays out the whole current matchday. userM is your match if you watched it
    (index 0 is always your club); otherwise your match is simulated too. */
 function careerPlayRound(userM){
-  if(!career || career.seasonOver) return;
+  if(!career || career.seasonOver || career.round>=career.fixtures.length) return;
   var round = career.round, f = career.fixtures[round], c = careerCountry();
   career.results[round] = [];
   career.last = null;
@@ -5236,7 +5255,7 @@ function careerPlayRound(userM){
     }
   });
   career.round++;
-  if(career.round>=career.fixtures.length) careerEndSeason();
+  careerAfterEvent();
   saveCareer();
 }
 function careerTableFrom(n, results, names){
@@ -5338,6 +5357,10 @@ function careerEndSeason(){
     });
   });
   var champs = tables.map(function(groups){ return groups.map(function(rows){ return rows[0].id; }); });
+  /* the top division's final order, for next season's cups */
+  var topOrder = [];
+  for(var pi=0; tables[0].some(function(rows){ return pi<rows.length; }); pi++) tables[0].forEach(function(rows){ if(rows[pi]) topOrder.push(rows[pi].id); });
+  careerCupsSeasonEnd(topOrder, champs[0][0]);
   var pr = careerPromote(career.pyr, tables);
   var move = pr.moves[career.club];
   var S = careerScale(c, career.tier);
@@ -5357,11 +5380,12 @@ function careerEndSeason(){
   var h = {season:career.season, club:career.club, tier:career.tier, div:c.tiers[career.tier].name, pos:pos, n:n, pts:me.Pts, W:me.W, D:me.D, L:me.L,
     money:career.seasonMoney, prize:prize, promo:promoBonus, cm:trophy ? trophy.cm : 0,
     champ:careerClub(career.teams[table[0].i]).n, top:top ? {n:top.n, g:top.g, club:careerClub(career.teams[top.t]).n} : null,
-    moved:move ? (move.to<career.tier ? "up" : "down") : null};
+    moved:move ? (move.to<career.tier ? "up" : "down") : null,
+    cups:career.trophies.filter(function(t){ return t.cup && t.season===career.season; }).map(function(t){ return t.name; })};
   career.history.push(h);
   career.lastChamps = champs;
   career.nextPyr = pr.pyr;
-  career.seasonOver = {pos:pos, prize:prize, promo:promoBonus, money:career.seasonMoney, trophy:trophy, moved:h.moved};
+  career.seasonOver = {pos:pos, prize:prize, promo:promoBonus, money:career.seasonMoney, trophy:trophy, moved:h.moved, cups:(career.cupNews || []).slice()};
 }
 /* Clubs that changed division drift towards the level of their new one. */
 function careerDrift(oldPyr, newPyr){
@@ -5384,6 +5408,7 @@ function careerEnterGroup(){
   }
   career.fixtures = careerFixtures(career.teams.length);
   career.round = 0; career.results = []; career.scorers = {}; career.seasonOver = null; career.last = null; career.seasonMoney = 0;
+  career.cups = null; career.cupNews = []; career.pendingCup = null; _careerRefOvr = {};
   _careerTeamCache = {};
 }
 function careerNextSeason(){
@@ -5396,6 +5421,7 @@ function careerNextSeason(){
   career.squad.forEach(function(p){ var d = Math.round(Math.random()*4-2); p.rating = Math.max(35, Math.min(94, p.rating+d)); });
   career.season++;
   careerEnterGroup();
+  careerSetupCups();
   saveCareer();
   state.careerTab = "overview";
   render();
@@ -5410,6 +5436,7 @@ function careerStart(ci, clubId){
   career.squad = careerRosterFresh(clubId);
   var ovr = careerOvr(clubId), base = careerTierBase(c, career.tier);
   career.money = Math.round(careerScale(c, career.tier)*0.5*Math.pow(1.12, ovr-base)/10000)*10000;
+  careerSetupCups();
   saveCareer();
   state.careerTab = "overview"; state.careerPick = null;
   render();
@@ -5443,9 +5470,463 @@ function careerSeasonLabel(s){ var y = 2025+s; return y+"-"+String(y+1).slice(2)
 function careerClubByName(name){ return CLUBS.filter(function(c){ return c.club===name; })[0] || null; }
 function careerDivLabel(c, t){ return "Division "+(t+1)+" · "+c.tiers[t].name; }
 
+/* ---------- career: cups ----------
+   Every season your club can play its country's cups (national cup, league
+   cup, super cup), and, if it finished high enough in the top division, a
+   continental cup for its part of the world. Continental winners meet in the
+   Intercontinental Cup, and every 4 seasons there's a Club World Cup.
+   All cups are knockouts: one match per round, penalties after a draw.
+   CM Coins for winning one, the first time only: 30 for any league title,
+   40 for the Champions League (see CAREER_CUP_CM). */
+var CAREER_CONFED = {
+  "England":"UEFA","Spain":"UEFA","Germany":"UEFA","Italy":"UEFA","France":"UEFA","Netherlands":"UEFA","Portugal":"UEFA","Belgium":"UEFA","Scotland":"UEFA","Turkey":"UEFA",
+  "Austria":"UEFA","Switzerland":"UEFA","Denmark":"UEFA","Norway":"UEFA","Sweden":"UEFA","Greece":"UEFA","Poland":"UEFA","Czech Republic":"UEFA","Croatia":"UEFA","Serbia":"UEFA",
+  "Ukraine":"UEFA","Romania":"UEFA","Hungary":"UEFA","Republic of Ireland":"UEFA","Wales":"UEFA","Northern Ireland":"UEFA","Finland":"UEFA","Slovakia":"UEFA","Slovenia":"UEFA","Bulgaria":"UEFA",
+  "Cyprus":"UEFA","Israel":"UEFA","Iceland":"UEFA",
+  "Brazil":"CONMEBOL","Argentina":"CONMEBOL","Colombia":"CONMEBOL","Chile":"CONMEBOL","Uruguay":"CONMEBOL",
+  "United States":"CONCACAF","Mexico":"CONCACAF",
+  "Japan":"AFC","South Korea":"AFC","China":"AFC","Saudi Arabia":"AFC","United Arab Emirates":"AFC","Qatar":"AFC","Australia":"AFC",
+  "Egypt":"CAF","Morocco":"CAF","South Africa":"CAF"
+};
+/* [national cup, league cup, super cup] for each country (null: it has none) */
+var CAREER_DOM_CUPS = {
+  "England":["FA Cup","Carabao Cup","Community Shield"],"Spain":["Copa del Rey",null,"Supercopa de España"],"Germany":["DFB-Pokal",null,"DFL-Supercup"],
+  "Italy":["Coppa Italia",null,"Supercoppa Italiana"],"France":["Coupe de France",null,"Trophée des Champions"],"Netherlands":["KNVB Cup",null,"Johan Cruyff Shield"],
+  "Portugal":["Taça de Portugal","Taça da Liga","Supertaça"],"Belgium":["Belgian Cup",null,"Belgian Super Cup"],"Scotland":["Scottish Cup","Scottish League Cup",null],
+  "Turkey":["Turkish Cup",null,"Turkish Super Cup"],"Austria":["Austrian Cup",null,null],"Switzerland":["Swiss Cup",null,null],"Denmark":["Danish Cup",null,null],
+  "Norway":["Norwegian Cup",null,null],"Sweden":["Svenska Cupen",null,null],"Greece":["Greek Cup",null,"Greek Super Cup"],"Poland":["Polish Cup",null,"Polish Super Cup"],
+  "Czech Republic":["Czech Cup",null,null],"Croatia":["Croatian Cup",null,"Croatian Super Cup"],"Serbia":["Serbian Cup",null,null],"Ukraine":["Ukrainian Cup",null,"Ukrainian Super Cup"],
+  "Romania":["Cupa României",null,"Supercupa României"],"Hungary":["Magyar Kupa",null,null],"Republic of Ireland":["FAI Cup",null,"President of Ireland's Cup"],
+  "Wales":["Welsh Cup","Welsh League Cup",null],"Northern Ireland":["Irish Cup","NIFL League Cup","NIFL Charity Shield"],"Finland":["Finnish Cup","Finnish League Cup",null],
+  "Slovakia":["Slovak Cup",null,null],"Slovenia":["Slovenian Cup",null,null],"Bulgaria":["Bulgarian Cup",null,"Bulgarian Supercup"],"Cyprus":["Cypriot Cup",null,"Cypriot Super Cup"],
+  "Israel":["Israel State Cup","Toto Cup","Israel Super Cup"],"Iceland":["Icelandic Cup","Icelandic League Cup","Icelandic Super Cup"],
+  "Brazil":["Copa do Brasil",null,"Supercopa do Brasil"],"Argentina":["Copa Argentina",null,"Supercopa Argentina"],"Colombia":["Copa Colombia",null,"Superliga Colombiana"],
+  "Chile":["Copa Chile",null,"Supercopa de Chile"],"Uruguay":["Copa AUF Uruguay",null,"Supercopa Uruguaya"],"United States":["U.S. Open Cup",null,null],
+  "Mexico":[null,null,"Campeón de Campeones"],"Japan":["Emperor's Cup","J.League Cup","Japanese Super Cup"],"South Korea":["Korea Cup",null,null],
+  "China":["Chinese FA Cup",null,"Chinese FA Super Cup"],"Saudi Arabia":["King's Cup",null,"Saudi Super Cup"],"United Arab Emirates":["UAE President's Cup","UAE League Cup","UAE Super Cup"],
+  "Qatar":["Emir of Qatar Cup",null,null],"Australia":["Australia Cup",null,null],"Egypt":["Egypt Cup","Egyptian League Cup","Egyptian Super Cup"],
+  "Morocco":["Moroccan Throne Cup",null,null],"South Africa":["Nedbank Cup","Carling Knockout",null]
+};
+/* Continental cups for each region: [key, name, size, slots by country rank]
+   (countries ranked by strength; slots are taken from each country's final
+   top-division table, best first; a club only plays one of them). */
+var CAREER_CONT = {
+  UEFA:[["ucl","UEFA Champions League",32,function(r){ return r<4 ? 4 : r===4 ? 3 : r<7 ? 2 : r<16 ? 1 : 0; }],
+        ["uel","UEFA Europa League",32,function(r){ return r<7 ? 2 : 1; }],
+        ["uecl","UEFA Conference League",32,function(r){ return 1; }]],
+  CONMEBOL:[["lib","Copa Libertadores",16,function(r){ return [5,4,3,2,2][r] || 1; }],
+            ["sud","Copa Sudamericana",16,function(r){ return [5,4,3,2,2][r] || 1; }]],
+  CONCACAF:[["ccc","CONCACAF Champions Cup",16,function(r){ return 8; }]],
+  AFC:[["acle","AFC Champions League Elite",16,function(r){ return [3,3,3,2,2,2,1][r] || 1; }],
+       ["acl2","AFC Champions League Two",16,function(r){ return 2; }],
+       ["acgl","AFC Challenge League",8,function(r){ return 1; }]],
+  CAF:[["cafcl","CAF Champions League",8,function(r){ return [3,3,2][r] || 1; }],
+       ["cafcc","CAF Confederation Cup",8,function(r){ return [3,3,2][r] || 1; }]]
+};
+/* Leagues Cup: every top-division club in the USA and Mexico, on top of their other cups. */
+var CAREER_LEAGUES_CUP = ["lgc","Leagues Cup",32];
+var CAREER_CUP_CM = {ucl:40, uel:30, uecl:25, lib:40, sud:30, ccc:35, lgc:25, acle:35, acl2:25, acgl:20, cafcl:35, cafcc:25,
+  usc:15, recopa:15, cafsc:15, chlg:15, intc:40, cwc:50, dom:20, lcup:15, sup:10};
+/* Cup prize money for the winner, as a share of a top-division season's typical spending money; the runner-up gets half. */
+var CAREER_CUP_PRIZE = {ucl:1.5, uel:0.6, uecl:0.35, lib:0.8, sud:0.4, ccc:0.5, lgc:0.3, acle:0.8, acl2:0.4, acgl:0.25, cafcl:0.6, cafcc:0.3,
+  usc:0.1, recopa:0.1, cafsc:0.1, chlg:0.1, intc:0.5, cwc:2, dom:0.15, lcup:0.08, sup:0.04};
+var CAREER_LEAGUE_CM = 30;
+
+function careerRef(ci, id){ return ci+":"+id; }
+function careerRefParts(ref){ var a = String(ref).split(":"); return {ci:+a[0], id:+a[1]}; }
+function careerRefClub(ref){ var p = careerRefParts(ref), c = careerWorld().countries[p.ci]; return {c:c, club:c.clubs[p.id], ci:p.ci, id:p.id}; }
+function careerRefName(ref){ return careerRefClub(ref).club.n; }
+function careerIsMe(ref){ return ref===careerRef(career.country, career.club); }
+/* A club's level for quick results: your country's clubs as they are now;
+   clubs abroad at their usual level (their squads load only when you play them). */
+var _careerRefOvr = {};
+function careerRefOvr(ref){
+  var x = careerRefClub(ref);
+  if(x.ci===career.country) return careerOvr(x.id);
+  if(!x.club.real) return careerBaseRating(x.c, x.club);
+  var key = career.season+"|"+ref;
+  if(_careerRefOvr[key]==null) _careerRefOvr[key] = careerRefTeam(ref).ovr;
+  return _careerRefOvr[key];
+}
+function careerRefTeam(ref){
+  var x = careerRefClub(ref);
+  if(x.ci===career.country) return careerTeam(x.id);
+  var cr = careerCrestOf(x.club), taken = career.taken || {};
+  var players = careerClubPlayers(x.c, x.club, careerBaseRating(x.c, x.club)).filter(function(p){ return !taken[p.k]; });
+  var t = careerBestXI(players, "4-3-3", x.club.n, cr.crest, cr.color);
+  t.league = x.c.flag+" "+x.c.tiers[0].name; t.ovr = Math.round(teamStrength(t).ovr);
+  return t;
+}
+function careerRefCrest(ref, size){ return careerCrest(careerCrestOf(careerRefClub(ref).club), size); }
+/* Club name, with its country's flag when it's from abroad. */
+function careerRefLabel(ref){
+  var x = careerRefClub(ref);
+  return (x.ci===career.country ? "" : x.c.flag+" ")+esc(x.club.n);
+}
+/* Top-division finishing order: your country from the last real table, other
+   countries from their clubs' levels with some luck (the same all season). */
+function careerTopOrder(ci){
+  var w = careerWorld(), c = w.countries[ci];
+  var ids = [];
+  (ci===career.country ? career.pyr[0] : c.tiers[0].groups).forEach(function(g){ ids = ids.concat(g); });
+  if(ci===career.country && career.topOrder){
+    /* last season's table, then the clubs that came up */
+    var inTop = {}; ids.forEach(function(id){ inTop[id] = true; });
+    var kept = career.topOrder.filter(function(id){ return inTop[id]; }), seen = {};
+    kept.forEach(function(id){ seen[id] = true; });
+    var rest = ids.filter(function(id){ return !seen[id]; }).sort(function(a, b){ return careerOvr(b)-careerOvr(a); });
+    return kept.concat(rest).map(function(id){ return careerRef(ci, id); });
+  }
+  var R = careerRand(careerHash("order|"+c.name+"|"+career.season));
+  return ids.map(function(id){ return {id:id, r:(ci===career.country ? careerOvr(id) : careerBaseRating(c, c.clubs[id]))+(R()*2-1)*4}; })
+    .sort(function(a, b){ return b.r-a.r; }).map(function(x){ return careerRef(ci, x.id); });
+}
+function careerConfedCountries(conf){
+  return careerWorld().countries.filter(function(c){ return CAREER_CONFED[c.name]===conf; }).sort(function(a, b){ return b.top-a.top; });
+}
+/* Who plays which continental cup this season. */
+function careerContinentalEntries(conf){
+  var countries = careerConfedCountries(conf), used = {}, out = {};
+  var orders = countries.map(function(c){ return careerTopOrder(c.i); }), next = countries.map(function(){ return 0; });
+  (CAREER_CONT[conf] || []).forEach(function(cup){
+    var list = [];
+    countries.forEach(function(c, r){
+      var n = cup[3](r);
+      while(n>0 && next[r]<orders[r].length){ var ref = orders[r][next[r]++]; if(!used[ref]){ list.push(ref); used[ref] = true; n--; } }
+    });
+    /* fill any empty places from the strongest countries */
+    for(var r=0; list.length<cup[2] && r<countries.length; r++){
+      while(list.length<cup[2] && next[r]<orders[r].length){ var ref = orders[r][next[r]++]; if(!used[ref]){ list.push(ref); used[ref] = true; } }
+    }
+    out[cup[0]] = list.slice(0, cup[2]);
+  });
+  return out;
+}
+function careerPow2(n){ var p = 1; while(p*2<=n) p *= 2; return p; }
+function careerRoundName(teams){ return teams===2 ? "Final" : teams===4 ? "Semi-finals" : teams===8 ? "Quarter-finals" : "Round of "+teams; }
+/* A knockout cup: draws the first round; later rounds pair the winners in order. */
+function careerMakeCup(key, kind, name, refs, cmKey, prizeKey, region){
+  refs = shuffled(refs.slice(0, careerPow2(refs.length)));
+  if(refs.length<2) return null;
+  var first = [];
+  for(var i=0; i<refs.length; i+=2) first.push([refs[i], refs[i+1]]);
+  return {key:key, kind:kind, name:name, cm:CAREER_CUP_CM[cmKey] || 10, prize:CAREER_CUP_PRIZE[prizeKey] || 0.1, region:region || "",
+    size:refs.length, ties:[first], res:[], next:0, sched:[], winner:null, runnerUp:null};
+}
+/* Spread a cup's rounds over the league season (0 = before matchday 1,
+   L = after the last matchday). */
+function careerSchedule(cup, L, from, to){
+  var n = cup.ties.length ? Math.round(Math.log(cup.size)/Math.log(2)) : 0;
+  for(var k=0; k<n; k++) cup.sched.push(n===1 ? from : Math.round(from+(to-from)*k/(n-1)));
+}
+function careerSetupCups(){
+  var w = careerWorld(), c = careerCountry(), L = career.fixtures.length, prev = career.prev || {};
+  var cups = [], me = careerRef(career.country, career.club);
+  function add(cup, from, to){ if(cup){ careerSchedule(cup, L, from, to); cups.push(cup); } }
+  /* your country's cups */
+  var dom = CAREER_DOM_CUPS[c.name] || [];
+  var byTier = [];
+  career.pyr.forEach(function(groups, t){ var ids = []; groups.forEach(function(g){ ids = ids.concat(g); }); byTier.push(ids.map(function(id){ return careerRef(c.i, id); })); });
+  function entrants(maxTier, size){
+    var list = [];
+    for(var t=0; t<=maxTier && t<byTier.length; t++) list = list.concat(byTier[t]);
+    size = Math.min(size, careerPow2(list.length));
+    var keep = list.slice(0, size);
+    if(list.indexOf(me)!==-1 && keep.indexOf(me)===-1) keep[keep.length-1] = me;
+    return keep;
+  }
+  if(dom[0]) add(careerMakeCup("dom", "dom", dom[0], entrants(byTier.length-1, 64), "dom", "dom"), Math.round(L*0.15), L);
+  if(dom[1]) add(careerMakeCup("lcup", "dom", dom[1], entrants(Math.min(3, byTier.length-1), 32), "lcup", "lcup"), Math.round(L*0.1), Math.round(L*0.7));
+  if(dom[2]){
+    var champ = prev.leagueChamp!=null ? careerRef(c.i, prev.leagueChamp) : careerTopOrder(c.i)[0];
+    var cupW = prev.domWinner && prev.domWinner!==champ ? prev.domWinner : careerTopOrder(c.i)[1];
+    add(careerMakeCup("sup", "dom", dom[2], [champ, cupW], "sup", "sup"), 0, 0);
+  }
+  /* continental cups for every region (other regions are simulated, for the world cups) */
+  var cw = prev.cont || {};
+  Object.keys(CAREER_CONT).forEach(function(conf){
+    var entries = careerContinentalEntries(conf);
+    CAREER_CONT[conf].forEach(function(cup, i){
+      add(careerMakeCup(cup[0], "cont", cup[1], entries[cup[0]], cup[0], cup[0], conf), Math.round(L*(0.12+0.03*i)), L);
+    });
+    if(conf==="CONCACAF"){
+      var lc = [];
+      careerConfedCountries("CONCACAF").forEach(function(cc){ lc = lc.concat(careerTopOrder(cc.i)); });
+      add(careerMakeCup("lgc", "cont", CAREER_LEAGUES_CUP[1], lc, "lgc", "lgc", conf), Math.round(L*0.35), Math.round(L*0.55));
+    }
+  });
+  /* super cups between last season's continental winners */
+  function sc(key, name, a, b, region){ if(cw[a] && cw[b] && cw[a]!==cw[b]) add(careerMakeCup(key, "super", name, [cw[a], cw[b]], key, key, region), 0, 0); }
+  sc("usc", "UEFA Super Cup", "ucl", "uel", "UEFA");
+  sc("recopa", "Recopa Sudamericana", "lib", "sud", "CONMEBOL");
+  sc("cafsc", "CAF Super Cup", "cafcl", "cafcc", "CAF");
+  sc("chlg", "UEFA–CONMEBOL Club Challenge", "ucl", "lib", "World");
+  /* Intercontinental Cup: last season's continental champions. Africa and
+     Asia meet first, then the winner plays North America, then South
+     America, and the final is against Europe's champion. */
+  var ic = ["cafcl","acle","ccc","lib","ucl"].map(function(k){ return cw[k]; });
+  if(ic.every(Boolean)){
+    var cup = {key:"intc", kind:"world", name:"FIFA Intercontinental Cup", cm:CAREER_CUP_CM.intc, prize:CAREER_CUP_PRIZE.intc, region:"World", size:5,
+      ties:[[[ic[0], ic[1]]]], res:[], next:0, sched:[], winner:null, runnerUp:null, ladder:ic.slice(2)};
+    cup.sched = [Math.round(L*0.4), Math.round(L*0.45), Math.round(L*0.5), Math.round(L*0.55)];
+    cups.push(cup);
+  }
+  /* Club World Cup: every 4 seasons (2029, 2033…), 32 clubs from every region */
+  if((career.season+2026)%4===1){
+    var quota = {UEFA:13, CONMEBOL:6, CONCACAF:5, AFC:4, CAF:4}, field = [];
+    Object.keys(quota).forEach(function(conf){
+      var pool = [];
+      ["ucl","lib","ccc","acle","cafcl"].forEach(function(k){ if(cw[k] && CAREER_CONFED[careerRefClub(cw[k]).c.name]===conf) pool.push(cw[k]); });
+      careerConfedCountries(conf).forEach(function(cc){ pool = pool.concat(careerTopOrder(cc.i).slice(0, 4)); });
+      pool = pool.filter(function(r, i){ return pool.indexOf(r)===i; })
+        .map(function(r){ return {r:r, o:careerRefOvr(r)}; }).sort(function(a, b){ return b.o-a.o; }).map(function(x){ return x.r; });
+      cw.ucl && conf==="UEFA" && pool.indexOf(cw.ucl)>0 && (pool.splice(pool.indexOf(cw.ucl), 1), pool.unshift(cw.ucl));
+      field = field.concat(pool.slice(0, quota[conf]));
+    });
+    add(careerMakeCup("cwc", "world", "FIFA Club World Cup", field, "cwc", "cwc", "World"), L, L);
+    var cwc = cups[cups.length-1]; if(cwc && cwc.key==="cwc"){ cwc.sched = []; for(var k=0; k<5; k++) cwc.sched.push(L); }
+  }
+  career.cups = cups;
+}
+function careerCupHasMe(cup){
+  if(cup.winner) return false;
+  var ties = cup.ties[cup.next] || [];
+  return ties.some(function(t){ return careerIsMe(t[0]) || careerIsMe(t[1]); });
+}
+/* Every club still in a cup you're in, now or later. */
+function careerCupAlive(cup){
+  if(cup.winner) return false;
+  var me = careerRef(career.country, career.club), inIt = false;
+  (cup.ties[0] || []).forEach(function(t){ if(t[0]===me || t[1]===me) inIt = true; });
+  if(cup.ladder && cup.ladder.indexOf(me)!==-1) inIt = true;
+  if(!inIt) return false;
+  for(var r=0; r<cup.res.length; r++){ var out = cup.res[r].some(function(x){ return (x.a===me || x.b===me) && x.w!==me; }); if(out) return false; }
+  return true;
+}
+/* Quick knockout result from the two clubs' levels (neutral ground). */
+function careerQuickTie(a, b){
+  var ra = careerRefOvr(a), rb = careerRefOvr(b), d = (ra-rb)*0.07;
+  var ga = careerPoisson(1.25*Math.exp(d)), gb = careerPoisson(1.25*Math.exp(-d));
+  return careerTieResult(a, b, ga, gb, ra, rb);
+}
+function careerTieResult(a, b, ga, gb, ra, rb){
+  var x = {a:a, b:b, ga:ga, gb:gb};
+  if(ga===gb){
+    /* penalties: a coin toss, tilted a little towards the better side */
+    var aw = Math.random()<0.5+Math.max(-0.15, Math.min(0.15, ((ra || 0)-(rb || 0))*0.01));
+    var win = 3+Math.floor(Math.random()*3), lose = Math.max(1, win-1-Math.floor(Math.random()*2));
+    x.pens = aw ? [win, lose] : [lose, win];
+    x.w = aw ? a : b;
+  } else x.w = ga>gb ? a : b;
+  return x;
+}
+/* Plays one round of a cup. mine: your result if your club is in this round. */
+function careerPlayCupRound(cup, mine){
+  var ties = cup.ties[cup.next], res = [];
+  ties.forEach(function(t){
+    if(mine && (careerIsMe(t[0]) || careerIsMe(t[1]))){
+      /* store it the way round the tie was drawn */
+      res.push(mine.a===t[0] ? mine : {a:mine.b, b:mine.a, ga:mine.gb, gb:mine.ga, pens:mine.pens ? [mine.pens[1], mine.pens[0]] : undefined, w:mine.w, forfeit:mine.forfeit});
+    }
+    else res.push(careerQuickTie(t[0], t[1]));
+  });
+  cup.res.push(res);
+  cup.next++;
+  var winners = res.map(function(x){ return x.w; });
+  if(cup.ladder){
+    if(cup.ladder.length){ cup.ties.push([[winners[0], cup.ladder.shift()]]); }
+    else { cup.winner = winners[0]; cup.runnerUp = res[0].w===res[0].a ? res[0].b : res[0].a; }
+  } else if(winners.length===1){ cup.winner = winners[0]; cup.runnerUp = res[0].w===res[0].a ? res[0].b : res[0].a; }
+  else { var nx = []; for(var i=0; i<winners.length; i+=2) nx.push([winners[i], winners[i+1]]); cup.ties.push(nx); }
+  if(cup.winner) careerCupWon(cup);
+}
+/* Prize money and CM Coins when a cup ends, if it's yours. */
+function careerCupWon(cup){
+  var c = careerCountry(), me = careerRef(career.country, career.club), base = careerScale(c, 0);
+  if(cup.winner===me || cup.runnerUp===me){
+    var money = Math.round(base*cup.prize*(cup.winner===me ? 1 : 0.5)/10000)*10000;
+    career.money += money; career.seasonMoney = (career.seasonMoney || 0)+money;
+    (career.cupNews = career.cupNews || []).push({name:cup.name, won:cup.winner===me, money:money});
+  }
+  if(cup.winner===me){
+    var key = "cup|"+(cup.kind==="dom" ? c.name+"|" : "")+cup.key, cm = career.won[key] ? 0 : cup.cm;
+    career.won[key] = true; career.cm += cm;
+    var tr = {season:career.season, name:cup.name, cm:cm, cup:true};
+    career.trophies.push(tr);
+    career.cupNews[career.cupNews.length-1].cm = cm;
+  }
+}
+/* The next thing to play: a cup round with your club in it, due before the
+   next league matchday; cup rounds without you are played automatically. */
+function careerNextEvent(){
+  if(!career || career.seasonOver || !career.cups) return null;
+  for(;;){
+    var due = null;
+    career.cups.forEach(function(cup){
+      if(cup.winner || cup.next>=cup.ties.length) return;
+      var at = cup.sched[cup.next]; if(at==null) at = career.fixtures.length;
+      if(at<=career.round && (!due || at<due.at)) due = {cup:cup, at:at};
+    });
+    if(!due) return null;
+    if(careerCupHasMe(due.cup)){
+      var t = due.cup.ties[due.cup.next].filter(function(x){ return careerIsMe(x[0]) || careerIsMe(x[1]); })[0];
+      return {cup:due.cup, opp:careerIsMe(t[0]) ? t[1] : t[0]};
+    }
+    careerPlayCupRound(due.cup, null);
+  }
+}
+function careerAfterEvent(){
+  if(career.round>=career.fixtures.length && !careerNextEvent()) careerEndSeason();
+}
+function careerCupSim(opp){
+  _careerSimulating = true; mSeed = newMatchSeed();
+  try{ return simulateMatch([careerTeam(career.club), careerRefTeam(opp)]); }
+  finally{ _careerSimulating = false; }
+}
+/* Your cup match: M is the full match (from the pitch, or simulated). */
+function careerPlayCupTie(ev, M, forfeit){
+  var me = careerRef(career.country, career.club), ga = M.st.g[0], gb = M.st.g[1];
+  var x = careerTieResult(me, ev.opp, ga, gb, careerOvr(career.club), careerRefOvr(ev.opp));
+  if(forfeit){ x.forfeit = true; }
+  var round = careerRoundName(ev.cup.ties[ev.cup.next].length*2);
+  if(ev.cup.ladder || ev.cup.key==="intc") round = ev.cup.ladder && ev.cup.ladder.length ? "Play-off" : "Final";
+  var earn = x.w===me ? Math.round(careerScale(careerCountry(), career.tier)*0.01/1000)*1000 : 0;
+  career.money += earn; career.seasonMoney = (career.seasonMoney || 0)+earn;
+  careerPlayCupRound(ev.cup, x);
+  career.last = {cup:ev.cup.name, cupKey:ev.cup.key, round:round, oppRef:ev.opp, gf:ga, ga:gb, pens:x.pens, won:x.w===me, money:earn, forfeit:!!forfeit,
+    champion:ev.cup.winner===me};
+  career.pendingCup = null;
+  careerAfterEvent();
+  saveCareer();
+}
+/* For next season: last season's winners. */
+function careerCupsSeasonEnd(topOrderIds, leagueChamp){
+  var prev = {leagueChamp:leagueChamp, cont:{}};
+  (career.cups || []).forEach(function(cup){
+    if(!cup.winner){ while(!cup.winner && cup.next<cup.ties.length) careerPlayCupRound(cup, null); }
+    if(cup.key==="dom") prev.domWinner = cup.winner;
+    if(cup.kind==="cont") prev.cont[cup.key] = cup.winner;
+  });
+  career.prev = prev;
+  career.topOrder = topOrderIds;
+}
+
+/* ---------- cups: screens ---------- */
+function careerCupRoundName(cup, r){
+  if(cup.key==="intc") return r>=3 ? "Final" : "Play-off "+(r+1);
+  return careerRoundName(Math.max(2, cup.size/Math.pow(2, r)));
+}
+function careerCupMine(){ return (career.cups || []).filter(function(cup){ return careerCupEntered(cup); }); }
+function careerCupEntered(cup){
+  var me = careerRef(career.country, career.club);
+  if(cup.ladder || cup.key==="intc"){
+    var all = [];
+    cup.ties.forEach(function(ts){ ts.forEach(function(t){ all.push(t[0], t[1]); }); });
+    return all.indexOf(me)!==-1 || (cup.ladder || []).indexOf(me)!==-1;
+  }
+  return (cup.ties[0] || []).some(function(t){ return t[0]===me || t[1]===me; });
+}
+/* Where your club is in a cup: still in, knocked out, or winners. */
+function careerCupStatus(cup){
+  var me = careerRef(career.country, career.club);
+  if(cup.winner===me) return {code:"W", text:"🏆 Winners!"};
+  for(var r=0; r<cup.res.length; r++){
+    var x = cup.res[r].filter(function(t){ return t.a===me || t.b===me; })[0];
+    if(x && x.w!==me){
+      var opp = x.a===me ? x.b : x.a, gf = x.a===me ? x.ga : x.gb, ga = x.a===me ? x.gb : x.ga;
+      return {code:"L", text:(r===cup.ties.length-1 && careerCupRoundName(cup, r)==="Final" ? "Runners-up" : "Out in the "+careerCupRoundName(cup, r))+": "+gf+"–"+ga+(x.pens ? " (pens "+(x.a===me ? x.pens[0]+"–"+x.pens[1] : x.pens[1]+"–"+x.pens[0])+")" : "")+" vs "+careerRefName(opp)};
+    }
+  }
+  return {code:"", text:"Next: "+careerCupRoundName(cup, cup.next)};
+}
+function careerCupNextCardHTML(ev){
+  var you = careerTeam(career.club), x = careerRefClub(ev.opp);
+  var ready = careerSquadsReady(x.ci);
+  var opp = ready ? careerRefTeam(ev.opp) : null;
+  var round = careerCupRoundName(ev.cup, ev.cup.next);
+  return '<div class="card mcard car-next car-cupnext"><h3>🏆 '+esc(ev.cup.name)+' · '+esc(round)+'</h3>'+
+    '<div class="car-vs"><span>'+careerCrestId(career.club, 40)+'<b>'+esc(you.name)+'</b><small class="num">'+you.ovr+' OVR</small></span><em>vs</em>'+
+    '<span>'+careerRefCrest(ev.opp, 40)+'<b>'+careerRefLabel(ev.opp)+'</b><small class="num">'+(opp ? opp.ovr+' OVR' : 'loading…')+'</small></span></div>'+
+    '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-play"'+(ready ? '' : ' disabled')+'>▶ Play match</button><button class="btn" data-action="career-sim">⏩ Quick sim</button><button class="btn btn-ghost" data-action="career-sim-all">⏭ Sim to end of season</button></div>'+
+    '<p class="section-note" style="margin-top:8px;">Knockout: one match, and a draw goes to penalties. A win pays '+fmtMoney(Math.round(careerScale(careerCountry(), career.tier)*0.01/1000)*1000)+'; win the cup for '+fmtMoney(Math.round(careerScale(careerCountry(), 0)*ev.cup.prize/10000)*10000)+
+      (career.won[careerCupWonKey(ev.cup)] ? '' : ' and '+fmtCM(ev.cup.cm)+' CM Coins')+'.</p></div>';
+}
+function careerCupWonKey(cup){ return "cup|"+(cup.kind==="dom" ? careerCountry().name+"|" : "")+cup.key; }
+function careerMyCupsHTML(){
+  var mine = careerCupMine();
+  if(!mine.length) return '';
+  return '<div class="card mcard"><h3>Your cups this season</h3><ul class="car-list">'+mine.map(function(cup){
+    var st = careerCupStatus(cup);
+    return '<li><span class="car-cupicon">🏆</span><span class="grow"><b>'+esc(cup.name)+'</b><br><span class="section-note">'+esc(st.text)+'</span></span>'+(st.code ? '<span class="chip '+st.code+'">'+st.code+'</span>' : '')+
+      '<button class="btn btn-ghost" data-action="career-cup" data-key="'+cup.key+'">View</button></li>';
+  }).join("")+'</ul></div>';
+}
+/* Every trophy you can win from your country, the CM Coins for the first
+   win, and how many times you've won it. */
+function careerTrophyList(){
+  var c = careerCountry(), conf = CAREER_CONFED[c.name], dom = CAREER_DOM_CUPS[c.name] || [], out = [];
+  function count(name){ return career.trophies.filter(function(t){ return t.name===name; }).length; }
+  c.tiers.forEach(function(t, ti){ out.push({name:t.name, sub:"Division "+(ti+1), cm:careerTrophyCM(c, ti), won:count(t.name), key:careerTrophyKey(c, ti)}); });
+  [["dom",0],["lcup",1],["sup",2]].forEach(function(d){ if(dom[d[1]]) out.push({name:dom[d[1]], sub:d[1]===0 ? "National cup" : d[1]===1 ? "League cup" : "Super cup", cm:CAREER_CUP_CM[d[0]], won:count(dom[d[1]]), key:"cup|"+c.name+"|"+d[0]}); });
+  var names = {usc:"UEFA Super Cup", recopa:"Recopa Sudamericana", cafsc:"CAF Super Cup", chlg:"UEFA–CONMEBOL Club Challenge", intc:"FIFA Intercontinental Cup", cwc:"FIFA Club World Cup"};
+  (CAREER_CONT[conf] || []).forEach(function(cup){ out.push({name:cup[1], sub:conf, cm:CAREER_CUP_CM[cup[0]], won:count(cup[1]), key:"cup|"+cup[0]}); });
+  if(conf==="CONCACAF") out.push({name:CAREER_LEAGUES_CUP[1], sub:conf, cm:CAREER_CUP_CM.lgc, won:count(CAREER_LEAGUES_CUP[1]), key:"cup|lgc"});
+  var sup = {UEFA:["usc","chlg"], CONMEBOL:["recopa","chlg"], CAF:["cafsc"]}[conf] || [];
+  sup.concat(["intc","cwc"]).forEach(function(k){ out.push({name:names[k], sub:k==="intc" || k==="cwc" || k==="chlg" ? "World" : conf, cm:CAREER_CUP_CM[k], won:count(names[k]), key:"cup|"+k}); });
+  return out;
+}
+function careerTrophyGridHTML(){
+  return '<div class="car-tgrid">'+careerTrophyList().map(function(t){
+    var first = career.won[t.key];
+    return '<div class="car-trophy'+(t.won ? ' won' : '')+'"><div class="ct-cup">🏆</div><b>'+esc(t.name)+'</b><span class="section-note">'+esc(t.sub)+'</span>'+
+      (t.won ? '<span class="ct-won">Won ×'+t.won+'</span>' : '')+
+      (first ? '<span class="section-note">CM Coins earned</span>' : '<span class="cm-balance">+'+fmtCM(t.cm)+'</span>')+'</div>';
+  }).join("")+'</div>';
+}
+/* The Cups tab: every cup this season, round by round. */
+function careerCupsHTML(){
+  var cups = career.cups || [], c = careerCountry(), conf = CAREER_CONFED[c.name];
+  if(!cups.length) return '<div class="card mcard"><p class="section-note">No cups this season.</p></div>';
+  var order = function(cup){ return careerCupEntered(cup) ? 0 : cup.kind==="dom" ? 1 : cup.region===conf ? 2 : cup.region==="World" ? 3 : 4; };
+  var list = cups.slice().sort(function(a, b){ return order(a)-order(b); });
+  var sel = cups.filter(function(x){ return x.key===state.careerCup; })[0] || list[0];
+  var chips = list.map(function(cup){
+    return '<button class="formation-chip'+(cup===sel ? ' active' : '')+'" data-action="career-cup" data-key="'+cup.key+'">'+esc(cup.name)+'</button>';
+  }).join("");
+  var me = careerRef(career.country, career.club);
+  var rounds = [];
+  for(var r=sel.ties.length-1; r>=0; r--){
+    var res = sel.res[r], ties = sel.ties[r];
+    var rows = ties.map(function(t, i){
+      var x = res && res[i], mine = t[0]===me || t[1]===me;
+      var score = x ? '<b class="num">'+x.ga+'–'+x.gb+'</b>'+(x.pens ? ' <span class="section-note">('+x.pens[0]+'–'+x.pens[1]+' pens)</span>' : '') : '<span class="section-note">v</span>';
+      function side(ref){ var w = x && x.w===ref; return '<span class="'+(w ? 'ct-w' : '')+'">'+careerRefLabel(ref)+'</span>'; }
+      return {mine:mine, html:'<li'+(mine ? ' class="me"' : '')+'><span class="grow">'+side(t[0])+' '+score+' '+side(t[1])+'</span></li>'};
+    });
+    var shown = rows.length>16 ? rows.filter(function(x){ return x.mine; }) : rows;
+    rounds.push('<h4 class="car-round">'+esc(careerCupRoundName(sel, r))+(sel.sched[r]!=null && !res ? ' <span class="section-note">· '+(sel.sched[r]>=career.fixtures.length ? 'after the last matchday' : 'before matchday '+(sel.sched[r]+1))+'</span>' : '')+'</h4>'+
+      '<ul class="car-list">'+shown.map(function(x){ return x.html; }).join("")+'</ul>'+(shown.length<rows.length ? '<p class="section-note">and '+(rows.length-shown.length)+' more ties.</p>' : ''));
+  }
+  var head = sel.winner ? '<p class="section-note">🏆 Winners: <b>'+careerRefLabel(sel.winner)+'</b></p>' : '';
+  return '<div class="card mcard"><h3>Cups · '+careerSeasonLabel(career.season)+'</h3><div class="car-tabs">'+chips+'</div></div>'+
+    '<div class="card mcard"><h3>🏆 '+esc(sel.name)+'</h3><p class="section-note">'+sel.size+' clubs'+(careerCupEntered(sel) ? ' · you\'re in it' : '')+(career.won[careerCupWonKey(sel)] ? '' : ' · first win: '+fmtCM(sel.cm)+' CM Coins')+'</p>'+head+rounds.join("")+'</div>';
+}
+
 /* ---------- career actions ---------- */
 function careerPlayMatch(){
   if(!career || career.seasonOver) return;
+  var ev = careerNextEvent();
+  if(ev){
+    var oci = careerRefParts(ev.opp).ci;
+    if(!careerSquadsReady(oci)){ render(); return; }
+    state.match = {career:true, source:"career", cupKey:ev.cup.key, cupNext:ev.cup.next, cupName:ev.cup.name, cupRound:careerCupRoundName(ev.cup, ev.cup.next),
+      you:careerTeam(career.club), opp:careerRefTeam(ev.opp),
+      len:(state.match && state.match.career && state.match.len) || 15, seed:newMatchSeed(), autoplay:false, recorded:false, rankLine:""};
+    state.screen = "match";
+    render();
+    return;
+  }
+  if(career.round>=career.fixtures.length){ careerAfterEvent(); saveCareer(); render(); return; }
   var fx = careerUserFixture(career.round);
   if(!fx || fx.opp<0){ careerPlayRound(null); render(); return; }
   state.match = {career:true, source:"career", round:career.round, you:careerTeam(career.club), opp:careerTeam(career.teams[fx.opp]),
@@ -5455,34 +5936,62 @@ function careerPlayMatch(){
 }
 function careerQuickSim(){
   if(!career || career.seasonOver) return;
-  careerPlayRound(null);
+  careerStep();
   render();
+}
+/* The next thing on the calendar, simulated: your cup match if one is due,
+   otherwise the league matchday. */
+function careerStep(){
+  var ev = careerNextEvent();
+  if(ev) careerPlayCupTie(ev, careerCupSim(ev.opp));
+  else if(career.round<career.fixtures.length) careerPlayRound(null);
+  else { careerAfterEvent(); saveCareer(); }
 }
 /* Sims every match left until the end of the season. */
 function careerSimToEnd(){
   if(!career || career.seasonOver) return;
   askConfirm("Quick-sim the rest of the season?", function(){
-    while(career && !career.seasonOver) careerPlayRound(null);
+    while(career && !career.seasonOver) careerStep();
     render();
   });
 }
 /* Once you kick off, the match must be finished: leave before full-time and
    it goes down as a 3-0 defeat. */
 function careerKickoff(m){
-  if(!career || career.seasonOver || m.round!==career.round) return;
+  if(!career || career.seasonOver) return;
+  if(m.cupKey){ career.pendingCup = {key:m.cupKey, next:m.cupNext}; saveCareer(); return; }
+  if(m.round!==career.round) return;
   career.pendingRound = m.round;
   saveCareer();
 }
 function careerFinish(m, v){
-  if(m.careerDone || !career || career.seasonOver || m.round!==career.round) return;
-  m.careerDone = true;
+  if(m.careerDone || !career || career.seasonOver) return;
   var res = {st:{g:[v.sc[0], v.sc[1]]}, kf:(v.goals || []).map(function(g){ return {ev:{t:"goal", k:g.k, name:g.name}}; })};
+  if(m.cupKey){
+    var ev = careerNextEvent();
+    if(!ev || ev.cup.key!==m.cupKey || ev.cup.next!==m.cupNext) return;
+    m.careerDone = true;
+    careerPlayCupTie(ev, res);
+    var C = career.last;
+    m.rankLine = '<div class="mrank'+(C.won ? ' up' : '')+'"><div class="mrank-top"><b>'+(C.champion ? '🏆 '+esc(C.cup)+' winners!' : C.won ? 'Through to the next round!' : 'Knocked out of the '+esc(C.cup)+'.')+'</b>'+
+      (C.pens ? ' '+C.gf+'–'+C.ga+', '+C.pens[0]+'–'+C.pens[1]+' on penalties.' : '')+(C.money ? ' +'+moneyHTML(C.money)+' match money' : '')+'</div>'+
+      '<div class="section-note">Career: '+esc(C.cup)+' '+esc(C.round)+' saved.</div></div>';
+    return;
+  }
+  if(m.round!==career.round) return;
+  m.careerDone = true;
   careerPlayRound(res);
   var L = career.last;
   m.rankLine = '<div class="mrank'+(L && L.gf>L.ga ? ' up' : '')+'"><div class="mrank-top">'+(L && L.money ? '<b>'+(L.gf>L.ga ? 'Win!' : 'Draw.')+'</b> +'+moneyHTML(L.money)+' match money' : '<span class="section-note">No match money for a defeat.</span>')+'</div>'+
     '<div class="section-note">Career: matchday '+(m.round+1)+' saved. The rest of the matchday has been played too.</div></div>';
 }
 function careerForfeitIfLeft(){
+  if(career && !career.seasonOver && career.pendingCup){
+    var ev = careerNextEvent(), pc = career.pendingCup;
+    career.pendingCup = null;
+    if(ev && ev.cup.key===pc.key && ev.cup.next===pc.next) careerPlayCupTie(ev, {st:{g:[0,3]}, kf:[]}, true);
+    saveCareer();
+  }
   if(career && !career.seasonOver && career.pendingRound!=null && career.pendingRound===career.round){
     careerPlayRound({st:{g:[0,3]}, kf:[], forfeit:true});
   }
@@ -5516,10 +6025,11 @@ function careerSell(key){
 }
 function careerExchange(n){
   if(!career) return;
-  n = n==="all" ? Math.floor(career.cm) : Math.min(Math.floor(career.cm), +n);
-  if(!(n>0)) return;
-  var money = n*careerCMRate();
-  askConfirm("Swap "+n+" CM Coin"+(n===1 ? "" : "s")+" for "+fmtMoney(money)+"?", function(){
+  var pack = CAREER_PACKS.filter(function(p){ return p[0]===+n; })[0];
+  if(!pack || career.cm<pack[0]) return;
+  n = pack[0];
+  var money = pack[1];
+  askConfirm("Exchange "+n+" CM Coins for "+fmtMoney(money)+" of club money?", function(){
     career.cm -= n; career.money += money;
     saveCareer(); render();
   });
@@ -5644,14 +6154,15 @@ function renderCareer(root){
   if(!career) career = loadCareer();
   if(career && !careerSquadsReady(career.country)){ app.innerHTML = topbarHTML()+careerLoadingHTML()+siteFooterHTML(); root.appendChild(app); return; }
   if(!career){ app.innerHTML = topbarHTML()+careerSetupHTML()+siteFooterHTML(); root.appendChild(app); careerBindSearch(app); return; }
+  if(!career.cups && !career.seasonOver){ careerSetupCups(); saveCareer(); }
   careerForfeitIfLeft();
   var c = careerCountry(), club = careerClub(career.club), tab = state.careerTab || "overview";
-  var tabs = [["overview","Overview"],["table","Table"],["squad","Squad"],["transfers","Transfers"],["bank","CM Bank"],["leagues","Leagues"],["fixtures","Fixtures"],["history","History"]].map(function(t){
+  var tabs = [["overview","Overview"],["table","Table"],["cups","Cups"],["squad","Squad"],["transfers","Transfers"],["bank","CM Bank"],["leagues","Leagues"],["fixtures","Fixtures"],["history","History"]].map(function(t){
     return '<button class="formation-chip'+(t[0]===tab ? ' active' : '')+'" data-action="career-tab" data-tab="'+t[0]+'">'+t[1]+'</button>';
   }).join("");
   var body = tab==="table" ? careerTableHTML() : tab==="squad" ? careerSquadHTML() : tab==="transfers" ? careerTransfersHTML()
     : tab==="bank" ? careerBankHTML() : tab==="leagues" ? careerLeaguesHTML()
-    : tab==="fixtures" ? careerFixturesHTML() : tab==="history" ? careerHistoryHTML() : careerOverviewHTML();
+    : tab==="fixtures" ? careerFixturesHTML() : tab==="history" ? careerHistoryHTML() : tab==="cups" ? careerCupsHTML() : careerOverviewHTML();
   app.innerHTML = topbarHTML()+
     '<div class="draft-head">'+
       '<div class="draft-id">'+careerCrestId(career.club, 34)+'<h2>'+esc(club.n)+'</h2><span class="formation-tag">'+c.flag+' '+esc(careerDivLabel(c, career.tier))+(c.tiers[career.tier].groups.length>1 ? ' · Group '+(career.group+1) : '')+' · '+careerSeasonLabel(career.season)+'</span></div>'+
@@ -5683,7 +6194,7 @@ function careerSetupHTML(){
   var head = '<div class="draft-head"><div class="draft-id"><h2>Career</h2><span class="formation-tag">Start a new career</span></div></div>';
   var intro = '<div class="card mcard"><h3>How it works</h3><p class="section-note">Pick any club in 50 countries, from the top division right down to the lowest one, about 5,000 real clubs. '+
     '<b>Money</b> buys players: you start with your club\'s budget, earn more from wins, draws and end-of-season prize money, and get most of a player\'s value back when you sell. '+
-    '<b>CM Coins</b> come from trophies, and only the first time you win each one (the Premier League is worth 30). Swap them for money in the CM Bank. '+
+    '<b>CM Coins</b> come from trophies, and only the first time you win each one: 30 for any league title, 40 for the Champions League. Play your country\'s cups too (like the FA Cup, Carabao Cup and Community Shield), and finish high enough to play in your continent\'s cups. Swap them for money in the CM Bank. '+
     'The top clubs of every division go up each season and the bottom ones go down.</p>'+
     (hasOld ? '<p class="section-note">Your old career (from the first version of Career mode) can\'t move over to the new one, so this is a fresh start.</p>' : '')+
     '<input class="text-field" id="car-club-search" type="text" placeholder="Search for any club" value="'+esc(state.careerClubQuery || "")+'" style="margin-top:10px;">'+
@@ -5749,7 +6260,7 @@ function careerOverviewHTML(){
   var tiles = '<div class="rec-tiles">'+
     '<div class="rec-tile"><b class="num">'+(row.P ? ordinal(pos) : '—')+'</b><span>League position</span></div>'+
     '<div class="rec-tile"><b class="num">'+row.Pts+'</b><span>Points · '+row.W+'W '+row.D+'D '+row.L+'L</span></div>'+
-    '<div class="rec-tile"><b class="num">'+Math.min(career.round+1, career.fixtures.length)+'/'+career.fixtures.length+'</b><span>Matchday</span></div>'+
+    '<div class="rec-tile"><b class="num">'+Math.min(career.round+1, career.fixtures.length)+'/'+career.fixtures.length+'</b><span>'+(career.round>=career.fixtures.length ? 'League finished' : 'Matchday')+'</span></div>'+
     '<div class="rec-tile"><b class="num">'+moneyHTML(career.seasonMoney || 0)+'</b><span>Earned this season</span></div>'+
   '</div>';
   var main = "";
@@ -5762,9 +6273,12 @@ function careerOverviewHTML(){
       '<div class="ub-title">'+(so.pos===1 ? esc(me)+' are champions of the '+esc(c.tiers[career.tier].name)+'!' : 'Season over: you finished '+ordinal(so.pos))+'</div>'+
       '<div class="ub-sub">'+(moveLine ? moveLine+' ' : '')+(so.pos===1 ? '' : esc(h.champ)+' won the '+esc(c.tiers[career.tier].name)+'. ')+(h.top ? 'Golden Boot: '+esc(h.top.n)+' ('+h.top.g+')' : '')+'</div>'+
       '<div class="ucl-reward">Prize money '+moneyHTML(so.prize)+(so.promo ? ' · promotion bonus '+moneyHTML(so.promo) : '')+'</div>'+
+      (so.cups || []).map(function(x){ return '<div class="ucl-reward">'+(x.won ? '🏆 '+esc(x.name)+' winners! +'+moneyHTML(x.money)+(x.cm ? ' · +'+fmtCM(x.cm)+' CM Coins' : '') : esc(x.name)+' runners-up · +'+moneyHTML(x.money))+'</div>'; }).join("")+
       (so.trophy ? '<div class="ucl-reward">'+(so.trophy.cm ? '+'+fmtCM(so.trophy.cm)+' CM Coins for your first '+esc(so.trophy.name)+' title!' : 'You\'ve won the '+esc(so.trophy.name)+' before, so no CM Coins this time. Win a new trophy for more.')+'</div>' : '')+
     '</div>'+
     '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-next">Start season '+careerSeasonLabel(career.season+1)+'</button><button class="btn" data-action="career-tab" data-tab="leagues">See every division</button><button class="btn" data-action="career-tab" data-tab="transfers">Transfers</button></div>';
+  } else if(careerNextEvent()){
+    main = careerCupNextCardHTML(careerNextEvent());
   } else {
     var fx = careerUserFixture(career.round), you = careerTeam(career.club), S = careerScale(c, career.tier);
     var pay = '<p class="section-note" style="margin-top:8px;">A win pays '+fmtMoney(Math.round(S*0.015/1000)*1000)+', a draw '+fmtMoney(Math.round(S*0.005/1000)*1000)+'.</p>';
@@ -5781,12 +6295,17 @@ function careerOverviewHTML(){
     }
   }
   var last = "";
-  if(career.last && !career.seasonOver){
+  if(career.last && career.last.cup && !career.seasonOver){
+    var C = career.last, cc = C.won ? "W" : "L";
+    last = '<div class="card mcard"><h3>Last result · '+esc(C.cup)+' '+esc(C.round)+'</h3><ul class="car-list"><li><span class="chip '+cc+'">'+cc+'</span><span class="grow">'+esc(careerClub(career.club).n)+' <b class="num">'+C.gf+'–'+C.ga+'</b> '+careerRefLabel(C.oppRef)+
+      (C.pens ? ' <span class="section-note">('+C.pens[0]+'–'+C.pens[1]+' on penalties)</span>' : '')+(C.forfeit ? ' <span class="section-note">(you left the match: counted as a 3-0 defeat)</span>' : '')+
+      '<br><span class="section-note">'+(C.champion ? '🏆 You won the '+esc(C.cup)+'!' : C.won ? 'Through to the next round.' : 'Knocked out.')+'</span></span>'+(C.money ? '<span class="cm-balance">+'+moneyHTML(C.money)+'</span>' : '')+'</li></ul></div>';
+  } else if(career.last && !career.seasonOver){
     var L = career.last, code = L.gf>L.ga ? "W" : L.gf<L.ga ? "L" : "D";
     last = '<div class="card mcard"><h3>Last result</h3><ul class="car-list"><li><span class="chip '+code+'">'+code+'</span><span class="grow">'+esc(careerClub(career.club).n)+' <b class="num">'+L.gf+'–'+L.ga+'</b> '+esc(careerClub(career.teams[L.opp]).n)+(L.forfeit ? ' <span class="section-note">(you left the match: counted as a 3-0 defeat)</span>' : '')+'</span>'+(L.money ? '<span class="cm-balance">+'+moneyHTML(L.money)+'</span>' : '')+'</li></ul>'+
       careerRoundResultsHTML(L.round)+'</div>';
   }
-  return tiles+main+last+'<div class="card mcard"><h3>Table</h3>'+careerTableRows(table, 5)+'</div>';
+  return tiles+main+last+careerMyCupsHTML()+'<div class="card mcard"><h3>Table</h3>'+careerTableRows(table, 5)+'</div>';
 }
 function ordinal(n){ var s = ["th","st","nd","rd"], v = n%100; return n+(s[(v-20)%10] || s[v] || s[0]); }
 function careerRoundResultsHTML(round){
@@ -5935,19 +6454,14 @@ function careerTransfersHTML(){
 }
 /* CM Bank: swap CM Coins for money, and see every trophy you can still win CM Coins for. */
 function careerBankHTML(){
-  var c = careerCountry(), rate = careerCMRate(), have = Math.floor(career.cm);
-  var btns = [1,5,10].map(function(n){
-    return '<button class="btn'+(have>=n ? ' btn-primary' : '')+'" data-action="career-bank" data-n="'+n+'"'+(have>=n ? '' : ' disabled')+'>Swap '+n+' → '+fmtMoney(n*rate)+'</button>';
-  }).join("")+'<button class="btn" data-action="career-bank" data-n="all"'+(have>0 ? '' : ' disabled')+'>Swap all ('+have+')</button>';
-  var trophies = c.tiers.map(function(t, ti){
-    var won = career.won[careerTrophyKey(c, ti)];
-    return '<li><span class="pos-tag">'+(ti+1)+'</span><span class="grow"><b>'+esc(t.name)+'</b><br><span class="section-note">'+(won ? 'Won already: no more CM Coins from this one' : 'Win it for the first time')+'</span></span>'+
-      (won ? '<span class="chip W">✓</span>' : '<span class="cm-balance">+'+fmtCM(careerTrophyCM(c, ti))+'</span>')+'</li>';
-  }).join("");
-  return '<div class="card mcard"><h3>CM Bank</h3>'+
-    '<p class="section-note">You have '+fmtCM(career.cm)+' CM Coins and '+moneyHTML(career.money)+'. Right now 1 CM Coin = <b>'+fmtMoney(rate)+'</b>. The rate goes up the higher your club plays, so it can pay to save them.</p>'+
-    '<div class="ucl-actions" style="flex-wrap:wrap;">'+btns+'</div></div>'+
-    '<div class="card mcard"><h3>Trophies worth CM Coins</h3><p class="section-note">You only earn CM Coins the first time you win each trophy.</p><ul class="car-list">'+trophies+'</ul></div>';
+  var have = Math.floor(career.cm);
+  var packs = '<div class="car-packs">'+CAREER_PACKS.map(function(p){
+    var ok = have>=p[0];
+    return '<button class="car-pack'+(ok ? '' : ' off')+'" data-action="career-bank" data-n="'+p[0]+'"'+(ok ? '' : ' disabled')+'><span class="cp-money">'+fmtMoney(p[1])+'</span><span class="cp-cost">'+fmtCM(p[0])+'</span></button>';
+  }).join("")+'</div>';
+  return '<div class="card mcard"><h3>CM Bank: exchange CM Coins for club money</h3>'+
+    '<p class="section-note">You have '+fmtCM(career.cm)+' CM Coins and '+moneyHTML(career.money)+'. Pick a pack: the bigger ones give you more money per coin.</p>'+packs+'</div>'+
+    '<div class="card mcard"><h3>Trophies</h3><p class="section-note">Every league title is worth '+fmtCM(CAREER_LEAGUE_CM)+', the Champions League '+fmtCM(CAREER_CUP_CM.ucl)+'. You only earn CM Coins the first time you win each trophy.</p>'+careerTrophyGridHTML()+'</div>';
 }
 /* Every division of your country: who's in it, and last season's champions. */
 function careerLeaguesHTML(){
@@ -5998,9 +6512,9 @@ function careerFixturesHTML(){
 function careerHistoryHTML(){
   var trophies = career.trophies.length
     ? '<div class="car-trophies">'+career.trophies.map(function(t){ return '<span class="rbadge" style="background:#c9a227;color:#1a1a1a">🏆 '+esc(t.name)+' '+careerSeasonLabel(t.season)+(t.cm ? ' · +'+t.cm+' CM' : '')+'</span>'; }).join("")+'</div>'
-    : '<p class="section-note">No trophies yet. Win your division to fill the cabinet.</p>';
+    : '<p class="section-note">No trophies yet. Win your league or a cup to fill the cabinet.</p>';
   var seasons = career.history.length ? '<ul class="car-list">'+career.history.slice().reverse().map(function(h){
-    return '<li><span class="pos-tag">'+careerSeasonLabel(h.season)+'</span><span class="grow"><b>'+ordinal(h.pos)+'</b> of '+h.n+' in the '+esc(h.div)+' · '+h.pts+' pts ('+h.W+'W '+h.D+'D '+h.L+'L)'+(h.moved==="up" ? ' ⬆️' : h.moved==="down" ? ' ⬇️' : '')+'<br><span class="section-note">Champions: '+esc(h.champ)+(h.top ? ' · Golden Boot: '+esc(h.top.n)+' ('+h.top.g+')' : '')+'</span></span>'+
+    return '<li><span class="pos-tag">'+careerSeasonLabel(h.season)+'</span><span class="grow"><b>'+ordinal(h.pos)+'</b> of '+h.n+' in the '+esc(h.div)+' · '+h.pts+' pts ('+h.W+'W '+h.D+'D '+h.L+'L)'+(h.moved==="up" ? ' ⬆️' : h.moved==="down" ? ' ⬇️' : '')+(h.cups && h.cups.length ? '<br>🏆 '+h.cups.map(esc).join(', ') : '')+'<br><span class="section-note">Champions: '+esc(h.champ)+(h.top ? ' · Golden Boot: '+esc(h.top.n)+' ('+h.top.g+')' : '')+'</span></span>'+
       '<span class="cm-balance">+'+moneyHTML(h.money || 0)+'</span></li>';
   }).join("")+'</ul>' : '<p class="section-note">Finish your first season to see it here.</p>';
   return '<div class="card mcard"><h3>Trophy cabinet</h3>'+trophies+'</div><div class="card mcard"><h3>Seasons</h3>'+seasons+'</div>';
@@ -6116,6 +6630,7 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-buy": careerBuy(t.getAttribute("data-key")); break;
     case "career-sell": careerSell(t.getAttribute("data-key")); break;
     case "career-bank": careerExchange(t.getAttribute("data-n")); break;
+    case "career-cup": state.careerCup = t.getAttribute("data-key"); state.careerTab = "cups"; render(); window.scrollTo(0, 0); break;
     case "career-mf-clear": state.careerMF = null; render(); break;
     case "career-ltier": state.careerLeagueTier = +t.getAttribute("data-key"); render(); break;
     case "shop-buy": buyShopItem(t.getAttribute("data-name")); break;
