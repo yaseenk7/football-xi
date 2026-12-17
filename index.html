@@ -6070,8 +6070,11 @@ function careerSell(key){
   var p = career.squad.filter(function(x){ return x.k===key; })[0];
   if(!p) return;
   var price = careerSellValue(p.rating);
-  askConfirm("Sell "+p.n+" ("+p.rating+") for "+fmtMoney(price)+"?", function(){
+  var starter = careerTeam(career.club).players.some(function(x){ return x.k===key; });
+  askConfirm("Sell "+p.n+" ("+p.rating+") for "+fmtMoney(price)+"?"+(starter ? " He's in your starting XI: the best player left takes his place." : ""), function(){
     career.squad = career.squad.filter(function(x){ return x.k!==key; });
+    if(career.xi) career.xi = career.xi.map(function(k){ return k===key ? null : k; });
+    state.careerSel = null;
     career.money += price;
     saveCareer(); render();
   });
@@ -6422,7 +6425,8 @@ function careerSquadHTML(){
     var p = you.players[i], sq = byK[p.k], on = sel && sel.kind==="xi" && sel.val===i, pen = sq ? sq.rating-p.r : 0;
     var btn = on ? 'Cancel' : sel ? (sel.kind==="bench" ? 'Bring on here' : 'Swap here') : 'Change';
     return '<li class="car-slot'+(on ? ' sel' : '')+'"><span class="pos-tag">'+p.pos+'</span><span class="grow"><b>'+esc(p.n)+'</b><br><span class="section-note">'+(sq ? sq.nat+' '+sq.pos.join(" · ")+(careerAge(sq) ? ' · age '+careerAge(sq) : '') : 'No player for this spot')+(pen>0 ? ' · <span class="car-pen">−'+pen+' out of position</span>' : '')+'</span></span><b class="num">'+p.r+'</b>'+
-      '<button class="btn'+(sel && !on ? ' btn-primary' : '')+'" data-action="career-xi" data-i="'+i+'">'+btn+'</button></li>';
+      '<button class="btn'+(sel && !on ? ' btn-primary' : '')+'" data-action="career-xi" data-i="'+i+'">'+btn+'</button>'+
+      (sq && !sel ? '<button class="btn btn-ghost" data-action="career-sell" data-key="'+esc(sq.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(sq.rating))+'</button>' : '')+'</li>';
   }).join("");
   var bench = career.squad.filter(function(p){ return !inXI[p.k]; }).sort(function(a, b){ return b.rating-a.rating; }).map(function(p){
     var on = sel && sel.kind==="bench" && sel.val===p.k;
@@ -6438,7 +6442,7 @@ function careerSquadHTML(){
     hint+
     '<div class="card mcard"><h3>Starting XI</h3><p class="section-note">Tap <b>Change</b> on a player, then pick who comes in. Players lose rating out of their position.</p><ul class="car-list">'+xi+'</ul></div>'+
     '<div class="card mcard"><h3>Bench &amp; reserves</h3>'+(bench ? '<ul class="car-list">'+bench+'</ul>' : '<p class="section-note">No reserves. Sign players in Transfers.</p>')+
-      '<p class="section-note">To sell a starter, take him out of the team first. You get 85% of a player\'s value when you sell him.'+(canSell ? '' : ' You need at least '+CAREER_SQUAD_MIN+' players, so you can\'t sell anyone right now.')+'</p></div>';
+      '<p class="section-note">You can sell any player, starters too: the best player left takes a sold starter\'s place. You get 85% of a player\'s value when you sell him.'+(canSell ? '' : ' You need at least '+CAREER_SQUAD_MIN+' players, so you can\'t sell anyone right now.')+'</p></div>';
 }
 /* Transfer search, FIFA-style: nothing is listed until you search for a
    name or set a filter (position, nationality, age, rating, price, where
