@@ -4989,9 +4989,26 @@ function careerClubRating(club){
 }
 /* A club's players: its real squad if it's in Football XI (topped up with
    generated players when the real squad is short), otherwise a generated one. */
+/* Real stars at clubs that otherwise have made-up squads, at today's level
+   (Football XI's own estimate). Their 99-rated Icon versions stay out of
+   Career, which only uses current players. */
+var CAREER_STARS = {
+  "Inter Miami CF":[["Lionel Messi","🇦🇷",["RW","CAM","ST"],86,1987]],
+  "Al-Nassr":[["Cristiano Ronaldo","🇵🇹",["ST","LW"],83,1985]]
+};
+function careerStars(clubName){
+  return (CAREER_STARS[clubName] || []).map(function(a){ return {k:"s:"+a[0], n:a[0], nat:a[1], pos:a[2].slice(), rating:a[3], born:a[4]}; });
+}
 function careerClubPlayers(c, club, rating){
   var gen = careerGenSquad(c, club, rating);
-  if(!club.real) return gen;
+  if(!club.real){
+    /* each star takes the place of a made-up player in his position */
+    careerStars(club.n).forEach(function(st){
+      var cat = POS_CATEGORY[st.pos[0]];
+      for(var i=0; i<gen.length; i++) if(gen[i].k.charAt(0)==="g" && POS_CATEGORY[gen[i].pos[0]]===cat){ gen[i] = st; break; }
+    });
+    return gen;
+  }
   var list = club.real.players.map(function(p){ var q = {k:"r:"+p.n, n:p.n, nat:p.nat, pos:p.pos.slice(), rating:p.rating}, b = careerBorn(p); if(b) q.born = b; return q; });
   list = list.concat(careerExtraPlayers(club.real.club)).slice(0, CAREER_SQUAD_REAL_MAX);
   if(list.length>=CAREER_SQUAD_FLOOR) return list;
@@ -5487,6 +5504,12 @@ function careerMarket(){
       careerRoster(id).forEach(function(p){ list.push({k:p.k, n:p.n, nat:p.nat, pos:p.pos, rating:p.rating, born:p.born, club:club.n, div:t}); });
     }); });
   }
+  Object.keys(CAREER_STARS).forEach(function(cn){
+    careerStars(cn).forEach(function(p){
+      if(career.taken[p.k] || seen[p.k]) return;
+      seen[p.k] = true; p.club = cn; list.push(p);
+    });
+  });
   list = list.concat(careerFreeAgents());
   _careerMarket = {key:key, list:list};
   return list;
