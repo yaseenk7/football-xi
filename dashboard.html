@@ -102,6 +102,9 @@
   .empty{color:var(--text-secondary);font-size:13px;padding:6px 0;}
   details summary{cursor:pointer;color:var(--text-secondary);font-size:13px;}
   @media (max-width:640px){ .g2,.g3{grid-template-columns:1fr;} .funnel-row{grid-template-columns:120px 1fr 80px;} }
+.gmodes{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;}
+.gm{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);}
+.gm b{font-size:22px;}
 </style>
 </head>
 <body>
@@ -141,16 +144,19 @@ function load(){
       return r.json().catch(function(){ return {error:"HTTP "+r.status}; });
     }).catch(function(e){ return {setup:"no_function", detail:String(e && e.message || e)}; });
   }
-  function rpc(fn){
+  function rpc(fn, hours){
     return fetch(C.supabaseUrl.replace(/\/$/, "")+"/rest/v1/rpc/"+fn, {
       method:"POST",
       headers:{"apikey":C.supabaseAnonKey, "Authorization":"Bearer "+C.supabaseAnonKey, "Content-Type":"application/json"},
-      body:JSON.stringify({hours:state.hours, admin_key:getKey()})
+      body:JSON.stringify({hours:hours || state.hours, admin_key:getKey()})
     }).then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j && (j.message || j.hint) || ("HTTP "+r.status)); return j; }); });
   }
-  var p = state.demo ? Promise.resolve(sampleData(state.hours)) :
-    Promise.all([rpc("admin_dashboard"), rpc("admin_ga").catch(function(){ return {missing:true}; }), googleGA()])
-      .then(function(r){ r[0].ga = r[1]; r[0].google = r[2]; return r[0]; });
+  /* games played over the longest window the database keeps (90 days) */
+  var LONG = 24*90;
+  var p = state.demo ? Promise.resolve(sampleData(state.hours)).then(function(d){ d.long = state.hours>=LONG ? d : sampleData(LONG); return d; }) :
+    Promise.all([rpc("admin_dashboard"), rpc("admin_ga").catch(function(){ return {missing:true}; }), googleGA(),
+                 state.hours>=LONG ? Promise.resolve(null) : rpc("admin_dashboard", LONG).catch(function(){ return null; })])
+      .then(function(r){ r[0].ga = r[1]; r[0].google = r[2]; r[0].long = r[3] || (state.hours>=LONG ? r[0] : null); return r[0]; });
   p.then(function(d){ state.data = d; state.loading = false; paint(); })
    .catch(function(e){
      state.loading = false;
@@ -191,7 +197,7 @@ function shell(){
     '</div></header>'+
     '<div class="status-line" id="status"></div>'+
     '<nav class="jump" aria-label="Sections">'+
-      [["s-brief","Write-up & flags"],["s-google","Google Analytics"],["s-ga","Football XI's own count"],["s-kpi","Headlines"],["s-acq","Acquisition"],["s-funnel","Funnel"],["s-ret","Retention & stickiness"],["s-feat","Features"],["s-viral","Virality"],["s-perf","Speed & UX"]]
+      [["s-brief","Write-up & flags"],["s-google","Google Analytics"],["s-ga","Football XI's own count"],["s-games","Games played"],["s-kpi","Headlines"],["s-acq","Acquisition"],["s-funnel","Funnel"],["s-ret","Retention & stickiness"],["s-feat","Features"],["s-viral","Virality"],["s-perf","Speed & UX"]]
       .map(function(x){ return '<a href="#'+x[0]+'">'+x[1]+'</a>'; }).join("")+'</nav>'+
     '<div id="body"><div class="empty">Loading…</div></div>';
   root.querySelector(".seg").addEventListener("click", function(e){
@@ -232,6 +238,22 @@ document.addEventListener("pointermove", function(e){ if(tipEl.style.display==="
 document.addEventListener("pointerout", function(e){ var t = e.target.closest && e.target.closest("[data-tip]"); if(t && !t.contains(e.relatedTarget)) tipHide(); });
 
 /* ---------------- building blocks ---------------- */
+/* Games played: every match kicked off (ranked, career, friendlies, online). */
+var MODE_NAMES = {ranked:"Ranked", career:"Career", friendly:"Friendlies", online:"Online", other:"Other"};
+function gamesSection(d){
+  var k = d.kpis.now, kb = d.kpis.before, L = d.long;
+  var modes = (d.modes || []).map(function(m){
+    return '<div class="gm"><b class="num">'+fmt(m.started)+'</b><span>'+esc(MODE_NAMES[m.mode] || m.mode)+'</span><small class="muted">'+fmt(m.finished)+' to full-time</small></div>';
+  }).join("") || '<p class="muted">No games in this period.</p>';
+  var longTotal = L ? L.kpis.now.matches_started : null;
+  return '<section id="s-games"><h2>Games played</h2><p class="sub">Every match kicked off: ranked, career, friendlies and online. Quick-simmed career matches aren\'t included.</p>'+
+    '<div class="tiles">'+
+      tile("Games played · last "+rangeLabel(d.hours), k.matches_started, kb.matches_started)+
+      tile("Played to full-time", k.matches_finished, kb.matches_finished)+
+      tile("Games per player", k.visitors ? Math.round(10*k.matches_started/k.visitors)/10 : null, kb.visitors ? Math.round(10*kb.matches_started/kb.visitors)/10 : null, {d:1})+
+      tile("Games played · last 90 days", longTotal, null)+
+    '</div><div class="card" style="margin-top:12px"><h3>By mode <small>last '+rangeLabel(d.hours)+'</small></h3><div class="gmodes">'+modes+'</div></div></section>';
+}
 function tile(label, now, before, opt){
   opt = opt || {};
   var v = now==null ? "–" : opt.f ? opt.f(now) : fmt(now, opt.d);
@@ -372,6 +394,7 @@ function paint(){
   html += gaSection(d);
 
   var comp = k.matches_started ? pct(k.matches_finished, k.matches_started) : null, compB = kb.matches_started ? pct(kb.matches_finished, kb.matches_started) : null;
+  html += gamesSection(d);
   html += '<section id="s-kpi"><h2>Headlines</h2><p class="sub">Last '+rangeLabel(d.hours)+', compared with the '+rangeLabel(d.hours)+' before.</p><div class="tiles">'+
     tile("Visitors", k.visitors, kb.visitors)+
     tile("New visitors", k.new_visitors, kb.new_visitors)+
