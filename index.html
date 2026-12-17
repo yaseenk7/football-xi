@@ -4883,7 +4883,9 @@ function careerWorld(){
   /* Football XI's own club squads are all from these countries (so Uruguay's
      Liverpool isn't mixed up with Liverpool). */
   var REAL_COUNTRIES = {"England":1,"Spain":1,"Germany":1,"Italy":1,"France":1,"Netherlands":1,"Portugal":1};
-  CLUBS.forEach(function(c){ if(c.players.length>=6) realByNorm[careerNorm(c.club)] = c; });
+  /* only the clubs with this season's squads: the older lists (Manchester
+     United, Juventus...) use their real current squads instead */
+  CLUBS.forEach(function(c){ if(c.league && c.players.length>=6) realByNorm[careerNorm(c.club)] = c; });
   CURRENT_CLUBS.forEach(function(cc){
     var c = careerClubByName(cc.club);
     if(c) cc.aka.forEach(function(a){ realByNorm[careerNorm(a)] = c; });
@@ -4898,8 +4900,11 @@ function careerWorld(){
   })};
   return _cw;
 }
+/* Letters that don't split into a plain letter and an accent. */
+var CAREER_FOLD = {"ø":"o","Ø":"O","æ":"ae","Æ":"AE","œ":"oe","ß":"ss","ł":"l","Ł":"L","đ":"d","Đ":"D","ı":"i","þ":"th","ð":"d"};
+function careerFold(s){ s = String(s).replace(/[øØæÆœßłŁđĐıþð]/g, function(ch){ return CAREER_FOLD[ch]; }); return s.normalize ? s.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : s; }
 function careerNorm(s){
-  s = String(s).normalize ? String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "") : String(s);
+  s = careerFold(s);
   s = s.toLowerCase().replace(/\b(fc|cf|ac|afc|sc|cd|ssc|as|sv|club|de|futbol|football|calcio|sl|sk|fk|vfb|vfl|tsg|bv|rc|ogc|ca|cr|se|ec)\b/g, "");
   return s.replace(/[^a-z0-9]/g, "");
 }
@@ -5037,7 +5042,12 @@ function careerFreeAgents(){
   }
   return list.filter(function(p){ return !career.taken[p.k]; });
 }
-function careerPrice(p){ var v = careerValue(p.rating); return p.free ? Math.max(1000, Math.round(v*0.25/1000)*1000) : v; }
+/* Older players cost less: a fifth off for every year past 30. */
+function careerPrice(p){
+  var v = careerValue(p.rating), age = careerAge(p);
+  if(age && age>30){ v *= Math.max(0.25, Math.pow(0.8, age-30)); var step = v>=1e6 ? 5e4 : 1e3; v = Math.round(v/step)*step; }
+  return p.free ? Math.max(1000, Math.round(v*0.25/1000)*1000) : v;
+}
 /* Current level of a club with a generated squad. */
 function careerClubRating(club){
   var c = careerCountry();
@@ -5066,9 +5076,20 @@ function careerWorldPos(code, no){
   if(code==="M") return no===6 ? ["CDM","CM"] : no===10 ? ["CAM","CM"] : no===8 ? ["CM","CDM"] : ["CM","CAM"];
   return no===7 ? ["RW","ST"] : no===11 ? ["LW","ST"] : no===9 ? ["ST"] : ["ST","RW","LW"];
 }
+var _careerFxi = null;
+function careerFxiPlayer(name){
+  if(!_careerFxi){ _careerFxi = {}; CLUBS.forEach(function(cl){ cl.players.forEach(function(p){ _careerFxi[careerNorm(p.n)] = p; }); }); }
+  return _careerFxi[careerNorm(name)] || null;
+}
 function careerWorldSquad(c, club, rating){
+  if(club.real) return null;
+  return careerWorldRows(c, club, rating);
+}
+/* A club's players from its real squad list (career-squads/<country>.js):
+   [name, flag, G/D/M/F, shirt number, Football XI rating or 0, birth year]. */
+function careerWorldRows(c, club, rating){
   var sq = window.FXI_SQ && window.FXI_SQ[c.i] && window.FXI_SQ[c.i][club.id];
-  if(!sq || club.real) return null;
+  if(!sq) return null;
   var starNames = {}, stars = careerStars(club.n);
   stars.forEach(function(st){ starNames[careerNorm(st.n)] = true; });
   var gkSeen = 0;
@@ -5078,7 +5099,15 @@ function careerWorldSquad(c, club, rating){
     else off = no>=1 && no<=11 ? 1 : no>=12 && no<=25 ? -2 : -4;
     /* outside the strongest leagues, the foreign players are usually the stars */
     if(c.top<74 && a[1]!==c.flag) off = Math.max(off, 1)+3;
-    return {k:"w:"+c.i+":"+club.id+":"+i, n:a[0], nat:a[1], pos:careerWorldPos(a[2], no), rating:Math.max(35, Math.min(90, Math.round(rating+off+(h%7)-3)))};
+    /* a player Football XI already rates keeps that rating */
+    var r = a[4] ? a[4] : Math.max(35, Math.min(90, Math.round(rating+off+(h%7)-3)));
+    /* an international is never rated below his national team's level */
+    if(!a[4] && a[6]) r = Math.max(r, Math.min(88, a[6]+(h%3)-1));
+    var q = {k:"w:"+c.i+":"+club.id+":"+i, n:a[0], nat:a[1], pos:careerWorldPos(a[2], no), rating:r};
+    var fx = a[4] && careerFxiPlayer(a[0]);
+    if(fx) q.pos = fx.pos.slice();
+    var b = a[5] || careerBorn(q); if(b) q.born = b;
+    return q;
   });
   list = stars.concat(list).slice(0, CAREER_SQUAD_REAL_MAX);
   if(list.length<18){
@@ -5100,7 +5129,11 @@ function careerClubPlayers(c, club, rating){
     return gen;
   }
   var list = club.real.players.map(function(p){ var q = {k:"r:"+p.n, n:p.n, nat:p.nat, pos:p.pos.slice(), rating:p.rating}, b = careerBorn(p); if(b) q.born = b; return q; });
-  list = list.concat(careerExtraPlayers(club.real.club)).slice(0, CAREER_SQUAD_REAL_MAX);
+  list = list.concat(careerExtraPlayers(club.real.club));
+  /* then the rest of its real squad list, at the club's level */
+  var have = {}; list.forEach(function(p){ have[careerNorm(p.n)] = true; });
+  (careerWorldRows(c, club, rating) || []).forEach(function(p){ if(!have[careerNorm(p.n)] && p.k.charAt(0)==="w"){ have[careerNorm(p.n)] = true; list.push(p); } });
+  list = list.slice(0, CAREER_SQUAD_REAL_MAX);
   if(list.length>=CAREER_SQUAD_FLOOR) return list;
   var want = {GK:3, Defence:8, Midfield:7, Attack:6}, have = {GK:0, Defence:0, Midfield:0, Attack:0}, added = {};
   list.forEach(function(p){ have[POS_CATEGORY[p.pos[0]]]++; });
@@ -6068,6 +6101,7 @@ function careerMarket(){
   var list = [], c = careerCountry(), seen = {};
   var icons = {}; ICONS.forEach(function(p){ icons[p.n] = true; });
   CLUBS.forEach(function(cl){
+    if(!cl.league) return;
     cl.players.forEach(function(p){
       var k = "r:"+p.n;
       if(icons[p.n] || career.taken[k] || seen[k]) return;
@@ -6097,8 +6131,8 @@ function careerMarket(){
     var sq = window.FXI_SQ[c2.i] || {}, mine = c2.i===career.country;
     Object.keys(sq).forEach(function(id){
       id = +id;
-      var club = c2.clubs[id]; if(!club || club.real || (mine && id===career.club)) return;
-      var players = mine ? careerRoster(id) : careerWorldSquad(c2, club, careerBaseRating(c2, club)) || [];
+      var club = c2.clubs[id]; if(!club || (mine && id===career.club)) return;
+      var players = mine ? careerRoster(id) : club.real ? careerClubPlayers(c2, club, careerBaseRating(c2, club)) : careerWorldSquad(c2, club, careerBaseRating(c2, club)) || [];
       players.forEach(function(p){
         if(career.taken[p.k] || seen[p.k]) return;
         seen[p.k] = true;
@@ -6428,7 +6462,7 @@ function careerMF(){ return state.careerMF || (state.careerMF = {q:"", pos:"any"
 /* Search that forgives a typo: "Joan Felix" finds João Félix. Every word
    typed must start a word of the name, or be one letter off it. */
 function careerWords(s){
-  s = String(s).normalize ? String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "") : String(s);
+  s = careerFold(s);
   return s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 }
 function careerNear(a, b){
