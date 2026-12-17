@@ -4852,7 +4852,7 @@ function trackScreen(){
    Each season the top clubs of every division go up and the bottom ones go
    down, through the whole pyramid of your country. */
 var CAREER_KEY = "eleven_career_v2", CAREER_OLD_KEY = "eleven_career_v1";
-var CAREER_SQUAD_MAX = 32, CAREER_SQUAD_MIN = 14, CAREER_SQUAD_FLOOR = 20;
+var CAREER_SQUAD_MAX = 32, CAREER_SQUAD_MIN = 14, CAREER_SQUAD_FLOOR = 20, CAREER_SQUAD_REAL_MAX = 25;
 var CAREER_TIER_DROP = 5.5;
 var career = null, _careerSimulating = false, _careerWorldLoading = false;
 var _cw = null; /* the world, unpacked */
@@ -4887,7 +4887,7 @@ function careerLoadWorld(){
   if(window.FXI_WORLD || _careerWorldLoading) return;
   _careerWorldLoading = true;
   var s = document.createElement("script");
-  s.src = "career-world.js?v=1";
+  s.src = "career-world.js?v=2";
   s.onload = function(){ _careerWorldLoading = false; if(state.screen==="career") render(); };
   s.onerror = function(){ _careerWorldLoading = false; state.careerLoadError = true; if(state.screen==="career") render(); };
   document.head.appendChild(s);
@@ -4937,20 +4937,34 @@ function careerCMRate(){ var c = careerCountry(); var v = careerScale(c, career.
 /* ---------- squads ---------- */
 var CAREER_GEN_POS = [["GK"],["GK"],["CB"],["CB"],["CB"],["CB"],["LB"],["LB","LM"],["RB"],["RB","RM"],["CDM"],["CDM","CM"],["CM"],["CM"],["CM","CAM"],["CAM"],["LW","LM"],["LW"],["RW","RM"],["RW"],["ST"],["ST"]];
 var CAREER_GEN_START = [0,2,3,6,8,10,12,13,15,16,18,20];
+/* Generated squads have 20 to 25 players, like real ones: these 3 are added
+   for 23 to 25, and these 2 bench spots are dropped for 20 or 21. */
+var CAREER_GEN_EXTRA = [["GK"],["CB"],["CM","CDM"]], CAREER_GEN_DROP = [9,7];
+function careerGenSize(c, club){ return 20+careerHash("size|"+c.name+"|"+club.n)%6; }
 function careerGenSquad(c, club, rating){
   var R = careerRand(careerHash("squad|"+c.name+"|"+club.n)), pool = careerWorld().names[c.region], used = {};
-  return CAREER_GEN_POS.map(function(pos, i){
+  var size = careerGenSize(c, club), drop = {};
+  CAREER_GEN_DROP.slice(0, Math.max(0, 22-size)).forEach(function(i){ drop[i] = true; });
+  var posList = CAREER_GEN_POS.concat(CAREER_GEN_EXTRA.slice(0, Math.max(0, size-22)));
+  return posList.map(function(pos, i){
     var n;
     for(var k=0; k<20; k++){ n = pool[0][Math.floor(R()*pool[0].length)]+" "+pool[1][Math.floor(R()*pool[1].length)]; if(!used[n]) break; }
     used[n] = true;
     var off = (CAREER_GEN_START.indexOf(i)!==-1 ? 0 : -4)+(R()*6-3);
     var A = careerRand(careerHash("age|"+c.name+"|"+club.n+"|"+i)), age = CAREER_GEN_START.indexOf(i)!==-1 ? 21+Math.floor(A()*12) : 17+Math.floor(A()*17);
     return {k:"g:"+c.i+":"+club.id+":"+i, n:n, nat:c.flag, pos:pos.slice(), rating:Math.max(35, Math.min(92, Math.round(rating+off))), born:2026-age};
-  });
+  }).filter(function(p, i){ return !drop[i]; });
 }
 /* The year of the current season, for ages. */
 function careerYear(){ return 2025+(career ? career.season : 1); }
-function careerAge(p){ return p.born ? careerYear()-p.born : null; }
+function careerBorn(p){ return p.born || (window.FXI_WORLD && window.FXI_WORLD.born && window.FXI_WORLD.born[p.n]) || null; }
+function careerAge(p){ var b = careerBorn(p); return b ? careerYear()-b : null; }
+/* Real players at a real club who aren't in the rest of Football XI (from
+   its current first-team squad), keyed by club name. */
+function careerExtraPlayers(clubName){
+  var x = (window.FXI_WORLD && window.FXI_WORLD.extra && window.FXI_WORLD.extra[clubName]) || [];
+  return x.map(function(a){ var p = {k:"x:"+a[0], n:a[0], nat:a[1], pos:a[2].slice(), rating:a[3]}; if(a[4]) p.born = a[4]; return p; });
+}
 /* Free agents: players without a club this season. They cost no transfer
    fee, just a signing-on fee of a quarter of their value. A new batch every
    season, at levels around your division. */
@@ -4978,7 +4992,8 @@ function careerClubRating(club){
 function careerClubPlayers(c, club, rating){
   var gen = careerGenSquad(c, club, rating);
   if(!club.real) return gen;
-  var list = club.real.players.map(function(p){ return {k:"r:"+p.n, n:p.n, nat:p.nat, pos:p.pos.slice(), rating:p.rating}; });
+  var list = club.real.players.map(function(p){ var q = {k:"r:"+p.n, n:p.n, nat:p.nat, pos:p.pos.slice(), rating:p.rating}, b = careerBorn(p); if(b) q.born = b; return q; });
+  list = list.concat(careerExtraPlayers(club.real.club)).slice(0, CAREER_SQUAD_REAL_MAX);
   if(list.length>=CAREER_SQUAD_FLOOR) return list;
   var want = {GK:3, Defence:8, Midfield:7, Attack:6}, have = {GK:0, Defence:0, Midfield:0, Attack:0}, added = {};
   list.forEach(function(p){ have[POS_CATEGORY[p.pos[0]]]++; });
@@ -5458,7 +5473,11 @@ function careerMarket(){
       var k = "r:"+p.n;
       if(icons[p.n] || career.taken[k] || seen[k]) return;
       seen[k] = true;
-      list.push({k:k, n:p.n, nat:p.nat, pos:p.pos, rating:p.rating, club:cl.club});
+      list.push({k:k, n:p.n, nat:p.nat, pos:p.pos, rating:p.rating, born:careerBorn(p), club:cl.club});
+    });
+    careerExtraPlayers(cl.club).forEach(function(p){
+      if(career.taken[p.k] || seen[p.k]) return;
+      seen[p.k] = true; p.club = cl.club; list.push(p);
     });
   });
   for(var t=Math.max(0, career.tier-1); t<=Math.min(career.pyr.length-1, career.tier+1); t++){
