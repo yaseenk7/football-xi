@@ -4860,8 +4860,8 @@ function trackScreen(){
    career-world.js, which loads only when Career opens). Clubs that are in
    Football XI already use their real squads and ratings; every other club gets
    a generated squad that fits its level.
-   Money buys players. You start with a budget set by your club, earn more for
-   every win and draw and from prize money at the end of the season, and get
+   Money buys players. You start with a budget set by your club, earn more from
+   prize money at the end of the season (not per match), and get
    most of a player's value back when you sell him.
    CM Coins come only from trophies, and only the first time you win each one:
    win the Premier League and you get 30, win it again and you get none. Swap
@@ -5302,10 +5302,7 @@ function careerPlayRound(userM){
     if(mine){
       var opp = p[0]===career.me ? p[1] : p[0];
       var res = careerStore(career.me, opp, userM || careerSim(career.me, opp));
-      var S = careerScale(c, career.tier);
-      var earn = res.ga>res.gb ? S*0.015 : res.ga===res.gb ? S*0.005 : 0;
-      earn = Math.round(earn/1000)*1000;
-      career.money += earn; career.seasonMoney = (career.seasonMoney || 0)+earn;
+      var earn = 0; /* no money per match: clubs are paid at the end of the season */
       career.last = {round:round, opp:opp, gf:res.ga, ga:res.gb, money:earn, forfeit:!!(userM && userM.forfeit)};
     } else {
       careerStore(p[0], p[1], careerSim(p[0], p[1]));
@@ -5421,7 +5418,7 @@ function careerEndSeason(){
   var pr = careerPromote(career.pyr, tables);
   var move = pr.moves[career.club];
   var S = careerScale(c, career.tier);
-  var prize = Math.round(S*(0.25+0.5*(n-pos)/Math.max(1, n-1))/1000)*1000;
+  var prize = Math.round(S*(0.4+0.6*(n-pos)/Math.max(1, n-1))/1000)*1000;
   var promoBonus = move && move.to<career.tier ? Math.round(careerScale(c, move.to)*0.25/1000)*1000 : 0;
   career.money += prize+promoBonus;
   career.seasonMoney = (career.seasonMoney || 0)+prize+promoBonus;
@@ -5847,8 +5844,7 @@ function careerPlayCupTie(ev, M, forfeit){
   if(forfeit){ x.forfeit = true; }
   var round = careerRoundName(ev.cup.ties[ev.cup.next].length*2);
   if(ev.cup.ladder || ev.cup.key==="intc") round = ev.cup.ladder && ev.cup.ladder.length ? "Play-off" : "Final";
-  var earn = x.w===me ? Math.round(careerScale(careerCountry(), career.tier)*0.01/1000)*1000 : 0;
-  career.money += earn; career.seasonMoney = (career.seasonMoney || 0)+earn;
+  var earn = 0; /* no money per match; cup winners get prize money */
   careerPlayCupRound(ev.cup, x);
   career.last = {cup:ev.cup.name, cupKey:ev.cup.key, round:round, oppRef:ev.opp, gf:ga, ga:gb, pens:x.pens, won:x.w===me, money:earn, forfeit:!!forfeit,
     champion:ev.cup.winner===me};
@@ -5905,7 +5901,7 @@ function careerCupNextCardHTML(ev){
     '<div class="car-vs"><span>'+careerCrestId(career.club, 40)+'<b>'+esc(you.name)+'</b><small class="num">'+you.ovr+' OVR</small></span><em>vs</em>'+
     '<span>'+careerRefCrest(ev.opp, 40)+'<b>'+careerRefLabel(ev.opp)+'</b><small class="num">'+(opp ? opp.ovr+' OVR' : 'loading…')+'</small></span></div>'+
     '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-play"'+(ready ? '' : ' disabled')+'>▶ Play match</button><button class="btn" data-action="career-sim">⏩ Quick sim</button><button class="btn btn-ghost" data-action="career-sim-all">⏭ Sim to end of season</button></div>'+
-    '<p class="section-note" style="margin-top:8px;">Knockout: one match, and a draw goes to penalties. A win pays '+fmtMoney(Math.round(careerScale(careerCountry(), career.tier)*0.01/1000)*1000)+'; win the cup for '+fmtMoney(Math.round(careerScale(careerCountry(), 0)*ev.cup.prize/10000)*10000)+
+    '<p class="section-note" style="margin-top:8px;">Knockout: one match, and a draw goes to penalties. No money per match: win the cup for '+fmtMoney(Math.round(careerScale(careerCountry(), 0)*ev.cup.prize/10000)*10000)+
       (career.won[careerCupWonKey(ev.cup)] ? '' : ' and '+fmtCM(ev.cup.cm)+' CM Coins')+'.</p></div>';
 }
 function careerCupWonKey(cup){ return "cup|"+(cup.kind==="dom" ? careerCountry().name+"|" : "")+cup.key; }
@@ -6039,7 +6035,7 @@ function careerFinish(m, v){
   m.careerDone = true;
   careerPlayRound(res);
   var L = career.last;
-  m.rankLine = '<div class="mrank'+(L && L.gf>L.ga ? ' up' : '')+'"><div class="mrank-top">'+(L && L.money ? '<b>'+(L.gf>L.ga ? 'Win!' : 'Draw.')+'</b> +'+moneyHTML(L.money)+' match money' : '<span class="section-note">No match money for a defeat.</span>')+'</div>'+
+  m.rankLine = '<div class="mrank'+(L && L.gf>L.ga ? ' up' : '')+'"><div class="mrank-top">'+(L ? '<b>'+(L.gf>L.ga ? 'Win!' : L.gf===L.ga ? 'Draw.' : 'Defeat.')+'</b> '+L.gf+'–'+L.ga : '')+'</div>'+
     '<div class="section-note">Career: matchday '+(m.round+1)+' saved. The rest of the matchday has been played too.</div></div>';
 }
 function careerForfeitIfLeft(){
@@ -6266,7 +6262,7 @@ function careerSetupHTML(){
   var hasOld = false; try{ hasOld = !!window.localStorage.getItem(CAREER_OLD_KEY); }catch(e){}
   var head = '<div class="draft-head"><div class="draft-id"><h2>Career</h2><span class="formation-tag">Start a new career</span></div></div>';
   var intro = '<div class="card mcard"><h3>How it works</h3><p class="section-note">Pick any club in 50 countries, from the top division right down to the lowest one, about 5,000 real clubs. '+
-    '<b>Money</b> buys players: you start with your club\'s budget, earn more from wins, draws and end-of-season prize money, and get most of a player\'s value back when you sell. '+
+    '<b>Money</b> buys players: you start with your club\'s budget, earn more from end-of-season prize money (the higher you finish, the more you get) and cup prizes, and get most of a player\'s value back when you sell. '+
     '<b>CM Coins</b> come from trophies, and only the first time you win each one: 30 for any league title, 40 for the Champions League. Play your country\'s cups too (like the FA Cup, Carabao Cup and Community Shield), and finish high enough to play in your continent\'s cups. Swap them for money in the CM Bank. '+
     'The top clubs of every division go up each season and the bottom ones go down.</p>'+
     (hasOld ? '<p class="section-note">Your old career (from the first version of Career mode) can\'t move over to the new one, so this is a fresh start.</p>' : '')+
@@ -6354,7 +6350,7 @@ function careerOverviewHTML(){
     main = careerCupNextCardHTML(careerNextEvent());
   } else {
     var fx = careerUserFixture(career.round), you = careerTeam(career.club), S = careerScale(c, career.tier);
-    var pay = '<p class="section-note" style="margin-top:8px;">A win pays '+fmtMoney(Math.round(S*0.015/1000)*1000)+', a draw '+fmtMoney(Math.round(S*0.005/1000)*1000)+'.</p>';
+    var pay = '<p class="section-note" style="margin-top:8px;">No money per match: you\'re paid prize money at the end of the season, from '+fmtMoney(Math.round(S*0.4/1000)*1000)+' for last place to '+fmtMoney(Math.round(S*1.0/1000)*1000)+' for the title.</p>';
     var simAll = '<button class="btn btn-ghost" data-action="career-sim-all">⏭ Sim to end of season</button>';
     if(fx && fx.opp>=0){
       var oid = career.teams[fx.opp], opp = careerTeam(oid);
