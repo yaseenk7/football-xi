@@ -3014,8 +3014,13 @@ function drawCard(excluded){
   return cardFrom(p2, tierFor(p2.rating).key);
 }
 
+/* a 1-second wait between packs: the "Open Another Pack" button stays greyed out
+   while the new cards land, then switches back on */
+var PACK_WAIT_MS = 1000, packOpenedAt = 0;
 function openPack(){
   if(state.collection.length>=PACK_POOL.length) return;
+  if(Date.now()-packOpenedAt<PACK_WAIT_MS) return;
+  packOpenedAt = Date.now();
   var excluded = ownedNames();
   var cards = [];
   for(var i=0;i<5;i++){
@@ -3027,6 +3032,9 @@ function openPack(){
   saveCollection(state.collection);
   state.packReveal = cards;
   render();
+  setTimeout(function(){
+    document.querySelectorAll('#app [data-action="open-pack"][data-wait]').forEach(function(b){ b.disabled = false; b.removeAttribute("data-wait"); b.textContent = "Open Another Pack"; });
+  }, PACK_WAIT_MS);
 }
 
 function closePackReveal(){ state.packReveal = null; render(); }
@@ -3110,7 +3118,7 @@ function renderPacks(root){
         '<div class="eyebrow" style="margin-bottom:16px;">Pack Opened'+(state.packReveal.length<5?' — final cards in the pool!':'')+'</div>'+
         '<div class="reveal-grid">'+cards+'</div>'+
         '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">'+
-          (isComplete?'':'<button class="btn btn-primary" data-action="open-pack">Open Another Pack</button>')+
+          (isComplete?'':(Date.now()-packOpenedAt<PACK_WAIT_MS ? '<button class="btn btn-primary" data-action="open-pack" data-wait="1" disabled>Opening…</button>' : '<button class="btn btn-primary" data-action="open-pack">Open Another Pack</button>'))+
           '<button class="btn" data-action="close-reveal">View Collection</button>'+
         '</div>'+
       '</div>';
