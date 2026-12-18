@@ -6663,8 +6663,11 @@ function careerWonderkids(){
   var w06 = careerIs06() && careerWorld().wk;
   if(w06) return w06.map(function(w){
     /* [name, flag, positions, born, club, potLo, potHi, pot, rating] */
-    var fee = Math.max(5, Math.min(15, Math.round(5+(w[8]-46)*10/38)))*1000; /* really cheap: €5K to €15K */
-    return {k:"w:"+w[0], n:w[0], nat:w[1], pos:w[2].slice(), rating:w[8], born:w[3], club:w[4], wonder:true, pot:w[7], potLo:w[5], potHi:w[6], fee:fee};
+    /* the youngsters (rated 60 or less) are really cheap, €5K to €15K; the ones
+       who are already good, like Messi, cost what a player of their level is worth */
+    var q = {k:"w:"+w[0], n:w[0], nat:w[1], pos:w[2].slice(), rating:w[8], born:w[3], club:w[4], wonder:true, pot:w[7], potLo:w[5], potHi:w[6]};
+    if(w[8]<=60) q.fee = Math.max(5, Math.min(15, Math.round(5+(w[8]-46)*10/14)))*1000;
+    return q;
   }).filter(function(p){ return !career.taken[p.k]; });
   return CAREER_WONDERKIDS.map(function(w){
     var R = careerRand(careerHash("wk|"+w[0]));
