@@ -521,7 +521,11 @@
   .sh-ball{position:absolute;left:50%;top:170%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#ccc);transition:left .3s ease-out,top .3s ease-out;}
   .sh-hint{color:#d7f5e2;font-size:13px;font-weight:600;}
   .sh-msg{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%) scale(.6);text-align:center;color:#fff;font-size:clamp(30px,7vw,56px);font-weight:900;opacity:0;transition:all .25s ease;text-shadow:0 3px 12px rgba(0,0,0,.6);pointer-events:none;}
-  .sh-msg.show{opacity:1;transform:translateY(-50%) scale(1);} .sh-msg.g{color:#7fe0a6;}
+  .sh-msg.show{opacity:1;transform:translateY(-50%) scale(1);} .sh-msg.g{color:#7fe0a6;} .sh-msg.bad{color:#ff8a8a;}
+  .shoot.save{background:rgba(40,10,10,.82);cursor:pointer;}
+  .sh-keeper.you{background:#4fb3ff;}
+  .sv-target{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px dashed #ff4d4d;border-radius:50%;animation:svpulse .6s ease-in-out infinite alternate;}
+  @keyframes svpulse{from{transform:scale(.85);}to{transform:scale(1.1);}}
   .car-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 16px;}
   .car-list{list-style:none;margin:8px 0 0;padding:0;}
   .car-list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);}
@@ -557,6 +561,8 @@
   .car-f select{padding:8px 10px;font-size:14px;}
   .car-empty{text-align:center;padding:26px 10px 10px;}
   .car-free{color:#2f8f4e;}
+  .car-event{border:2px solid var(--gold, #c9a227);}
+  .car-event p{margin:4px 0 8px;}
   .car-coaches{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:10px;}
   .car-coach{border:1px solid var(--border);border-radius:var(--radius-sm, 8px);padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:6px;}
   .car-coach.on{border-color:var(--gold, #c9a227);}
@@ -3272,6 +3278,9 @@ var MATCH_LENS = [15,30,60];
 var _clubTeams = null;
 var mv = null;
 var mSeed = 1;
+/* Career difficulty: extra attacking strength for the team you play against
+   (per team index), so opponents get more chances and score a bit more often. */
+var mHard = null, CAREER_HARD = 4;
 
 function mclamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
 function mr(){ mSeed = mSeed + 0x6D2B79F5 | 0; var t = Math.imul(mSeed ^ mSeed>>>15, 1|mSeed); t = t + Math.imul(t ^ t>>>7, 61|t) ^ t; return ((t ^ t>>>14)>>>0)/4294967296; }
@@ -3405,14 +3414,14 @@ function simulateMatch(teams){
       continue;
     }
     if(min>=90) break;
-    var k = team, o = 1-team, A = S[k], D = S[o];
+    var k = team, o = 1-team, A = S[k], D = S[o], HB = mHard ? (mHard[k] || 0) : 0;
     var m0 = min, m1 = Math.min(min+mrr(1.4,3.6), half===1 ? 45 : 90);
     var lm = function(f){ return m0+(m1-m0)*f; };
     st.poss[k] += m1-m0;
     var h0 = mpick(grp(k, mRel(k, ball[0])));
     var gkI = G[o].GK[0];
     var card = mr()<.03 ? {t:"card", k:o, text:teams[o].players[mpick(G[o].Defence.concat(G[o].Midfield))].n+" is booked"} : null;
-    if(mr() < mclamp(.30+(A.att-D.def)/50, .12, .5)){
+    if(mr() < mclamp(.30+(A.att-D.def)/50+HB/100, .12, .5+HB/100)){
       var h1 = mpick(G[k].Midfield), h2 = mr()<.75 ? mpick(G[k].Attack) : mpick(G[k].Midfield);
       if(h2===h1) h2 = mpick(G[k].Attack);
       add(.4, lm(.15), ball, k, h0, card);
@@ -3420,7 +3429,7 @@ function simulateMatch(teams){
       add(1.3, lm(.85), mAbs(k, mrr(80,93), mrr(14,54)), k, h2, null);
       st.sh[k]++;
       var sh = teams[k].players[h2], an = h1!==h2 ? teams[k].players[h1].n : null, gk = teams[o].players[gkI].n;
-      var shR = sh.r + (k===0 ? RB : 0);
+      var shR = sh.r + (k===0 ? RB : 0) + HB;
       if(mr() < mclamp(.5+(shR-D.def)/60, .3, .7)){
         st.ot[k]++;
         if(mr() < mclamp(.42+(shR-D.gk)/40, .22, .62)){
@@ -3516,7 +3525,7 @@ function renderMatch(root){
           '<div class="mfield"><span class="eyebrow">Match length</span><div class="mlen">'+(m.friend ? '<span class="formation-chip active">60 sec · friendlies</span>' : m.quick ? '<span class="formation-chip active">5 sec · quick sim</span>' : lenChips)+'</div></div>'+
           '<div class="mfield"><button class="btn btn-ghost hidden" id="match-skip" data-action="match-skip">Skip to full-time</button></div>'+
         '</div>'+
-        '<p class="section-note mnote">'+(m.quick ? 'Quick sim: the whole match at top speed. Going back before full-time still counts the full result.' : m.cupKey ? 'Cup match: when your club gets a chance, tap to shoot. A draw goes to penalties. Once you kick off, leaving early counts as a 3-0 defeat.' : m.career ? 'Career match: when your club gets a chance, tap to shoot. Wins and draws earn match money. Once you kick off, leaving early counts as a 3-0 defeat.' : m.friend ? 'Friendly: it goes on your head-to-head and never changes your rank.' : 'Ranked match: it counts for your rank ('+RANK_NAMES[rankState().tier]+' · '+rankProgressText(rankState())+') as soon as you kick off.')+(m.source==="draft" ? ' Drafted players always use Career Seasons ratings here, never Prime.' : '')+'</p>'+
+        '<p class="section-note mnote">'+(m.quick ? 'Quick sim: the whole match at top speed. Going back before full-time still counts the full result.' : m.cupKey ? 'Cup match: tap to shoot when your club gets a chance, and tap to save when they shoot. A draw goes to penalties. Once you kick off, leaving early counts as a 3-0 defeat.' : m.career ? 'Career match: when your club gets a chance, tap to shoot; when they shoot, tap to dive and save it. Once you kick off, leaving early counts as a 3-0 defeat.' : m.friend ? 'Friendly: it goes on your head-to-head and never changes your rank.' : 'Ranked match: it counts for your rank ('+RANK_NAMES[rankState().tier]+' · '+rankProgressText(rankState())+') as soon as you kick off.')+(m.source==="draft" ? ' Drafted players always use Career Seasons ratings here, never Prime.' : '')+'</p>'+
       '</div>'+
       '<div>'+
         '<div class="card mcard hidden" id="match-result"></div>'+
@@ -3536,7 +3545,9 @@ function startMatchView(app){
   if(mv && mv.ro) mv.ro.disconnect();
   var m = state.match;
   mSeed = m.seed;
-  var M = simulateMatch([m.you, m.opp]);
+  mHard = m.career ? [0, CAREER_HARD] : null;
+  var M;
+  try{ M = simulateMatch([m.you, m.opp]); } finally{ mHard = null; }
   retimeMatch(M, m.len);
   var cv = qs("#match-canvas", app);
   var v = {M:M, cv:cv, cx:cv.getContext("2d"), cols:matchColors(m), t:0, playing:false, done:false, ei:0, seg:0, sc:[0,0], flash:null, last:performance.now(), W:0, H:0, s:1, app:app};
@@ -3575,6 +3586,7 @@ function matchPlay(){
 function matchFire(v, f){
   var e = f.ev; if(!e) return;
   if(v.interactive && !v.skipping && e.sk===0 && (e.t==="goal" || e.t==="save" || e.t==="miss")){ openShot(v, f); return; }
+  if(v.interactive && !v.skipping && e.sk===1 && (e.t==="goal" || e.t==="save")){ openSave(v, f); return; }
   if(e.t==="goal"){
     if(v.goals) v.goals.push({k:e.k, name:e.name});
     v.sc[e.k]++;
@@ -5360,8 +5372,9 @@ function careerUserFixture(round){
 function careerSim(a, b){
   _careerSimulating = true;
   mSeed = newMatchSeed();
+  mHard = a===career.me ? [0, CAREER_HARD] : b===career.me ? [CAREER_HARD, 0] : null;
   try{ return simulateMatch([careerTeam(career.teams[a]), careerTeam(career.teams[b])]); }
-  finally{ _careerSimulating = false; }
+  finally{ _careerSimulating = false; mHard = null; }
 }
 function careerStore(a, b, M){
   var res = {a:a, b:b, ga:M.st.g[0], gb:M.st.g[1]};
@@ -5396,6 +5409,8 @@ function careerPlayRound(userM){
     }
   });
   career.round++;
+  career.coachNews = null;
+  careerCoachEventMaybe();
   careerAfterEvent();
   saveCareer();
 }
@@ -5434,6 +5449,14 @@ function careerSwaps(pyr, t){
   return Math.max(1, Math.min(base, Math.floor(na/5), Math.floor(nb/5)));
 }
 /* Up and down spots shown in your table. */
+/* Where you stand: title race, promotion places or the relegation zone. */
+function careerZoneTag(pos, n){
+  var z = careerZones();
+  if(z.title && pos===1) return '<br><b class="car-up">Top of the league</b>';
+  if(z.up && pos<=z.up) return '<br><b class="car-up">⬆ Promotion places</b>';
+  if(z.down && pos>n-z.down) return '<br><b class="car-down">⬇ Relegation zone</b>';
+  return z.down ? '<br><span>Bottom '+z.down+' go down</span>' : '';
+}
 function careerZones(){
   var pyr = career.pyr, t = career.tier, groups = pyr[t].length;
   var up = t>0 ? Math.ceil(careerSwaps(pyr, t-1)/groups) : 0;
@@ -5708,8 +5731,8 @@ function careerDivLabel(c, t){ return "Division "+(t+1)+" · "+c.tiers[t].name; 
    continental cup for its part of the world. Continental winners meet in the
    Intercontinental Cup, and every 4 seasons there's a Club World Cup.
    All cups are knockouts: one match per round, penalties after a draw.
-   CM Coins for winning one, the first time only: 30 for any league title,
-   40 for the Champions League (see CAREER_CUP_CM). */
+   CM Coins for winning one, the first time only: 25 for any league title,
+   35 for the Champions League (see CAREER_CUP_CM). */
 var CAREER_CONFED = {
   "England":"UEFA","Spain":"UEFA","Germany":"UEFA","Italy":"UEFA","France":"UEFA","Netherlands":"UEFA","Portugal":"UEFA","Belgium":"UEFA","Scotland":"UEFA","Turkey":"UEFA",
   "Austria":"UEFA","Switzerland":"UEFA","Denmark":"UEFA","Norway":"UEFA","Sweden":"UEFA","Greece":"UEFA","Poland":"UEFA","Czech Republic":"UEFA","Croatia":"UEFA","Serbia":"UEFA",
@@ -5757,12 +5780,12 @@ var CAREER_CONT = {
 };
 /* Leagues Cup: every top-division club in the USA and Mexico, on top of their other cups. */
 var CAREER_LEAGUES_CUP = ["lgc","Leagues Cup",32];
-var CAREER_CUP_CM = {ucl:40, uel:30, uecl:25, lib:40, sud:30, ccc:35, lgc:25, acle:35, acl2:25, acgl:20, cafcl:35, cafcc:25,
-  usc:15, recopa:15, cafsc:15, chlg:15, intc:40, cwc:50, dom:20, lcup:15, sup:10};
+var CAREER_CUP_CM = {ucl:35, uel:25, uecl:20, lib:35, sud:25, ccc:30, lgc:20, acle:30, acl2:20, acgl:15, cafcl:30, cafcc:20,
+  usc:10, recopa:10, cafsc:10, chlg:10, intc:35, cwc:45, dom:15, lcup:10, sup:5};
 /* Cup prize money for the winner, as a share of a top-division season's typical spending money; the runner-up gets half. */
 var CAREER_CUP_PRIZE = {ucl:1.5, uel:0.6, uecl:0.35, lib:0.8, sud:0.4, ccc:0.5, lgc:0.3, acle:0.8, acl2:0.4, acgl:0.25, cafcl:0.6, cafcc:0.3,
   usc:0.1, recopa:0.1, cafsc:0.1, chlg:0.1, intc:0.5, cwc:2, dom:0.15, lcup:0.08, sup:0.04};
-var CAREER_LEAGUE_CM = 30;
+var CAREER_LEAGUE_CM = 25;
 
 function careerRef(ci, id){ return ci+":"+id; }
 function careerRefParts(ref){ var a = String(ref).split(":"); return {ci:+a[0], id:+a[1]}; }
@@ -6012,8 +6035,9 @@ function careerAfterEvent(){
 }
 function careerCupSim(opp){
   _careerSimulating = true; mSeed = newMatchSeed();
+  mHard = [0, CAREER_HARD];
   try{ return simulateMatch([careerTeam(career.club), careerRefTeam(opp)]); }
-  finally{ _careerSimulating = false; }
+  finally{ _careerSimulating = false; mHard = null; }
 }
 /* Your cup match: M is the full match (from the pitch, or simulated). */
 function careerPlayCupTie(ev, M, forfeit){
@@ -6146,6 +6170,7 @@ function careerCupsHTML(){
 /* ---------- career actions ---------- */
 function careerPlayMatch(quick){
   if(!career || career.seasonOver) return;
+  if(career.coachEvent){ state.screen = "career"; state.careerTab = "overview"; render(); return; }
   var len = quick ? 5 : (state.careerLen || 15);
   var ev = careerNextEvent();
   if(ev){
@@ -6189,6 +6214,7 @@ function careerSimTick(){
 }
 function careerQuickSim(){
   if(!career || career.seasonOver || careerSimLeft()) return;
+  if(career.coachEvent){ state.careerTab = "overview"; render(); return; }
   var fx = careerUserFixture(career.round), mine = !!careerNextEvent() || !!(fx && fx.opp>=0);
   if(mine){ careerPlayMatch(true); return; }
   careerStep();
@@ -6391,6 +6417,69 @@ function openShot(v, f){
   });
   goal.setAttribute("aria-label", "Goal: tap to shoot");
 }
+/* The other team shoots: your keeper slides along the line; tap when he's
+   in front of the red target to dive and save it. Wait too long and it's in. */
+function openSave(v, f){
+  var e = f.ev, pitch = qs(".mpitch", v.app);
+  if(!pitch){ return; }
+  v.playing = false;
+  var sr = e.sr || 75, gr = e.gr || 75;
+  var speed = mclamp(1.1+(sr-70)/45, .8, 1.7), ph = Math.random()*6.28, t0 = performance.now();
+  var tx = .1+.8*Math.random(), ty = .25+.6*Math.random();
+  var o = document.createElement("div");
+  o.className = "shoot save";
+  o.innerHTML = '<div class="sh-title">'+Math.max(1, Math.ceil(f.min))+'\' · '+esc(e.sn || "Their striker")+' shoots!</div>'+
+    '<div class="sh-goal"><div class="sh-net"></div><div class="sv-target"></div><div class="sh-keeper you"></div><div class="sh-ball"></div></div>'+
+    '<div class="sh-hint">Tap when your keeper is in front of the target to save it!</div><div class="sh-msg"></div>';
+  pitch.appendChild(o);
+  var goal = qs(".sh-goal", o), keeper = qs(".sh-keeper", o), ball = qs(".sh-ball", o), target = qs(".sv-target", o);
+  target.style.left = (tx*100)+"%"; target.style.top = (ty*100)+"%";
+  keeper.style.transition = "none";
+  var kx = .5, done = false, raf = 0, limit = 2600;
+  function finish(dove){
+    if(done) return; done = true;
+    cancelAnimationFrame(raf);
+    var reach = mclamp(.13+(gr-sr)/250, .09, .18)*(ty<.35 ? .85 : 1);
+    var saved = dove && Math.abs(kx-tx)<reach;
+    keeper.style.transition = "";
+    if(dove){ keeper.style.left = (mclamp(tx+(saved ? 0 : (kx<tx ? -.06 : .06)), .08, .92)*100)+"%"; keeper.className = "sh-keeper you "+(tx<kx ? "dl" : "dr"); }
+    ball.style.left = (tx*100)+"%"; ball.style.top = (ty*100)+"%"; ball.classList.add("go");
+    target.style.display = "none"; qs(".sh-hint", o).style.display = "none";
+    var msg = qs(".sh-msg", o);
+    msg.textContent = saved ? "SAVED!" : dove ? "GOAL!" : "TOO SLOW!";
+    msg.className = "sh-msg show"+(saved ? " g" : " bad");
+    setTimeout(function(){ if(o.parentNode) o.parentNode.removeChild(o); resolveSave(v, f, !saved); }, 1300);
+  }
+  function tick(now){
+    if(done || !o.isConnected) return;
+    var t = (now-t0)/1000*speed;
+    kx = .5+.42*Math.sin(t*2.6+ph);
+    keeper.style.left = (kx*100)+"%";
+    if(now-t0>limit){ finish(false); return; }
+    raf = requestAnimationFrame(tick);
+  }
+  raf = requestAnimationFrame(tick);
+  o.addEventListener("pointerdown", function(ev){ ev.preventDefault(); finish(true); });
+  goal.setAttribute("aria-label", "Goal: tap to dive");
+}
+function resolveSave(v, f, scored){
+  var e = f.ev, name = e.sn || "Their striker";
+  if(scored){
+    v.sc[1]++;
+    var as = qs("#m-as", v.app); if(as) as.textContent = v.sc[1];
+    if(v.goals) v.goals.push({k:1, name:name});
+    v.flash = {k:1, name:name, until:performance.now()+1300};
+  }
+  var feed = qs("#m-feed", v.app);
+  if(feed){
+    var li = document.createElement("li");
+    if(scored) li.className = "goal";
+    li.innerHTML = '<span class="mm num">'+Math.max(1, Math.ceil(f.min))+'\'</span><span class="mdot" style="background:'+v.cols[1]+'"></span><span></span>';
+    li.lastChild.textContent = scored ? "GOAL! "+name+" scores." : "Great save! Your keeper stops "+name+".";
+    feed.prepend(li);
+  }
+  if(!v.done && mv===v){ v.last = performance.now(); v.playing = true; }
+}
 function resolveShot(v, f, scored, saved){
   var e = f.ev, name = e.sn || "Your striker";
   if(scored){
@@ -6471,7 +6560,7 @@ function careerSetupHTML(){
     (nSlots ? '<div class="head-actions"><button class="btn btn-ghost" data-action="career-menu">← Your careers</button></div>' : '')+'</div>';
   var intro = '<div class="card mcard"><h3>How it works</h3><p class="section-note">Pick any club in 50 countries, from the top division right down to the lowest one, about 5,000 real clubs. '+
     '<b>Money</b> buys players: you start with your club\'s budget, earn more from end-of-season prize money (the higher you finish, the more you get) and cup prizes, and get most of a player\'s value back when you sell. '+
-    '<b>CM Coins</b> come from trophies, and only the first time you win each one: 30 for any league title, 40 for the Champions League. Play your country\'s cups too (like the FA Cup, Carabao Cup and Community Shield), and finish high enough to play in your continent\'s cups. Swap them for money in the CM Bank. '+
+    '<b>CM Coins</b> come from trophies, and only the first time you win each one: 25 for any league title, 35 for the Champions League. Play your country\'s cups too (like the FA Cup, Carabao Cup and Community Shield), and finish high enough to play in your continent\'s cups. Swap them for money in the CM Bank. '+
     'The top clubs of every division go up each season and the bottom ones go down.</p>'+
     (hasOld ? '<p class="section-note">Your old career (from the first version of Career mode) can\'t move over to the new one, so this is a fresh start.</p>' : '')+
     '<input class="text-field" id="car-club-search" type="text" placeholder="Search for any club" value="'+esc(state.careerClubQuery || "")+'" style="margin-top:10px;">'+
@@ -6535,7 +6624,7 @@ function careerOverviewHTML(){
   var c = careerCountry(), table = careerTable(), pos = 1, row = null;
   table.forEach(function(r, i){ if(r.i===career.me){ pos = i+1; row = r; } });
   var tiles = '<div class="rec-tiles">'+
-    '<div class="rec-tile"><b class="num">'+(row.P ? ordinal(pos) : '—')+'</b><span>League position</span></div>'+
+    '<div class="rec-tile"><b class="num">'+(row.P ? ordinal(pos) : '—')+'</b><span>League position'+careerZoneTag(pos, table.length)+'</span></div>'+
     '<div class="rec-tile"><b class="num">'+row.Pts+'</b><span>Points · '+row.W+'W '+row.D+'D '+row.L+'L</span></div>'+
     '<div class="rec-tile"><b class="num">'+Math.min(career.round+1, career.fixtures.length)+'/'+career.fixtures.length+'</b><span>'+(career.round>=career.fixtures.length ? 'League finished' : 'Matchday')+'</span></div>'+
     '<div class="rec-tile"><b class="num">'+moneyHTML(career.seasonMoney || 0)+'</b><span>Earned this season</span></div>'+
@@ -6555,6 +6644,8 @@ function careerOverviewHTML(){
       (so.trophy ? '<div class="ucl-reward">'+(so.trophy.cm ? '+'+fmtCM(so.trophy.cm)+' CM Coins for your first '+esc(so.trophy.name)+' title!' : 'You\'ve won the '+esc(so.trophy.name)+' before, so no CM Coins this time. Win a new trophy for more.')+'</div>' : '')+
     '</div>'+
     '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-next">Start season '+careerSeasonLabel(career.season+1)+'</button><button class="btn" data-action="career-tab" data-tab="leagues">See every division</button><button class="btn" data-action="career-tab" data-tab="transfers">Transfers</button></div>';
+  } else if(career.coachEvent){
+    main = careerCoachEventHTML();
   } else if(careerNextEvent()){
     main = careerCupNextCardHTML(careerNextEvent());
   } else {
@@ -6572,6 +6663,7 @@ function careerOverviewHTML(){
         '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-sim">⏩ Play the matchday</button>'+simAll+'</div></div>';
     }
   }
+  if(career.coachNews && !career.coachEvent) main = '<div class="car-hint">📋 '+esc(career.coachNews)+'</div>'+main;
   var last = "";
   if(career.last && career.last.cup && !career.seasonOver){
     var C = career.last, cc = C.won ? "W" : "L";
@@ -6634,7 +6726,66 @@ function careerCoach(cat){
   }
   return c || null;
 }
-function careerCoachGrowth(cat){ var c = careerCoach(cat); return c ? CAREER_COACH_EXP[c.e] : 0; }
+function careerCoachGrowth(cat){
+  var c = careerCoach(cat); if(!c) return 0;
+  var g = CAREER_COACH_EXP[c.e];
+  if(c.away===career.season) g = Math.max(0, g-1); /* missed two months of training */
+  if(c.extra===career.season) g += 1;
+  return g;
+}
+/* ---------- coach events ----------
+   Now and then during the season something happens with one of your coaches
+   and you have to decide: pay his wage demand or let him go, keep him while
+   he's away for two months or fire him, sell him to a club that wants him,
+   or pay for extra training sessions. */
+function careerCoachEventMaybe(){
+  if(!career || career.coachEvent || career.seasonOver) return;
+  var cats = CAREER_COACHES.map(function(x){ return x[0]; }).filter(function(c){ return careerCoach(c); });
+  if(!cats.length || Math.random()>0.06) return;
+  var cat = cats[Math.floor(Math.random()*cats.length)], c = careerCoach(cat), base = careerCoachPrice(c.e, c.j);
+  var r = Math.random(), ev;
+  function amt(f){ var v = base*f, st = v>=1e6 ? 5e4 : 1e4; return Math.max(20000, Math.round(v/st)*st); }
+  if(r<0.35) ev = {t:"wage", cat:cat, amount:amt(0.15+Math.random()*0.15)};
+  else if(r<0.65) ev = {t:"trip", cat:cat};
+  else if(r<0.85) ev = {t:"offer", cat:cat, amount:amt(0.5+Math.random()*0.4)};
+  else ev = {t:"extra", cat:cat, amount:amt(0.12+Math.random()*0.1)};
+  ev.n = c.n; ev.round = career.round;
+  career.coachEvent = ev;
+}
+function careerCoachEventHTML(){
+  var ev = career.coachEvent; if(!ev) return '';
+  var info = CAREER_COACHES.filter(function(x){ return x[0]===ev.cat; })[0], who = '<b>'+esc(ev.n)+'</b>, your '+info[2].toLowerCase()+',';
+  var text, a, b;
+  if(ev.t==="wage"){ text = '💰 '+who+' wants a pay rise of '+moneyHTML(ev.amount)+'. If you say no, he leaves the club.'; a = ['pay', 'Pay '+fmtMoney(ev.amount), career.money>=ev.amount]; b = ['refuse', 'Say no (he leaves)']; }
+  else if(ev.t==="trip"){ text = '✈️ '+who+' has to go away on a trip and will be gone for 2 months. While he\'s away his players grow 1 less this season.'; a = ['keep', 'Keep him', true]; b = ['fire', 'Fire him']; }
+  else if(ev.t==="offer"){ text = '📩 Another club wants '+who+' and offers '+moneyHTML(ev.amount)+' for him.'; a = ['keep', 'Keep him', true]; b = ['sell', 'Sell him for '+fmtMoney(ev.amount)]; }
+  else { text = '🏋️ '+who+' wants to run extra training sessions this season for '+moneyHTML(ev.amount)+'. His players would grow 1 more this season.'; a = ['pay', 'Pay '+fmtMoney(ev.amount), career.money>=ev.amount]; b = ['refuse', 'No thanks']; }
+  return '<div class="card mcard car-event"><h3>Coach news</h3><p>'+text+'</p><div class="ucl-actions" style="justify-content:flex-start;">'+
+    '<button class="btn btn-primary" data-action="career-cev" data-c="'+a[0]+'"'+(a[2] ? '' : ' disabled')+'>'+esc(a[1])+'</button>'+
+    '<button class="btn" data-action="career-cev" data-c="'+b[0]+'">'+esc(b[1])+'</button></div>'+
+    '<p class="section-note">Decide before your next match.</p></div>';
+}
+function careerCoachEventChoose(ch){
+  var ev = career && career.coachEvent; if(!ev) return;
+  var c = careerCoach(ev.cat), news = '';
+  if(!c){ career.coachEvent = null; saveCareer(); render(); return; }
+  if(ev.t==="wage"){
+    if(ch==="pay"){ if(career.money<ev.amount) return; career.money -= ev.amount; news = c.n+' got his pay rise and stays.'; }
+    else { career.coaches[ev.cat] = null; news = c.n+' has left the club.'; }
+  } else if(ev.t==="trip"){
+    if(ch==="keep"){ c.away = career.season; news = c.n+' is away for 2 months: his players grow 1 less this season.'; }
+    else { career.coaches[ev.cat] = null; news = 'You fired '+c.n+'.'; }
+  } else if(ev.t==="offer"){
+    if(ch==="sell"){ career.money += ev.amount; career.coaches[ev.cat] = null; news = 'You sold '+c.n+' for '+fmtMoney(ev.amount)+'.'; }
+    else news = c.n+' stays at the club.';
+  } else {
+    if(ch==="pay"){ if(career.money<ev.amount) return; career.money -= ev.amount; c.extra = career.season; news = 'Extra training is on: '+c.n+'\'s players grow 1 more this season.'; }
+    else news = 'No extra training this season.';
+  }
+  career.coachEvent = null; career.coachNews = news;
+  _careerTeamCache = {};
+  saveCareer(); render();
+}
 function careerCoachJudgment(cat){ var c = careerCoach(cat); return c ? c.j : 0; }
 function careerCoachPrice(e, j){
   var v = 10e6*Math.pow((e+j)/10, 2.4), step = v>=1e6 ? 5e4 : 1e4;
@@ -6653,10 +6804,12 @@ function careerCoachCandidates(cat){
   var R = careerRand(careerHash("coach|"+(career.id || "")+"|"+career.season+"|"+cat)), out = [];
   for(var i=0; i<5; i++){
     var n = pool[0][Math.floor(R()*pool[0].length)]+" "+pool[1][Math.floor(R()*pool[1].length)];
-    var e = 1+Math.floor(Math.pow(R(), 1.3)*5), j = 1+Math.floor(Math.pow(R(), 1.3)*5);
-    if(i===0){ e = 5; j = 5; } /* there's always one top coach, at the top price */
-    else if(e>=5 && j>=5) j = 4;
-    out.push({id:cat+i, n:n, e:Math.min(5, e), j:Math.min(5, j)});
+    /* every coach a different mix of stars, like 4/5, 3/4 or 5/2 */
+    var e, j, tries = 0;
+    do{ e = 1+Math.floor(R()*5); j = 1+Math.floor(R()*5); tries++; }
+    while(tries<30 && (out.some(function(x){ return x.e===e && x.j===j; }) || (e===5 && j===5)));
+    if(i===0 && R()<0.5){ e = 5; j = 5; } /* sometimes a top coach, at the top price */
+    out.push({id:cat+i, n:n, e:e, j:j});
   }
   var hired = (career.coachHired || {})[career.season] || {};
   return out.filter(function(x){ return !hired[x.id]; }).sort(function(x, y){ return (y.e+y.j)-(x.e+x.j); });
@@ -7033,6 +7186,7 @@ document.getElementById("app").addEventListener("click", function(e){
     case "go-shop": state.screen="shop"; render(); break;
     case "go-career": career = loadCareer(); state.careerMenu = false; state.careerNew = false; state.screen="career"; render(); break;
     case "career-open": careerOpen(t.getAttribute("data-id")); break;
+    case "career-cev": careerCoachEventChoose(t.getAttribute("data-c")); break;
     case "career-coach": careerHireCoach(t.getAttribute("data-cat"), t.getAttribute("data-id")); break;
     case "career-delete": careerDelete(t.getAttribute("data-id")); break;
     case "career-new": if(careerIndex().slots.length<CAREER_SLOTS){ career = null; state.careerNew = true; state.careerMenu = false; state.careerPick = null; render(); } break;
