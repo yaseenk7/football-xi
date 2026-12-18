@@ -164,10 +164,11 @@ function load(){
   }
   /* games played over the longest window the database keeps (90 days) */
   var LONG = LONG_H;
-  var p = state.demo ? Promise.resolve(sampleData(state.hours)).then(function(d){ d.long = state.hours>=LONG ? d : sampleData(LONG); d.ranked = {games:Math.round(d.long.kpis.now.matches_started*0.6), players:140}; return d; }) :
+  var p = state.demo ? Promise.resolve(sampleData(state.hours)).then(function(d){ d.long = state.hours>=LONG ? d : sampleData(LONG); d.ranked = {games:Math.round(d.long.kpis.now.matches_started*0.6), players:140}; d.players = samplePlayers(state.hours); return d; }) :
     Promise.all([rpc("admin_dashboard"), rpc("admin_ga").catch(function(){ return {missing:true}; }), googleGA(),
-                 state.hours>=LONG ? Promise.resolve(null) : rpc("admin_dashboard", LONG).catch(function(){ return null; }), ranked()])
-      .then(function(r){ r[0].ga = r[1]; r[0].google = r[2]; r[0].long = r[3] || (state.hours>=LONG ? r[0] : null); r[0].ranked = r[4]; return r[0]; });
+                 state.hours>=LONG ? Promise.resolve(null) : rpc("admin_dashboard", LONG).catch(function(){ return null; }), ranked(),
+                 rpc("admin_players").catch(function(e){ return /not allowed/i.test(String(e && e.message)) ? null : {missing:true}; })])
+      .then(function(r){ r[0].ga = r[1]; r[0].google = r[2]; r[0].long = r[3] || (state.hours>=LONG ? r[0] : null); r[0].ranked = r[4]; r[0].players = r[5]; return r[0]; });
   p.then(function(d){ state.data = d; state.loading = false; paint(); })
    .catch(function(e){
      state.loading = false;
@@ -208,7 +209,7 @@ function shell(){
     '</div></header>'+
     '<div class="status-line" id="status"></div>'+
     '<nav class="jump" aria-label="Sections">'+
-      [["s-brief","Write-up & flags"],["s-google","Google Analytics"],["s-ga","Football XI's own count"],["s-games","Games played"],["s-kpi","Headlines"],["s-acq","Acquisition"],["s-funnel","Funnel"],["s-ret","Retention & stickiness"],["s-feat","Features"],["s-viral","Virality"],["s-perf","Speed & UX"]]
+      [["s-brief","Write-up & flags"],["s-google","Google Analytics"],["s-ga","Football XI's own count"],["s-players","Players"],["s-games","Games played"],["s-kpi","Headlines"],["s-acq","Acquisition"],["s-funnel","Funnel"],["s-ret","Retention & stickiness"],["s-feat","Features"],["s-viral","Virality"],["s-perf","Speed & UX"]]
       .map(function(x){ return '<a href="#'+x[0]+'">'+x[1]+'</a>'; }).join("")+'</nav>'+
     '<div id="body"><div class="empty">Loading…</div></div>';
   root.querySelector(".seg").addEventListener("click", function(e){
@@ -249,6 +250,38 @@ document.addEventListener("pointermove", function(e){ if(tipEl.style.display==="
 document.addEventListener("pointerout", function(e){ var t = e.target.closest && e.target.closest("[data-tip]"); if(t && !t.contains(e.relatedTarget)) tipHide(); });
 
 /* ---------------- building blocks ---------------- */
+/* Players: devices that actually played (kicked off a match, drafted, played career
+   or opened packs), not ones that only opened the page. Rules: supabase/update-4-players.sql */
+function playersSection(d){
+  var P = d.players, H = rangeLabel(d.hours);
+  var head = '<section id="s-players"><h2>Players</h2><p class="sub">People who actually played, not just visited. Someone counts as a player when they kicked off a match (ranked, career, friendly or online), drafted (started a draft, spun or picked a player), played career mode (simmed or played a week, bought, sold, loaned or scouted), or opened a pack or played the Champions League. Opening the page, clicking menus, changing settings or logging in doesn\'t count. Each device counts once. Tracking started on 16 Dec 2026, and like the rest of this page it misses people who blocked tracking.</p>';
+  if(!P) return '';
+  if(P.missing) return head+'<div class="card"><p class="muted">One more step to turn this on: run <b>supabase/update-4-players.sql</b> in Supabase (SQL Editor → paste → Run), then refresh this page.</p></div></section>';
+  var n = P.now || {}, b = P.before || {};
+  var conv = P.visitors ? pct(n.players, P.visitors) : null, convB = P.visitors_before ? pct(b.players, P.visitors_before) : null;
+  var kinds = [["drafters","Drafted"],["match","Kicked off a match"],["ranked","Ranked"],["career","Career mode"],["friendly","Friendlies"],["online","Online"],["collection","Packs & Champions League"]].map(function(x){
+    return '<div class="gm"><b class="num">'+fmt(n[x[0]] || 0)+'</b><span>'+esc(x[1])+'</span><small class="muted">'+(n.players ? pct(n[x[0]] || 0, n.players)+'% of players' : '&nbsp;')+'</small></div>';
+  }).join("");
+  var daily = (P.daily || []).map(function(x){ return {day:x.day, players:x.players, new_players:x.new_players}; });
+  return head+'<div class="tiles">'+
+      tile("Players · last "+H, n.players, b.players)+
+      tile("New players · first time playing", n.new_players, b.new_players)+
+      tile("Visitors who played", conv, convB, {f:function(x){ return fmt(x, 1)+"%"; }})+
+      tile("Players · last 24 hours", P.last_24h, null)+
+      tile("Players · last 7 days", P.last_7d, null)+
+      tile("Players · last 30 days", P.last_30d, null)+
+      tile("Players · since tracking began", P.all_time, null)+
+    '</div><div class="card" style="margin-top:12px"><h3>What they played <small>last '+H+' · a player can be in more than one</small></h3><div class="gmodes">'+kinds+'</div></div>'+
+    '<div class="card" style="margin-top:12px"><h3>Players per day <small>last 14 days, UTC</small></h3>'+barTable(daily, [{k:"day", h:"Day"}, {k:"players", h:"Players"}, {k:"new_players", h:"New", n:1, f:function(x){ return fmt(x); }}], "players")+'</div></section>';
+}
+function samplePlayers(h){
+  var tot = Math.max(8, Math.round(h*1.6)), now = Date.now();
+  return {hours:h, visitors:tot, visitors_before:Math.round(tot*.85),
+    now:{players:Math.round(tot*.58), new_players:Math.round(tot*.35), drafters:Math.round(tot*.5), match:Math.round(tot*.44), ranked:Math.round(tot*.38), career:Math.round(tot*.12), friendly:Math.round(tot*.05), online:Math.round(tot*.02), collection:Math.round(tot*.2)},
+    before:{players:Math.round(tot*.47), new_players:Math.round(tot*.3)},
+    last_24h:38, last_7d:142, last_30d:301, all_time:330,
+    daily:[0,1,2,3,4,5,6].map(function(i){ return {day:new Date(now-i*864e5).toISOString().slice(0, 10), players:[22,19,25,14,17,9,3][i], new_players:[12,10,15,8,11,6,3][i]}; })};
+}
 /* Games played: every match kicked off (ranked, career, friendlies, online). */
 var MODE_NAMES = {ranked:"Ranked", career:"Career", friendly:"Friendlies", online:"Online", other:"Other"};
 var LONG_H = 24*90;
@@ -418,6 +451,7 @@ function paint(){
   html += gaSection(d);
 
   var comp = k.matches_started ? pct(k.matches_finished, k.matches_started) : null, compB = kb.matches_started ? pct(kb.matches_finished, kb.matches_started) : null;
+  html += playersSection(d);
   html += gamesSection(d);
   html += '<section id="s-kpi"><h2>Headlines</h2><p class="sub">Last '+rangeLabel(d.hours)+', compared with the '+rangeLabel(d.hours)+' before.</p><div class="tiles">'+
     tile("Visitors", k.visitors, kb.visitors)+
