@@ -5198,9 +5198,14 @@ function careerGrowSquad(){
 }
 /* Real players at a real club who aren't in the rest of Football XI (from
    its current first-team squad), keyed by club name. */
+/* Players added to a club's 2026-27 Career squad by hand. */
+var CAREER_EXTRA_ADD = {
+  "Arsenal":[["Christos Tzolis","🇬🇷",["LW","RW","ST"],83,2002]]
+};
 function careerExtraPlayers(clubName){
   var W = careerWData();
   var x = (!careerIs06() && W && W.extra && W.extra[clubName]) || [];
+  if(!careerIs06() && CAREER_EXTRA_ADD[clubName]) x = CAREER_EXTRA_ADD[clubName].concat(x);
   return x.map(function(a){ var p = {k:"x:"+a[0], n:a[0], nat:a[1], pos:a[2].slice(), rating:a[3]}; if(a[4]) p.born = a[4]; return p; });
 }
 /* Free agents: players without a club this season. They cost no transfer
