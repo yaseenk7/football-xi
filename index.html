@@ -6963,6 +6963,21 @@ var CAREER_WONDERKIDS = [
 ];
 /* 2006: the young stars play for their real clubs (Messi at Barcelona) until
    someone buys them. */
+/* A 2006 career saved before the young stars joined their clubs: your club
+   gets its young stars (Messi, if you manage Barcelona) once. */
+function careerWkHome(){
+  if(!career || career.wkHome || !careerIs06()) return;
+  career.wkHome = true;
+  var have = {};
+  career.squad.forEach(function(p){ have[p.k] = true; });
+  (career.loanedOut || []).forEach(function(x){ have[x.p.k] = true; });
+  careerWkAtClub(careerClub(career.club).n, career.country).forEach(function(p){
+    if(have[p.k] || career.taken[p.k]) return;
+    delete p.club; career.taken[p.k] = true; career.squad.push(p);
+  });
+  _careerTeamCache = {}; _careerMarket = null;
+  saveCareer();
+}
 /* Their 2006 club as it's named in the game (Son's school team is FC Seoul's). */
 var CAREER_WK_CLUB06 = {"Rot Weiss Ahlen":"Rot-Weiß Ahlen", "Vitória":"Vitória/BA", "Envigado":"Envigado FC", "Arab Contractors":"Al Mokawloon Al Arab", "Dongbuk High School":"FC Seoul"};
 var _careerWkByClub = null;
@@ -7219,6 +7234,7 @@ function renderCareer(root){
   if(!career && !state.careerEraPicked){ app.innerHTML = topbarHTML()+careerEraHTML()+siteFooterHTML(); root.appendChild(app); return; }
   if(!career){ app.innerHTML = topbarHTML()+careerSetupHTML()+siteFooterHTML(); root.appendChild(app); careerBindSearch(app); return; }
   if(!career.cups && !career.seasonOver){ careerSetupCups(); saveCareer(); }
+  careerWkHome();
   careerForfeitIfLeft();
   var c = careerCountry(), club = careerClub(career.club), tab = state.careerTab || "overview";
   var tabs = [["overview","Overview"],["table","Table"],["cups","Cups"],["squad","Squad"],["potential","Potential"],["coaches","Coaches"],["scouting","Scouting"],["transfers","Transfers"],["bank","CM Bank"],["leagues","Leagues"],["fixtures","Fixtures"],["history","History"]].map(function(t){
