@@ -5125,7 +5125,7 @@ function careerPotBonus(age, u){
   return age<=18 ? 8+u*14 : age<=20 ? 6+u*12 : age<=22 ? 4+u*9 : age<=24 ? 2+u*6 : age<=26 ? u*4 : age<=28 ? u*2 : 0;
 }
 /* Potentials set by hand in the 2006 career. */
-var CAREER_POT06 = {"Cristiano Ronaldo":99};
+var CAREER_POT06 = {"Cristiano Ronaldo":99, "Wayne Rooney":97};
 var CAREER_POS06 = {"Cristiano Ronaldo":["ST","LW","RW"], "Sergio Busquets":["CDM","CM"]};
 function careerPotential(p){
   if(careerIs06() && CAREER_POT06[p.n]) return Math.max(CAREER_POT06[p.n], p.rating);
