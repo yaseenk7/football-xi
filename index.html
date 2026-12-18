@@ -557,6 +557,13 @@
   .car-f select{padding:8px 10px;font-size:14px;}
   .car-empty{text-align:center;padding:26px 10px 10px;}
   .car-free{color:#2f8f4e;}
+  .car-coaches{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:10px;}
+  .car-coach{border:1px solid var(--border);border-radius:var(--radius-sm, 8px);padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:6px;}
+  .car-coach.on{border-color:var(--gold, #c9a227);}
+  .car-coach .cc-top{display:flex;gap:10px;align-items:center;}
+  .car-coach .cc-ico{font-size:26px;}
+  .car-coach .cc-stars{color:var(--gold, #c9a227);letter-spacing:1px;}
+  .car-coach .btn{width:100%;}
   .car-pot{display:inline-block;font-size:10px;font-weight:700;padding:1px 5px;border-radius:4px;background:rgba(46,160,67,.12);color:var(--turf-bright, #2ea043);letter-spacing:.2px;}
   .car-up{color:var(--turf-bright, #2ea043);}
   .car-down{color:var(--danger, #d73a49);}
@@ -5052,12 +5059,12 @@ function careerPotential(p){
 function careerGrowthPreview(p, starter){
   var age = careerAge(p), pot = careerPotential(p), gap = pot-p.rating;
   if(age==null) age = 26;
-  if(age>=34) return -3;
-  if(age>=32) return -2;
-  if(age>=30) return -1;
+  var L = careerCoachLevel(POS_CATEGORY[p.pos[0]] || "Midfield");
+  if(age>=30){ var dec = age>=34 ? -3 : age>=32 ? -2 : -1; return Math.min(0, dec+(L>=2 ? 1 : 0)); }
   if(gap<=0) return 0;
   var g = age<=20 ? Math.max(1, Math.round(gap*0.3)) : age<=23 ? Math.max(1, Math.round(gap*0.25)) : age<=26 ? Math.max(1, Math.round(gap*0.2)) : 1;
   if(starter && age<=26) g += 1;
+  g += L;
   return Math.min(gap, g);
 }
 function careerStarterKeys(){
@@ -5496,9 +5503,9 @@ function careerEndSeason(){
   career.seasonMoney = (career.seasonMoney || 0)+prize+promoBonus;
   var trophy = null;
   if(pos===1){
-    var key = careerTrophyKey(c, career.tier), cmWon = career.won[key] ? 0 : careerTrophyCM(c, career.tier);
-    career.won[key] = true;
-    career.cm += cmWon;
+    var key = careerTrophyKey(c, career.tier), cmWon = careerWon(key) ? 0 : careerTrophyCM(c, career.tier);
+    career.won[key] = true; careerSetWon(key);
+    careerAddCM(cmWon);
     trophy = {season:career.season, name:c.tiers[career.tier].name, tier:career.tier, cm:cmWon};
     career.trophies.push(trophy);
   }
@@ -5555,8 +5562,10 @@ function careerStart(ci, clubId){
   var w = careerWorld(); if(!w) return;
   var c = w.countries[ci], club = c.clubs[clubId]; if(!club) return;
   var pyr = c.tiers.map(function(t){ return t.groups.map(function(g){ return g.slice(); }); });
-  career = {v:2, country:ci, club:clubId, name:club.n, season:1, money:0, cm:0, seasonMoney:0, formation:"4-3-3", pendingRound:null,
-    pyr:pyr, rt:{}, taken:{}, won:{}, history:[], trophies:[], squad:[], tier:club.home, group:0};
+  if(careerIndex().slots.length>=CAREER_SLOTS) return;
+  career = {v:2, country:ci, club:clubId, name:club.n, season:1, money:0, cm:0, cmShared:true, seasonMoney:0, formation:"4-3-3", pendingRound:null,
+    pyr:pyr, rt:{}, taken:{}, won:{}, history:[], trophies:[], squad:[], tier:club.home, group:0, coaches:{}};
+  state.careerNew = false; state.careerMenu = false;
   careerEnterGroup();
   career.squad = careerRosterFresh(clubId);
   var ovr = careerOvr(clubId), base = careerTierBase(c, career.tier);
@@ -5573,23 +5582,113 @@ function careerRosterFresh(id){
   return list;
 }
 function careerQuit(){
-  askConfirm("End this career? Your club, money, CM Coins and trophies will be deleted.", function(){
-    career = null; saveCareer(); state.careerPick = null; render();
-  });
+  if(career) saveCareer();
+  career = null; state.careerMenu = true; state.careerNew = false; state.careerPick = null; render();
 }
 
-function loadCareer(){
-  try{
-    var c = JSON.parse(window.localStorage.getItem(CAREER_KEY) || "null");
-    if(!(c && c.v===2 && Array.isArray(c.pyr))) return null;
-    return c;
-  }catch(e){ return null; }
+/* ---------- saved careers ----------
+   Up to 8 careers at once, each in its own save slot; the index lists them
+   and which one is open. CM Coins (and which trophies have already paid out
+   CM Coins) are shared by every career: win a trophy in one career and the
+   coins are there in all of them. */
+var CAREER_INDEX_KEY = "eleven_careers_v3", CAREER_SLOT_PREFIX = "eleven_career_slot_", CAREER_CM_KEY = "eleven_career_cm_v1", CAREER_SLOTS = 8;
+function lsGet(k){ try{ return JSON.parse(window.localStorage.getItem(k) || "null"); }catch(e){ return null; } }
+function lsSet(k, v){ try{ if(v==null) window.localStorage.removeItem(k); else window.localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+function careerIndex(){
+  var ix = lsGet(CAREER_INDEX_KEY);
+  if(!ix || !Array.isArray(ix.slots)){
+    ix = {active:null, slots:[]};
+    var old = lsGet(CAREER_KEY);
+    if(old && old.v===2 && Array.isArray(old.pyr)){
+      var id = "c"+Date.now().toString(36);
+      lsSet(CAREER_SLOT_PREFIX+id, old);
+      ix.slots.push({id:id, updated:Date.now()});
+      ix.active = id;
+    }
+    lsSet(CAREER_INDEX_KEY, ix);
+    if(old) lsSet(CAREER_KEY, null);
+  }
+  return ix;
+}
+function careerWallet(){
+  var w = lsGet(CAREER_CM_KEY);
+  if(!w || typeof w.cm!=="number") w = {cm:0, won:{}};
+  if(!w.won) w.won = {};
+  return w;
+}
+function careerCM(){ return careerWallet().cm; }
+function careerAddCM(n){ var w = careerWallet(); w.cm = Math.max(0, w.cm+n); lsSet(CAREER_CM_KEY, w); }
+function careerWon(key){ return !!careerWallet().won[key]; }
+function careerSetWon(key){ var w = careerWallet(); w.won[key] = true; lsSet(CAREER_CM_KEY, w); }
+/* Older saves kept CM Coins inside the career: move them into the shared wallet once. */
+function careerShareCM(c){
+  if(!c || c.cmShared) return;
+  var w = careerWallet();
+  w.cm += Math.max(0, c.cm || 0);
+  Object.keys(c.won || {}).forEach(function(k){ w.won[k] = true; });
+  lsSet(CAREER_CM_KEY, w);
+  c.cm = 0; c.cmShared = true;
+  lsSet(CAREER_SLOT_PREFIX+c.id, c);
+}
+function careerSlotMeta(c){
+  var w = careerWorld(), co = w && w.countries[c.country], club = co && co.clubs[c.club];
+  return {id:c.id, updated:Date.now(), club:club ? club.n : (c.name || "Club"), flag:co ? co.flag : "", country:co ? co.name : "",
+    season:c.season, div:co && co.tiers[c.tier] ? co.tiers[c.tier].name : "", money:c.money, trophies:(c.trophies || []).length};
+}
+function loadCareer(id){
+  var ix = careerIndex();
+  id = id || ix.active;
+  if(!id) return null;
+  var c = lsGet(CAREER_SLOT_PREFIX+id);
+  if(!(c && c.v===2 && Array.isArray(c.pyr))) return null;
+  c.id = id;
+  careerShareCM(c);
+  return c;
 }
 function saveCareer(){
-  try{
-    if(career) window.localStorage.setItem(CAREER_KEY, JSON.stringify(career));
-    else window.localStorage.removeItem(CAREER_KEY);
-  }catch(e){}
+  if(!career) return;
+  var ix = careerIndex();
+  if(!career.id) career.id = "c"+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);
+  lsSet(CAREER_SLOT_PREFIX+career.id, career);
+  var meta = careerSlotMeta(career), i = -1;
+  ix.slots.forEach(function(sl, j){ if(sl.id===career.id) i = j; });
+  if(i<0) ix.slots.push(meta); else ix.slots[i] = meta;
+  ix.active = career.id;
+  lsSet(CAREER_INDEX_KEY, ix);
+}
+function careerOpen(id){
+  var c = loadCareer(id); if(!c) return;
+  var ix = careerIndex(); ix.active = id; lsSet(CAREER_INDEX_KEY, ix);
+  career = c; _careerTeamCache = {}; _careerMarket = null;
+  state.careerMenu = false; state.careerNew = false; state.careerTab = "overview"; state.careerSel = null;
+  render();
+}
+function careerDelete(id){
+  var ix = careerIndex(), sl = ix.slots.filter(function(x){ return x.id===id; })[0];
+  if(!sl) return;
+  askConfirm("Delete your "+(sl.club || "")+" career? Its club, money and trophies will be gone. Your CM Coins stay.", function(){
+    lsSet(CAREER_SLOT_PREFIX+id, null);
+    ix.slots = ix.slots.filter(function(x){ return x.id!==id; });
+    if(ix.active===id) ix.active = null;
+    lsSet(CAREER_INDEX_KEY, ix);
+    if(career && career.id===id) career = null;
+    render();
+  });
+}
+function careerMenuHTML(){
+  var ix = careerIndex(), full = ix.slots.length>=CAREER_SLOTS;
+  var rows = ix.slots.slice().sort(function(a, b){ return (b.updated || 0)-(a.updated || 0); }).map(function(sl){
+    return '<li><span class="grow"><b>'+(sl.flag ? sl.flag+' ' : '')+esc(sl.club || "Career")+'</b><br><span class="section-note">'+
+      (sl.season ? careerSeasonLabel(sl.season)+' · ' : '')+esc(sl.div || "")+(sl.money!=null ? ' · '+fmtMoney(sl.money) : '')+(sl.trophies ? ' · 🏆 '+sl.trophies : '')+'</span></span>'+
+      '<button class="btn btn-primary" data-action="career-open" data-id="'+esc(sl.id)+'">'+(sl.id===ix.active ? 'Continue' : 'Play')+'</button>'+
+      '<button class="btn btn-ghost" data-action="career-delete" data-id="'+esc(sl.id)+'">Delete</button></li>';
+  }).join("");
+  return '<div class="draft-head"><div class="draft-id"><h2>Your careers</h2><span class="formation-tag">'+ix.slots.length+'/'+CAREER_SLOTS+' saved</span></div>'+
+      '<div class="head-actions"><span class="cm-balance" title="CM Coins: shared by all your careers">'+fmtCM(careerCM())+'</span></div></div>'+
+    '<div class="card mcard"><p class="section-note">You can have up to '+CAREER_SLOTS+' careers saved at once. Your <b>CM Coins are shared</b> by all of them: win a trophy in one career and spend the coins in any other.</p>'+
+      (rows ? '<ul class="car-list">'+rows+'</ul>' : '<p class="section-note">No careers yet.</p>')+
+      '<div class="ucl-actions" style="justify-content:flex-start;margin-top:10px;"><button class="btn'+(full ? '' : ' btn-primary')+'" data-action="career-new"'+(full ? ' disabled' : '')+'>+ New career</button></div>'+
+      (full ? '<p class="section-note">All '+CAREER_SLOTS+' slots are full. Delete a career to start another one.</p>' : '')+'</div>';
 }
 function careerSeasonLabel(s){ var y = 2025+s; return y+"-"+String(y+1).slice(2); }
 function careerClubByName(name){ return CLUBS.filter(function(c){ return c.club===name; })[0] || null; }
@@ -5874,8 +5973,8 @@ function careerCupWon(cup){
     (career.cupNews = career.cupNews || []).push({name:cup.name, won:cup.winner===me, money:money});
   }
   if(cup.winner===me){
-    var key = "cup|"+(cup.kind==="dom" ? c.name+"|" : "")+cup.key, cm = career.won[key] ? 0 : cup.cm;
-    career.won[key] = true; career.cm += cm;
+    var key = "cup|"+(cup.kind==="dom" ? c.name+"|" : "")+cup.key, cm = careerWon(key) ? 0 : cup.cm;
+    career.won[key] = true; careerSetWon(key); careerAddCM(cm);
     var tr = {season:career.season, name:cup.name, cm:cm, cup:true};
     career.trophies.push(tr);
     career.cupNews[career.cupNews.length-1].cm = cm;
@@ -5973,7 +6072,7 @@ function careerCupNextCardHTML(ev){
     '<span>'+careerRefCrest(ev.opp, 40)+'<b>'+careerRefLabel(ev.opp)+'</b><small class="num">'+(opp ? opp.ovr+' OVR' : 'loading…')+'</small></span></div>'+
     '<div class="ucl-actions">'+careerSimBtn('btn btn-primary', '▶ Play match', 'career-play', !ready)+careerSimBtn('btn', '⏩ Quick sim')+'</div>'+
     '<p class="section-note" style="margin-top:8px;">Knockout: one match, and a draw goes to penalties. No money per match: win the cup for '+fmtMoney(Math.round(careerScale(careerCountry(), 0)*ev.cup.prize/10000)*10000)+
-      (career.won[careerCupWonKey(ev.cup)] ? '' : ' and '+fmtCM(ev.cup.cm)+' CM Coins')+'.</p></div>';
+      (careerWon(careerCupWonKey(ev.cup)) ? '' : ' and '+fmtCM(ev.cup.cm)+' CM Coins')+'.</p></div>';
 }
 function careerCupWonKey(cup){ return "cup|"+(cup.kind==="dom" ? careerCountry().name+"|" : "")+cup.key; }
 function careerMyCupsHTML(){
@@ -6001,7 +6100,7 @@ function careerTrophyList(){
 }
 function careerTrophyGridHTML(){
   return '<div class="car-tgrid">'+careerTrophyList().map(function(t){
-    var first = career.won[t.key];
+    var first = careerWon(t.key);
     return '<div class="car-trophy'+(t.won ? ' won' : '')+'"><div class="ct-cup">🏆</div><b>'+esc(t.name)+'</b><span class="section-note">'+esc(t.sub)+'</span>'+
       (t.won ? '<span class="ct-won">Won ×'+t.won+'</span>' : '')+
       (first ? '<span class="section-note">CM Coins earned</span>' : '<span class="cm-balance">+'+fmtCM(t.cm)+'</span>')+'</div>';
@@ -6033,7 +6132,7 @@ function careerCupsHTML(){
   }
   var head = sel.winner ? '<p class="section-note">🏆 Winners: <b>'+careerRefLabel(sel.winner)+'</b></p>' : '';
   return '<div class="card mcard"><h3>Cups · '+careerSeasonLabel(career.season)+'</h3><div class="car-tabs">'+chips+'</div></div>'+
-    '<div class="card mcard"><h3>🏆 '+esc(sel.name)+'</h3><p class="section-note">'+sel.size+' clubs'+(careerCupEntered(sel) ? ' · you\'re in it' : '')+(career.won[careerCupWonKey(sel)] ? '' : ' · first win: '+fmtCM(sel.cm)+' CM Coins')+'</p>'+head+rounds.join("")+'</div>';
+    '<div class="card mcard"><h3>🏆 '+esc(sel.name)+'</h3><p class="section-note">'+sel.size+' clubs'+(careerCupEntered(sel) ? ' · you\'re in it' : '')+(careerWon(careerCupWonKey(sel)) ? '' : ' · first win: '+fmtCM(sel.cm)+' CM Coins')+'</p>'+head+rounds.join("")+'</div>';
 }
 
 /* ---------- career actions ---------- */
@@ -6176,11 +6275,11 @@ function careerSell(key){
 function careerExchange(n){
   if(!career) return;
   var pack = CAREER_PACKS.filter(function(p){ return p[0]===+n; })[0];
-  if(!pack || career.cm<pack[0]) return;
+  if(!pack || careerCM()<pack[0]) return;
   n = pack[0];
   var money = pack[1];
   askConfirm("Exchange "+n+" CM Coins for "+fmtMoney(money)+" of club money?", function(){
-    career.cm -= n; career.money += money;
+    careerAddCM(-n); career.money += money;
     saveCareer(); render();
   });
 }
@@ -6318,22 +6417,23 @@ function renderCareer(root){
       '<div class="card mcard"><p class="section-note">'+(state.careerLoadError ? 'Couldn\'t load the world of clubs. Check your connection and open Career again.' : 'Loading 50 countries of clubs…')+'</p></div>'+siteFooterHTML();
     root.appendChild(app); return;
   }
-  if(!career) career = loadCareer();
+  if(!career && !state.careerMenu && !state.careerNew) career = loadCareer();
+  if(!career && !state.careerNew && (state.careerMenu || careerIndex().slots.length)){ app.innerHTML = topbarHTML()+careerMenuHTML()+siteFooterHTML(); root.appendChild(app); return; }
   if(career && !careerSquadsReady(career.country)){ app.innerHTML = topbarHTML()+careerLoadingHTML()+siteFooterHTML(); root.appendChild(app); return; }
   if(!career){ app.innerHTML = topbarHTML()+careerSetupHTML()+siteFooterHTML(); root.appendChild(app); careerBindSearch(app); return; }
   if(!career.cups && !career.seasonOver){ careerSetupCups(); saveCareer(); }
   careerForfeitIfLeft();
   var c = careerCountry(), club = careerClub(career.club), tab = state.careerTab || "overview";
-  var tabs = [["overview","Overview"],["table","Table"],["cups","Cups"],["squad","Squad"],["potential","Potential"],["transfers","Transfers"],["bank","CM Bank"],["leagues","Leagues"],["fixtures","Fixtures"],["history","History"]].map(function(t){
+  var tabs = [["overview","Overview"],["table","Table"],["cups","Cups"],["squad","Squad"],["potential","Potential"],["coaches","Coaches"],["transfers","Transfers"],["bank","CM Bank"],["leagues","Leagues"],["fixtures","Fixtures"],["history","History"]].map(function(t){
     return '<button class="formation-chip'+(t[0]===tab ? ' active' : '')+'" data-action="career-tab" data-tab="'+t[0]+'">'+t[1]+'</button>';
   }).join("");
-  var body = tab==="table" ? careerTableHTML() : tab==="squad" ? careerSquadHTML() : tab==="potential" ? careerPotentialHTML() : tab==="transfers" ? careerTransfersHTML()
+  var body = tab==="table" ? careerTableHTML() : tab==="squad" ? careerSquadHTML() : tab==="potential" ? careerPotentialHTML() : tab==="coaches" ? careerCoachesHTML() : tab==="transfers" ? careerTransfersHTML()
     : tab==="bank" ? careerBankHTML() : tab==="leagues" ? careerLeaguesHTML()
     : tab==="fixtures" ? careerFixturesHTML() : tab==="history" ? careerHistoryHTML() : tab==="cups" ? careerCupsHTML() : careerOverviewHTML();
   app.innerHTML = topbarHTML()+
     '<div class="draft-head">'+
       '<div class="draft-id">'+careerCrestId(career.club, 34)+'<h2>'+esc(club.n)+'</h2><span class="formation-tag">'+c.flag+' '+esc(careerDivLabel(c, career.tier))+(c.tiers[career.tier].groups.length>1 ? ' · Group '+(career.group+1) : '')+' · '+careerSeasonLabel(career.season)+'</span></div>'+
-      '<div class="head-actions"><span class="cm-balance car-money" title="Money: buys players">'+moneyHTML(career.money)+'</span><span class="cm-balance" title="CM Coins: from new trophies. Swap them for money in the CM Bank">'+fmtCM(career.cm)+'</span><button class="btn btn-ghost" data-action="career-quit">End career</button></div>'+
+      '<div class="head-actions"><span class="cm-balance car-money" title="Money: buys players">'+moneyHTML(career.money)+'</span><span class="cm-balance" title="CM Coins: from new trophies. Swap them for money in the CM Bank">'+fmtCM(careerCM())+'</span><button class="btn btn-ghost" data-action="career-quit">My careers</button></div>'+
     '</div>'+
     '<div class="car-tabs">'+tabs+'</div>'+body+siteFooterHTML();
   root.appendChild(app);
@@ -6358,7 +6458,9 @@ function careerBindSearch(app){
 function careerSetupHTML(){
   var w = careerWorld(), pick = state.careerPick || {};
   var hasOld = false; try{ hasOld = !!window.localStorage.getItem(CAREER_OLD_KEY); }catch(e){}
-  var head = '<div class="draft-head"><div class="draft-id"><h2>Career</h2><span class="formation-tag">Start a new career</span></div></div>';
+  var nSlots = careerIndex().slots.length;
+  var head = '<div class="draft-head"><div class="draft-id"><h2>Career</h2><span class="formation-tag">Start a new career</span></div>'+
+    (nSlots ? '<div class="head-actions"><button class="btn btn-ghost" data-action="career-menu">← Your careers</button></div>' : '')+'</div>';
   var intro = '<div class="card mcard"><h3>How it works</h3><p class="section-note">Pick any club in 50 countries, from the top division right down to the lowest one, about 5,000 real clubs. '+
     '<b>Money</b> buys players: you start with your club\'s budget, earn more from end-of-season prize money (the higher you finish, the more you get) and cup prizes, and get most of a player\'s value back when you sell. '+
     '<b>CM Coins</b> come from trophies, and only the first time you win each one: 30 for any league title, 40 for the Champions League. Play your country\'s cups too (like the FA Cup, Carabao Cup and Community Shield), and finish high enough to play in your continent\'s cups. Swap them for money in the CM Bank. '+
@@ -6505,6 +6607,52 @@ function careerTableHTML(){
       return '<li><span class="grow"><b>'+esc(s.n)+'</b><br><span class="section-note">'+esc(careerClub(career.teams[s.t]).n)+'</span></span><b class="num">'+s.g+'</b></li>';
     }).join("")+'</ol>' : '<p class="section-note">No goals yet this season.</p>')+'</div>';
 }
+/* ---------- coaches ----------
+   One coach for each part of the team. A better coach makes his players grow
+   faster at the end of each season (never past their potential), and a Silver
+   or Gold coach also slows down players over 30. Coaches stay at the club. */
+var CAREER_COACHES = [["GK","🧤","Goalkeeping coach","goalkeepers"],["Defence","🛡️","Defence coach","defenders"],["Midfield","🎯","Midfield coach","midfielders"],["Attack","⚽","Attacking coach","forwards"]];
+var CAREER_COACH_LEVELS = [["None",""],["Bronze","★"],["Silver","★★"],["Gold","★★★"]];
+var CAREER_COACH_COST = [0, 0.06, 0.15, 0.35];
+function careerCoachLevel(cat){ return career && career.coaches ? (career.coaches[cat] || 0) : 0; }
+function careerCoachPrice(level){
+  var c = careerCountry(), v = careerScale(c, career.tier)*CAREER_COACH_COST[level], step = v>=1e6 ? 5e4 : 1e3;
+  return Math.max(5000, Math.round(v/step)*step);
+}
+function careerCoachEffect(level){
+  return level===0 ? 'No extra growth.' : '+'+level+' growth a season for young players'+(level>=2 ? ', and players over 30 drop 1 less' : '')+'.';
+}
+function careerBuyCoach(cat){
+  if(!career) return;
+  var cur = careerCoachLevel(cat), nx = cur+1;
+  if(nx>=CAREER_COACH_LEVELS.length) return;
+  var price = careerCoachPrice(nx), info = CAREER_COACHES.filter(function(x){ return x[0]===cat; })[0];
+  if(career.money<price) return;
+  askConfirm("Hire a "+CAREER_COACH_LEVELS[nx][0]+" "+info[2].toLowerCase()+" for "+fmtMoney(price)+"?", function(){
+    career.money -= price;
+    career.coaches = career.coaches || {};
+    career.coaches[cat] = nx;
+    saveCareer(); render();
+  });
+}
+function careerCoachesHTML(){
+  var cards = CAREER_COACHES.map(function(x){
+    var L = careerCoachLevel(x[0]), nx = L+1, max = nx>=CAREER_COACH_LEVELS.length;
+    var n = career.squad.filter(function(p){ return (POS_CATEGORY[p.pos[0]] || "Midfield")===x[0]; }).length;
+    var price = max ? 0 : careerCoachPrice(nx), ok = !max && career.money>=price;
+    return '<div class="car-coach'+(L ? ' on' : '')+'"><div class="cc-top"><span class="cc-ico">'+x[1]+'</span><span class="grow"><b>'+x[2]+'</b><br>'+
+        '<span class="section-note">'+(L ? '<span class="cc-stars">'+CAREER_COACH_LEVELS[L][1]+'</span> '+CAREER_COACH_LEVELS[L][0] : 'No coach yet')+' · coaches your '+n+' '+x[3]+'</span></span></div>'+
+      '<p class="section-note">'+careerCoachEffect(L)+'</p>'+
+      (max ? '<div class="shop-owned">✓ Best coach hired</div>' :
+        '<button class="btn'+(ok ? ' btn-primary' : '')+'" data-action="career-coach" data-cat="'+x[0]+'"'+(ok ? '' : ' disabled')+'>'+(L ? 'Upgrade to ' : 'Hire ')+CAREER_COACH_LEVELS[nx][0]+' · '+fmtMoney(price)+'</button>'+
+        '<p class="section-note" style="margin-top:6px;">'+CAREER_COACH_LEVELS[nx][0]+': '+careerCoachEffect(nx)+'</p>')+
+    '</div>';
+  }).join("");
+  return '<div class="card mcard"><h3>Coaches</h3><p class="section-note">Hire coaches to make your players grow faster. Each one works with one part of your team: '+
+      'a Bronze coach adds +1 to the growth of his players every season, Silver +2 and Gold +3 (players never go past their potential). Silver and Gold coaches also slow down players over 30. '+
+      'Coaches stay at your club for the whole career. You have '+moneyHTML(career.money)+'.</p><div class="car-coaches">'+cards+'</div>'+
+      '<p class="section-note" style="margin-top:10px;">See what each player should gain in the <a href="#" data-action="career-tab" data-tab="potential">Potential</a> tab.</p></div>';
+}
 /* Potential tab: every player's overall, potential, and how much he should
    grow (or drop) at the end of this season. */
 function careerPotentialHTML(){
@@ -6532,7 +6680,7 @@ function careerPotentialHTML(){
   }
   var total = rows.reduce(function(s, x){ return s+Math.max(0, x.g); }, 0);
   return '<div class="card mcard"><h3>Player potential</h3><p class="section-note">Players grow at the end of every season until they reach their <b>potential</b> (POT). '+
-      'The younger they are, the faster they grow, and players under 27 in your starting XI grow a point faster. From 30, players start to drop. '+
+      'The younger they are, the faster they grow, and players under 27 in your starting XI grow a point faster. <a href="#" data-action="career-tab" data-tab="coaches">Coaches</a> make them grow faster still. From 30, players start to drop. '+
       'On each bar, grey is his overall now, <span class="car-up">green</span> is the growth expected this season, and the line is his potential.</p>'+
       '<p class="section-note">Expected growth this season: <b class="car-up">+'+total+'</b> across the squad.</p>'+
       '<ul class="car-list">'+list+'</ul></div>'+last;
@@ -6686,14 +6834,14 @@ function careerTransfersHTML(){
 }
 /* CM Bank: swap CM Coins for money, and see every trophy you can still win CM Coins for. */
 function careerBankHTML(){
-  var have = Math.floor(career.cm);
+  var have = Math.floor(careerCM());
   var packs = '<div class="car-packs">'+CAREER_PACKS.map(function(p){
     var ok = have>=p[0];
     return '<button class="car-pack'+(ok ? '' : ' off')+'" data-action="career-bank" data-n="'+p[0]+'"'+(ok ? '' : ' disabled')+'><span class="cp-money">'+fmtMoney(p[1])+'</span><span class="cp-cost">'+fmtCM(p[0])+'</span></button>';
   }).join("")+'</div>';
   return '<div class="card mcard"><h3>CM Bank: exchange CM Coins for club money</h3>'+
-    '<p class="section-note">You have '+fmtCM(career.cm)+' CM Coins and '+moneyHTML(career.money)+'. Pick a pack: the bigger ones give you more money per coin.</p>'+packs+'</div>'+
-    '<div class="card mcard"><h3>Trophies</h3><p class="section-note">Every league title is worth '+fmtCM(CAREER_LEAGUE_CM)+', the Champions League '+fmtCM(CAREER_CUP_CM.ucl)+'. You only earn CM Coins the first time you win each trophy.</p>'+careerTrophyGridHTML()+'</div>';
+    '<p class="section-note">You have '+fmtCM(careerCM())+' CM Coins (shared by all your careers) and '+moneyHTML(career.money)+'. Pick a pack: the bigger ones give you more money per coin.</p>'+packs+'</div>'+
+    '<div class="card mcard"><h3>Trophies</h3><p class="section-note">Every league title is worth '+fmtCM(CAREER_LEAGUE_CM)+', the Champions League '+fmtCM(CAREER_CUP_CM.ucl)+'. You only earn CM Coins the first time you win each trophy, in any of your careers.</p>'+careerTrophyGridHTML()+'</div>';
 }
 /* Every division of your country: who's in it, and last season's champions. */
 function careerLeaguesHTML(){
@@ -6835,7 +6983,12 @@ document.getElementById("app").addEventListener("click", function(e){
     case "squad-cancel-pick": state.squadPickingSlotIdx=null; render(); break;
     case "reset-collection": resetCollection(); break;
     case "go-shop": state.screen="shop"; render(); break;
-    case "go-career": career = loadCareer(); state.screen="career"; render(); break;
+    case "go-career": career = loadCareer(); state.careerMenu = false; state.careerNew = false; state.screen="career"; render(); break;
+    case "career-open": careerOpen(t.getAttribute("data-id")); break;
+    case "career-coach": careerBuyCoach(t.getAttribute("data-cat")); break;
+    case "career-delete": careerDelete(t.getAttribute("data-id")); break;
+    case "career-new": if(careerIndex().slots.length<CAREER_SLOTS){ career = null; state.careerNew = true; state.careerMenu = false; state.careerPick = null; render(); } break;
+    case "career-menu": career = null; state.careerMenu = true; state.careerNew = false; render(); break;
     case "career-home": state.screen="career"; state.careerTab="overview"; render(); break;
     case "career-pick":
       state.careerPick = {c:+t.getAttribute("data-c"), t:+(t.getAttribute("data-t") || 0), g:+(t.getAttribute("data-g") || 0)};
