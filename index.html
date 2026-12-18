@@ -5118,7 +5118,11 @@ function careerPotBonus(age, u){
   if(age==null) age = 26;
   return age<=18 ? 8+u*14 : age<=20 ? 6+u*12 : age<=22 ? 4+u*9 : age<=24 ? 2+u*6 : age<=26 ? u*4 : age<=28 ? u*2 : 0;
 }
+/* Potentials set by hand in the 2006 career. */
+var CAREER_POT06 = {"Cristiano Ronaldo":99};
+var CAREER_POS06 = {"Cristiano Ronaldo":["RW","LW","ST"]};
 function careerPotential(p){
+  if(careerIs06() && CAREER_POT06[p.n]) return Math.max(CAREER_POT06[p.n], p.rating);
   if(p.pot!=null) return Math.max(p.pot, p.rating);
   var u = careerRand(careerHash("pot|"+p.n+"|"+(careerBorn(p) || "")))();
   /* the better he already is, the less room is left at the top */
@@ -5296,6 +5300,7 @@ function careerWorldRows(c, club, rating){
     var q = {k:"w:"+c.i+":"+club.id+":"+i, n:a[0], nat:a[1], pos:careerWorldPos(a[2], no), rating:r};
     var fx = a[4] && !careerIs06() && careerFxiPlayer(a[0]);
     if(fx) q.pos = fx.pos.slice();
+    if(careerIs06() && CAREER_POS06[a[0]]) q.pos = CAREER_POS06[a[0]].slice();
     var b = a[5] || careerBorn(q); if(b) q.born = b;
     return q;
   });
