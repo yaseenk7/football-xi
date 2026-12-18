@@ -5120,7 +5120,7 @@ function careerPotBonus(age, u){
 }
 /* Potentials set by hand in the 2006 career. */
 var CAREER_POT06 = {"Cristiano Ronaldo":99};
-var CAREER_POS06 = {"Cristiano Ronaldo":["RW","LW","ST"]};
+var CAREER_POS06 = {"Cristiano Ronaldo":["ST","LW","RW"]};
 function careerPotential(p){
   if(careerIs06() && CAREER_POT06[p.n]) return Math.max(CAREER_POT06[p.n], p.rating);
   if(p.pot!=null) return Math.max(p.pot, p.rating);
@@ -5772,6 +5772,8 @@ function loadCareer(id){
   var c = lsGet(CAREER_SLOT_PREFIX+id);
   if(!(c && c.v===2 && Array.isArray(c.pyr))) return null;
   c.id = id;
+  /* fix positions set by hand in squads saved before the change */
+  if(c.era===2006) (c.squad || []).concat((c.loanedOut || []).map(function(x){ return x.p; })).forEach(function(p){ if(CAREER_POS06[p.n]) p.pos = CAREER_POS06[p.n].slice(); });
   careerShareCM(c);
   return c;
 }
