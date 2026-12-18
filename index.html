@@ -563,7 +563,14 @@
   .car-coach .cc-top{display:flex;gap:10px;align-items:center;}
   .car-coach .cc-ico{font-size:26px;}
   .car-coach .cc-stars{color:var(--gold, #c9a227);letter-spacing:1px;}
-  .car-coach .btn{width:100%;}
+  .car-coach .cc-now{border-radius:6px;background:var(--surface-2, rgba(0,0,0,.03));padding:8px 10px;}
+  .car-coach .cc-srow{font-size:12.5px;line-height:1.5;}
+  .car-coach .cc-lbl{display:inline-block;width:84px;}
+  .car-coach .cc-list li{padding:6px 0;}
+  .car-coach .cc-list .btn{min-width:84px;}
+  .car-coach .cc-mini{font-size:11px;color:var(--ink-faint);white-space:nowrap;}
+  .car-coach .cc-list-h{margin-top:4px;}
+  .cc-explain{margin:6px 0 8px 18px;font-size:12.5px;color:var(--ink-faint);display:flex;flex-direction:column;gap:4px;}
   .car-pot{display:inline-block;font-size:10px;font-weight:700;padding:1px 5px;border-radius:4px;background:rgba(46,160,67,.12);color:var(--turf-bright, #2ea043);letter-spacing:.2px;}
   .car-up{color:var(--turf-bright, #2ea043);}
   .car-down{color:var(--danger, #d73a49);}
@@ -5059,8 +5066,8 @@ function careerPotential(p){
 function careerGrowthPreview(p, starter){
   var age = careerAge(p), pot = careerPotential(p), gap = pot-p.rating;
   if(age==null) age = 26;
-  var L = careerCoachLevel(POS_CATEGORY[p.pos[0]] || "Midfield");
-  if(age>=30){ var dec = age>=34 ? -3 : age>=32 ? -2 : -1; return Math.min(0, dec+(L>=2 ? 1 : 0)); }
+  var cat = POS_CATEGORY[p.pos[0]] || "Midfield", L = careerCoachGrowth(cat), J = careerCoachJudgment(cat);
+  if(age>=30){ var dec = age>=34 ? -3 : age>=32 ? -2 : -1; return Math.min(0, dec+(J>=5 ? 2 : J>=4 ? 1 : 0)); }
   if(gap<=0) return 0;
   var g = age<=20 ? Math.max(1, Math.round(gap*0.3)) : age<=23 ? Math.max(1, Math.round(gap*0.25)) : age<=26 ? Math.max(1, Math.round(gap*0.2)) : 1;
   if(starter && age<=26) g += 1;
@@ -5085,6 +5092,7 @@ function careerGrowSquad(){
     var exp = careerGrowthPreview(p, !!starters[p.k]);
     var d = exp!==0 ? exp+(Math.random()<0.5 ? 0 : Math.random()<0.5 ? 1 : -1) : 0;
     if(exp>0 && d<1) d = 1;
+    if(exp>0 && d<exp && careerCoachJudgment(POS_CATEGORY[p.pos[0]] || "Midfield")>=3) d = exp;
     var nr = d>0 ? Math.min(pot, p.rating+d) : p.rating+d;
     nr = Math.max(35, Math.min(CAREER_POT_MAX, nr));
     if(nr<p.rating) p.pot = nr;
@@ -5591,7 +5599,7 @@ function careerQuit(){
    and which one is open. CM Coins (and which trophies have already paid out
    CM Coins) are shared by every career: win a trophy in one career and the
    coins are there in all of them. */
-var CAREER_INDEX_KEY = "eleven_careers_v3", CAREER_SLOT_PREFIX = "eleven_career_slot_", CAREER_CM_KEY = "eleven_career_cm_v1", CAREER_SLOTS = 8;
+var CAREER_INDEX_KEY = "eleven_careers_v3", CAREER_SLOT_PREFIX = "eleven_career_slot_", CAREER_CM_KEY = "eleven_career_cm_v1", CAREER_SLOTS = 5;
 function lsGet(k){ try{ return JSON.parse(window.localStorage.getItem(k) || "null"); }catch(e){ return null; } }
 function lsSet(k, v){ try{ if(v==null) window.localStorage.removeItem(k); else window.localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 function careerIndex(){
@@ -6608,49 +6616,89 @@ function careerTableHTML(){
     }).join("")+'</ol>' : '<p class="section-note">No goals yet this season.</p>')+'</div>';
 }
 /* ---------- coaches ----------
-   One coach for each part of the team. A better coach makes his players grow
-   faster at the end of each season (never past their potential), and a Silver
-   or Gold coach also slows down players over 30. Coaches stay at the club. */
-var CAREER_COACHES = [["GK","🧤","Goalkeeping coach","goalkeepers"],["Defence","🛡️","Defence coach","defenders"],["Midfield","🎯","Midfield coach","midfielders"],["Attack","⚽","Attacking coach","forwards"]];
-var CAREER_COACH_LEVELS = [["None",""],["Bronze","★"],["Silver","★★"],["Gold","★★★"]];
-var CAREER_COACH_COST = [0, 0.06, 0.15, 0.35];
-function careerCoachLevel(cat){ return career && career.coaches ? (career.coaches[cat] || 0) : 0; }
-function careerCoachPrice(level){
-  var c = careerCountry(), v = careerScale(c, career.tier)*CAREER_COACH_COST[level], step = v>=1e6 ? 5e4 : 1e3;
-  return Math.max(5000, Math.round(v/step)*step);
+   Four coach slots: goalkeeping, defence, midfield and attack. Each coach is
+   rated out of 5 stars for Experience and Judgment.
+   Experience: extra growth every season for his players with room to grow
+     (1-2 stars +1, 3-4 stars +2, 5 stars +3; never past their potential).
+   Judgment: 3+ stars and his players never grow less than expected,
+     4+ stars and players over 30 drop 1 less a season, 5 stars and they drop 2 less.
+   Price goes up with the stars: 5 and 5 costs €10M. A new list of coaches is
+   available every season; hiring one replaces the coach you had. */
+var CAREER_COACHES = [["GK","🧤","Goalkeeping coach","goalkeepers"],["Defence","🛡️","Defensive coach","defenders"],["Midfield","🎯","Midfield coach","midfielders"],["Attack","⚽","Attacking coach","forwards"]];
+var CAREER_COACH_EXP = [0,1,1,2,2,3];
+function careerCoach(cat){
+  var c = career && career.coaches ? career.coaches[cat] : null;
+  if(typeof c==="number"){ /* older saves: Bronze/Silver/Gold levels */
+    c = c ? {n:"Coach", e:[0,2,3,5][c], j:[0,2,3,4][c]} : null;
+    career.coaches[cat] = c;
+  }
+  return c || null;
 }
-function careerCoachEffect(level){
-  return level===0 ? 'No extra growth.' : '+'+level+' growth a season for young players'+(level>=2 ? ', and players over 30 drop 1 less' : '')+'.';
+function careerCoachGrowth(cat){ var c = careerCoach(cat); return c ? CAREER_COACH_EXP[c.e] : 0; }
+function careerCoachJudgment(cat){ var c = careerCoach(cat); return c ? c.j : 0; }
+function careerCoachPrice(e, j){
+  var v = 10e6*Math.pow((e+j)/10, 2.4), step = v>=1e6 ? 5e4 : 1e4;
+  return Math.max(50000, Math.round(v/step)*step);
 }
-function careerBuyCoach(cat){
+function careerStarRow(n){ var s = ''; for(var i=1; i<=5; i++) s += i<=n ? '★' : '☆'; return '<span class="cc-stars" title="'+n+' out of 5">'+s+'</span>'; }
+function careerCoachEffectText(e, j){
+  var out = ['+'+CAREER_COACH_EXP[e]+' growth a season for players with room to grow'];
+  if(j>=3) out.push('they never grow less than expected');
+  if(j>=4) out.push('players over 30 drop '+(j>=5 ? 2 : 1)+' less');
+  return out.join(', ')+'.';
+}
+/* This season's coaches looking for a job, for one slot. */
+function careerCoachCandidates(cat){
+  var co = careerCountry(), pool = careerWorld().names[co.region];
+  var R = careerRand(careerHash("coach|"+(career.id || "")+"|"+career.season+"|"+cat)), out = [];
+  for(var i=0; i<5; i++){
+    var n = pool[0][Math.floor(R()*pool[0].length)]+" "+pool[1][Math.floor(R()*pool[1].length)];
+    var e = 1+Math.floor(Math.pow(R(), 1.3)*5), j = 1+Math.floor(Math.pow(R(), 1.3)*5);
+    if(i===0){ e = 5; j = 5; } /* there's always one top coach, at the top price */
+    else if(e>=5 && j>=5) j = 4;
+    out.push({id:cat+i, n:n, e:Math.min(5, e), j:Math.min(5, j)});
+  }
+  var hired = (career.coachHired || {})[career.season] || {};
+  return out.filter(function(x){ return !hired[x.id]; }).sort(function(x, y){ return (y.e+y.j)-(x.e+x.j); });
+}
+function careerHireCoach(cat, id){
   if(!career) return;
-  var cur = careerCoachLevel(cat), nx = cur+1;
-  if(nx>=CAREER_COACH_LEVELS.length) return;
-  var price = careerCoachPrice(nx), info = CAREER_COACHES.filter(function(x){ return x[0]===cat; })[0];
+  var x = careerCoachCandidates(cat).filter(function(c){ return c.id===id; })[0];
+  if(!x) return;
+  var price = careerCoachPrice(x.e, x.j), info = CAREER_COACHES.filter(function(c){ return c[0]===cat; })[0], cur = careerCoach(cat);
   if(career.money<price) return;
-  askConfirm("Hire a "+CAREER_COACH_LEVELS[nx][0]+" "+info[2].toLowerCase()+" for "+fmtMoney(price)+"?", function(){
+  askConfirm("Hire "+x.n+" as your "+info[2].toLowerCase()+" (Experience "+x.e+"/5, Judgment "+x.j+"/5) for "+fmtMoney(price)+"?"+(cur ? " "+cur.n+" will leave." : ""), function(){
     career.money -= price;
     career.coaches = career.coaches || {};
-    career.coaches[cat] = nx;
+    career.coaches[cat] = {n:x.n, e:x.e, j:x.j};
+    career.coachHired = career.coachHired || {};
+    var h = career.coachHired[career.season] = career.coachHired[career.season] || {};
+    h[x.id] = true;
+    _careerTeamCache = {};
     saveCareer(); render();
   });
 }
 function careerCoachesHTML(){
   var cards = CAREER_COACHES.map(function(x){
-    var L = careerCoachLevel(x[0]), nx = L+1, max = nx>=CAREER_COACH_LEVELS.length;
+    var cur = careerCoach(x[0]);
     var n = career.squad.filter(function(p){ return (POS_CATEGORY[p.pos[0]] || "Midfield")===x[0]; }).length;
-    var price = max ? 0 : careerCoachPrice(nx), ok = !max && career.money>=price;
-    return '<div class="car-coach'+(L ? ' on' : '')+'"><div class="cc-top"><span class="cc-ico">'+x[1]+'</span><span class="grow"><b>'+x[2]+'</b><br>'+
-        '<span class="section-note">'+(L ? '<span class="cc-stars">'+CAREER_COACH_LEVELS[L][1]+'</span> '+CAREER_COACH_LEVELS[L][0] : 'No coach yet')+' · coaches your '+n+' '+x[3]+'</span></span></div>'+
-      '<p class="section-note">'+careerCoachEffect(L)+'</p>'+
-      (max ? '<div class="shop-owned">✓ Best coach hired</div>' :
-        '<button class="btn'+(ok ? ' btn-primary' : '')+'" data-action="career-coach" data-cat="'+x[0]+'"'+(ok ? '' : ' disabled')+'>'+(L ? 'Upgrade to ' : 'Hire ')+CAREER_COACH_LEVELS[nx][0]+' · '+fmtMoney(price)+'</button>'+
-        '<p class="section-note" style="margin-top:6px;">'+CAREER_COACH_LEVELS[nx][0]+': '+careerCoachEffect(nx)+'</p>')+
-    '</div>';
+    var head = '<div class="cc-top"><span class="cc-ico">'+x[1]+'</span><span class="grow"><b>'+x[2]+'</b><br><span class="section-note">Coaches your '+n+' '+x[3]+'</span></span></div>';
+    var now = cur ? '<div class="cc-now"><b>'+esc(cur.n)+'</b><div class="cc-srow"><span class="cc-lbl">Experience</span>'+careerStarRow(cur.e)+'</div><div class="cc-srow"><span class="cc-lbl">Judgment</span>'+careerStarRow(cur.j)+'</div>'+
+        '<p class="section-note">'+careerCoachEffectText(cur.e, cur.j)+'</p></div>'
+      : '<div class="cc-now empty"><span class="section-note">No coach yet: no extra growth.</span></div>';
+    var cands = careerCoachCandidates(x[0]).map(function(c){
+      var price = careerCoachPrice(c.e, c.j), ok = career.money>=price;
+      return '<li><span class="grow"><b>'+esc(c.n)+'</b><br><span class="cc-mini">Exp '+careerStarRow(c.e)+'</span> <span class="cc-mini">Jdg '+careerStarRow(c.j)+'</span></span>'+
+        '<button class="btn'+(ok ? ' btn-primary' : '')+'" data-action="career-coach" data-cat="'+x[0]+'" data-id="'+c.id+'"'+(ok ? '' : ' disabled')+'>'+fmtMoney(price)+'</button></li>';
+    }).join("");
+    return '<div class="car-coach'+(cur ? ' on' : '')+'">'+head+now+
+      '<div class="cc-list-h eyebrow">Coaches you can hire</div><ul class="car-list cc-list">'+(cands || '<li><span class="section-note">No more coaches this season.</span></li>')+'</ul></div>';
   }).join("");
-  return '<div class="card mcard"><h3>Coaches</h3><p class="section-note">Hire coaches to make your players grow faster. Each one works with one part of your team: '+
-      'a Bronze coach adds +1 to the growth of his players every season, Silver +2 and Gold +3 (players never go past their potential). Silver and Gold coaches also slow down players over 30. '+
-      'Coaches stay at your club for the whole career. You have '+moneyHTML(career.money)+'.</p><div class="car-coaches">'+cards+'</div>'+
+  return '<div class="card mcard"><h3>Coaches</h3><p class="section-note">You have 4 coach slots: goalkeeping, defensive, midfield and attacking. Every coach is rated out of 5 stars for:</p>'+
+      '<ul class="cc-explain"><li><b>Experience</b>: how much faster his players grow each season: 1–2 stars +1, 3–4 stars +2, 5 stars +3 (never past their potential).</li>'+
+      '<li><b>Judgment</b>: 3 stars or more and his players never grow less than expected; 4 stars and players over 30 drop 1 less a season; 5 stars and they drop 2 less.</li></ul>'+
+      '<p class="section-note">More stars cost more: a 5-star, 5-star coach costs '+fmtMoney(careerCoachPrice(5, 5))+'. Hiring a coach replaces the one you had. New coaches are looking for work every season. You have '+moneyHTML(career.money)+'.</p>'+
+      '<div class="car-coaches">'+cards+'</div>'+
       '<p class="section-note" style="margin-top:10px;">See what each player should gain in the <a href="#" data-action="career-tab" data-tab="potential">Potential</a> tab.</p></div>';
 }
 /* Potential tab: every player's overall, potential, and how much he should
@@ -6985,7 +7033,7 @@ document.getElementById("app").addEventListener("click", function(e){
     case "go-shop": state.screen="shop"; render(); break;
     case "go-career": career = loadCareer(); state.careerMenu = false; state.careerNew = false; state.screen="career"; render(); break;
     case "career-open": careerOpen(t.getAttribute("data-id")); break;
-    case "career-coach": careerBuyCoach(t.getAttribute("data-cat")); break;
+    case "career-coach": careerHireCoach(t.getAttribute("data-cat"), t.getAttribute("data-id")); break;
     case "career-delete": careerDelete(t.getAttribute("data-id")); break;
     case "career-new": if(careerIndex().slots.length<CAREER_SLOTS){ career = null; state.careerNew = true; state.careerMenu = false; state.careerPick = null; render(); } break;
     case "career-menu": career = null; state.careerMenu = true; state.careerNew = false; render(); break;
