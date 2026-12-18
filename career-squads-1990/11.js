@@ -1,0 +1,1 @@
+window.FXI_SQ90=window.FXI_SQ90||{};FXI_SQ90[11]={"0":[["Iván Zamorano","🇨🇱","F",0,81,1967]],"2":[["Mats Gren","🇸🇪","D",0,0,1963,74]],"4":[["Mirsad Baljić","🇷🇸","D",0,0,1962,78],["Néstor Clausen","🇦🇷","D",0,0,1962,80]],"7":[["Roger Ljung","🇸🇪","D",0,0,1966,74]],"8":[["John Eriksen","🇩🇰","F",0,0,1957,75]],"9":[["Franco Navarro","🇵🇪","F",0,0,1961]]};

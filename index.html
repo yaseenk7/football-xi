@@ -607,6 +607,7 @@
   .car-era-card b{font-size:18px;}
   .car-era-card .ce-year{font-family:inherit;font-size:28px;font-weight:800;color:#2f7d4f;letter-spacing:.5px;}
   .car-era-card.classic .ce-year{color:#b07a1e;}
+  .car-era-card.retro .ce-year{color:#a8326e;}
   .car-era{display:inline-block;font-size:10px;font-weight:800;padding:1px 5px;border-radius:4px;background:#b07a1e;color:#fff;margin-right:4px;}
   .car-val{display:flex;flex-direction:column;align-items:flex-end;min-width:56px;line-height:1.1;margin-right:6px;}
   .car-val b{font-size:14px;} .car-q{font-size:20px;color:var(--gold, #c9a227);}
@@ -5100,14 +5101,23 @@ var CAREER_SQUAD_MAX = 32, CAREER_SQUAD_MIN = 14, CAREER_SQUAD_FLOOR = 20, CAREE
 var CAREER_TIER_DROP = 5.5;
 var career = null, _careerSimulating = false, _careerWorldLoading = false;
 var _cw = null, _cwEra = null; /* the world, unpacked */
-/* Two worlds: today's (2026-27) and the 2006-07 classic world. A career
-   remembers which one it's in (career.era: 0 or 2006). */
+/* Three worlds: today's (2026-27), the 2006-07 classic world and the 1989-90
+   one. A career remembers which one it's in (career.era: 0, 2006 or 1990).
+   The two classic worlds work the same way: real squads of the time, young
+   future greats at their real clubs, 3 or 2 substitutes and older prices. */
+var CAREER_ERAS = {
+  0:{w:"FXI_WORLD", src:"career-world.js?v=2", sq:"FXI_SQ", dir:"career-squads/", sqv:3, base:2025, label:"2026-27", subs:5},
+  2006:{w:"FXI_WORLD06", src:"career-world-2006.js?v=3", sq:"FXI_SQ06", dir:"career-squads-2006/", sqv:2, base:2005, label:"2006", subs:3},
+  1990:{w:"FXI_WORLD90", src:"career-world-1990.js?v=1", sq:"FXI_SQ90", dir:"career-squads-1990/", sqv:1, base:1988, label:"1990", subs:2}
+};
 function careerEraNow(){ return career ? (career.era || 0) : (state.careerEra || 0); }
-function careerIs06(){ return careerEraNow()===2006; }
-function careerWData(){ return careerIs06() ? window.FXI_WORLD06 : window.FXI_WORLD; }
-function careerSq(){ if(careerIs06()) return (window.FXI_SQ06 = window.FXI_SQ06 || {}); return (window.FXI_SQ = window.FXI_SQ || {}); }
-function careerSqPath(ci){ return careerIs06() ? "career-squads-2006/"+ci+".js?v=2" : "career-squads/"+ci+".js?v=3"; }
-function careerBaseYear(era){ return (era==null ? careerEraNow() : era)===2006 ? 2005 : 2025; }
+function careerEraInfo(era){ return CAREER_ERAS[era==null ? careerEraNow() : era] || CAREER_ERAS[0]; }
+/* a classic world (2006 or 1990) rather than today's */
+function careerIsOld(){ return careerEraNow()!==0; }
+function careerWData(){ return window[careerEraInfo().w]; }
+function careerSq(){ var k = careerEraInfo().sq; return (window[k] = window[k] || {}); }
+function careerSqPath(ci){ var e = careerEraInfo(); return e.dir+ci+".js?v="+e.sqv; }
+function careerBaseYear(era){ return careerEraInfo(era).base; }
 
 /* ---------- the world ---------- */
 function careerWorld(){
@@ -5120,8 +5130,8 @@ function careerWorld(){
   var REAL_COUNTRIES = {"England":1,"Spain":1,"Germany":1,"Italy":1,"France":1,"Netherlands":1,"Portugal":1};
   /* only the clubs with this season's squads: the older lists (Manchester
      United, Juventus...) use their real current squads instead */
-  if(!careerIs06()) CLUBS.forEach(function(c){ if(c.league && c.players.length>=6) realByNorm[careerNorm(c.club)] = c; });
-  if(!careerIs06()) CURRENT_CLUBS.forEach(function(cc){
+  if(!careerIsOld()) CLUBS.forEach(function(c){ if(c.league && c.players.length>=6) realByNorm[careerNorm(c.club)] = c; });
+  if(!careerIsOld()) CURRENT_CLUBS.forEach(function(cc){
     var c = careerClubByName(cc.club);
     if(c) cc.aka.forEach(function(a){ realByNorm[careerNorm(a)] = c; });
   });
@@ -5148,7 +5158,7 @@ function careerLoadWorld(){
   if(careerWData() || _careerWorldLoading) return;
   _careerWorldLoading = true;
   var s = document.createElement("script");
-  s.src = careerIs06() ? "career-world-2006.js?v=3" : "career-world.js?v=2";
+  s.src = careerEraInfo().src;
   s.onload = function(){ _careerWorldLoading = false; if(state.screen==="career") render(); };
   s.onerror = function(){ _careerWorldLoading = false; state.careerLoadError = true; if(state.screen==="career") render(); };
   document.head.appendChild(s);
@@ -5274,8 +5284,16 @@ function careerPotBonus(age, u){
 /* Potentials set by hand in the 2006 career. */
 var CAREER_POT06 = {"Cristiano Ronaldo":99, "Wayne Rooney":97};
 var CAREER_POS06 = {"Cristiano Ronaldo":["ST","LW","RW"], "Sergio Busquets":["CDM","CM"], "Ronaldinho":["LW","CAM","RW"]};
+/* Positions set by hand in a classic world: the 2006 list above, and for
+   1989-90 the stars' positions that come with that world's data. */
+function careerPosFix(n, era){
+  era = era==null ? careerEraNow() : era;
+  if(era===2006) return CAREER_POS06[n] || null;
+  if(era===1990){ var W = window.FXI_WORLD90; return (W && W.pos && W.pos[n]) || null; }
+  return null;
+}
 function careerPotential(p){
-  if(careerIs06() && CAREER_POT06[p.n]) return Math.max(CAREER_POT06[p.n], p.rating);
+  if(careerEraNow()===2006 && CAREER_POT06[p.n]) return Math.max(CAREER_POT06[p.n], p.rating);
   if(p.pot!=null) return Math.max(p.pot, p.rating);
   var u = careerRand(careerHash("pot|"+p.n+"|"+(careerBorn(p) || "")))();
   /* the better he already is, the less room is left at the top */
@@ -5361,8 +5379,8 @@ var CAREER_EXTRA_ADD = {
 };
 function careerExtraPlayers(clubName){
   var W = careerWData();
-  var x = (!careerIs06() && W && W.extra && W.extra[clubName]) || [];
-  if(!careerIs06() && CAREER_EXTRA_ADD[clubName]) x = CAREER_EXTRA_ADD[clubName].concat(x);
+  var x = (!careerIsOld() && W && W.extra && W.extra[clubName]) || [];
+  if(!careerIsOld() && CAREER_EXTRA_ADD[clubName]) x = CAREER_EXTRA_ADD[clubName].concat(x);
   return x.map(function(a){ var p = {k:"x:"+a[0], n:a[0], nat:a[1], pos:a[2].slice(), rating:a[3]}; if(a[4]) p.born = a[4]; return p; });
 }
 /* Free agents: players without a club this season. They cost no transfer
@@ -5388,10 +5406,10 @@ function careerPrice(p){
   /* a wonderkid's huge potential is hidden, so it only adds a little to his price */
   var v = careerValue(p.rating+Math.max(0, careerPotential(p)-p.rating)*(p.wonder ? 0.1 : 0.3)), age = careerAge(p);
   /* 2006 fees were lower than today's: a tenth off everything */
-  if(careerIs06()) v *= 0.9;
+  if(careerIsOld()) v *= 0.9;
   /* young players cost more: up to half as much again for a teenager */
   var mult = !age ? 1 : age<=19 ? 1.5 : age<=21 ? 1.35 : age<=23 ? 1.2 : age<=25 ? 1.1 : age>30 ? Math.max(0.25, Math.pow(0.8, age-30)) : 1;
-  if(mult!==1 || careerIs06()){ v *= mult; var step = v>=1e7 ? 5e5 : v>=1e6 ? 5e4 : 1e3; v = Math.round(v/step)*step; }
+  if(mult!==1 || careerIsOld()){ v *= mult; var step = v>=1e7 ? 5e5 : v>=1e6 ? 5e4 : 1e3; v = Math.round(v/step)*step; }
   return p.free ? Math.max(1000, Math.round(v*0.25/1000)*1000) : v;
 }
 /* Current level of a club with a generated squad. */
@@ -5410,7 +5428,7 @@ var CAREER_STARS = {
   "Santos":[["Neymar","🇧🇷",["LW","CAM"],80,1992]]
 };
 function careerStars(clubName){
-  if(careerIs06()) return [];
+  if(careerIsOld()) return [];
   return (CAREER_STARS[clubName] || []).map(function(a){ return {k:"s:"+a[0], n:a[0], nat:a[1], pos:a[2].slice(), rating:a[3], born:a[4]}; });
 }
 /* A club's real squad from Wikipedia (names, nationality, position group and
@@ -5451,9 +5469,9 @@ function careerWorldRows(c, club, rating){
     /* an international is never rated below his national team's level */
     if(!a[4] && a[6]) r = Math.max(r, Math.min(88, a[6]+(h%3)-1));
     var q = {k:"w:"+c.i+":"+club.id+":"+i, n:a[0], nat:a[1], pos:careerWorldPos(a[2], no), rating:r};
-    var fx = a[4] && !careerIs06() && careerFxiPlayer(a[0]);
+    var fx = a[4] && !careerIsOld() && careerFxiPlayer(a[0]);
     if(fx) q.pos = fx.pos.slice();
-    if(careerIs06() && CAREER_POS06[a[0]]) q.pos = CAREER_POS06[a[0]].slice();
+    var pf = careerIsOld() && careerPosFix(a[0]); if(pf) q.pos = pf.slice();
     var b = a[5] || careerBorn(q);
     /* no birth year on record: an estimate from his squad number (first-team
        numbers are usually older players, high numbers the youngsters) */
@@ -5614,8 +5632,8 @@ function careerSubs(inXI){
   rest.forEach(function(p){ if(!used[p.k] && out.length<CAREER_SUBS){ used[p.k] = true; out.push(p.k); } });
   return out;
 }
-/* Substitutions in a match: 3 in the 2006 career, 5 today. */
-function careerSubsMax(){ return careerIs06() ? 3 : 5; }
+/* Substitutions in a match: 2 in 1989-90, 3 in the 2006 career, 5 today. */
+function careerSubsMax(){ return careerEraInfo().subs; }
 function careerBenchEntry(p){ return {k:p.k, n:p.n, pos:p.pos.slice(), rating:p.rating}; }
 function careerMyBench(team){
   var inXI = {}, byK = {};
@@ -6061,7 +6079,7 @@ function loadCareer(id){
   if(!(c && c.v===2 && Array.isArray(c.pyr))) return null;
   c.id = id;
   /* fix positions set by hand in squads saved before the change */
-  if(c.era===2006) (c.squad || []).concat((c.loanedOut || []).map(function(x){ return x.p; })).forEach(function(p){ if(CAREER_POS06[p.n]) p.pos = CAREER_POS06[p.n].slice(); });
+  if(c.era) (c.squad || []).concat((c.loanedOut || []).map(function(x){ return x.p; })).forEach(function(p){ var pf = careerPosFix(p.n, c.era); if(pf) p.pos = pf.slice(); });
   /* players saved without a birth year (no record of it): an estimated age */
   (c.squad || []).concat((c.loanedOut || []).map(function(x){ return x.p; })).forEach(function(p){ if(!p.born) p.born = careerBaseYear(c.era || 0)+1-(20+careerHash("age|"+p.n)%11); });
   careerShareCM(c);
@@ -6101,7 +6119,7 @@ function careerMenuHTML(){
   var ix = careerIndex(), full = ix.slots.length>=CAREER_SLOTS;
   var rows = ix.slots.slice().sort(function(a, b){ return (b.updated || 0)-(a.updated || 0); }).map(function(sl){
     return '<li><span class="grow"><b>'+(sl.flag ? sl.flag+' ' : '')+esc(sl.club || "Career")+'</b><br><span class="section-note">'+
-      (sl.era===2006 ? '<span class="car-era">2006</span> ' : '')+(sl.season ? careerSeasonLabel(sl.season, sl.era || 0)+' · ' : '')+esc(sl.div || "")+(sl.money!=null ? ' · '+fmtMoney(sl.money) : '')+(sl.trophies ? ' · 🏆 '+sl.trophies : '')+'</span></span>'+
+      (sl.era ? '<span class="car-era">'+careerEraInfo(sl.era).label+'</span> ' : '')+(sl.season ? careerSeasonLabel(sl.season, sl.era || 0)+' · ' : '')+esc(sl.div || "")+(sl.money!=null ? ' · '+fmtMoney(sl.money) : '')+(sl.trophies ? ' · 🏆 '+sl.trophies : '')+'</span></span>'+
       '<button class="btn btn-primary" data-action="career-open" data-id="'+esc(sl.id)+'">'+(sl.id===ix.active ? 'Continue' : 'Play')+'</button>'+
       '<button class="btn btn-ghost" data-action="career-delete" data-id="'+esc(sl.id)+'">Delete</button></li>';
   }).join("");
@@ -6132,7 +6150,8 @@ var CAREER_CONFED = {
   "Brazil":"CONMEBOL","Argentina":"CONMEBOL","Colombia":"CONMEBOL","Chile":"CONMEBOL","Uruguay":"CONMEBOL",
   "United States":"CONCACAF","Mexico":"CONCACAF",
   "Japan":"AFC","South Korea":"AFC","China":"AFC","Saudi Arabia":"AFC","United Arab Emirates":"AFC","Qatar":"AFC","Australia":"AFC",
-  "Egypt":"CAF","Morocco":"CAF","South Africa":"CAF"
+  "Egypt":"CAF","Morocco":"CAF","South Africa":"CAF",
+  "West Germany":"UEFA","East Germany":"UEFA","Soviet Union":"UEFA","Yugoslavia":"UEFA","Czechoslovakia":"UEFA","Armenia":"UEFA"
 };
 /* [national cup, league cup, super cup] for each country (null: it has none) */
 var CAREER_DOM_CUPS = {
@@ -6151,8 +6170,17 @@ var CAREER_DOM_CUPS = {
   "Mexico":[null,null,"Campeón de Campeones"],"Japan":["Emperor's Cup","J.League Cup","Japanese Super Cup"],"South Korea":["Korea Cup",null,null],
   "China":["Chinese FA Cup",null,"Chinese FA Super Cup"],"Saudi Arabia":["King's Cup",null,"Saudi Super Cup"],"United Arab Emirates":["UAE President's Cup","UAE League Cup","UAE Super Cup"],
   "Qatar":["Emir of Qatar Cup",null,null],"Australia":["Australia Cup",null,null],"Egypt":["Egypt Cup","Egyptian League Cup","Egyptian Super Cup"],
-  "Morocco":["Moroccan Throne Cup",null,null],"South Africa":["Nedbank Cup","Carling Knockout",null]
+  "Morocco":["Moroccan Throne Cup",null,null],"South Africa":["Nedbank Cup","Carling Knockout",null],
+  "West Germany":["DFB-Pokal",null,"DFB-Supercup"],"East Germany":["FDGB-Pokal",null,null],"Soviet Union":["Soviet Cup",null,null],
+  "Yugoslavia":["Yugoslav Cup",null,null],"Czechoslovakia":["Czechoslovak Cup",null,null],"Armenia":["Armenian Cup",null,"Armenian Supercup"]
 };
+/* The cups as they were called in 1989-90. */
+var CAREER_CUP_NAMES90 = {"UEFA Champions League":"European Cup","UEFA Europa League":"UEFA Cup","UEFA Conference League":"Cup Winners' Cup",
+  "UEFA Super Cup":"European Super Cup","Carabao Cup":"Littlewoods Cup","Community Shield":"Charity Shield","Johan Cruyff Shield":"Dutch Supercup",
+  "Copa Sudamericana":"Supercopa Sudamericana","AFC Champions League Elite":"Asian Club Championship","AFC Champions League Two":"Asian Cup Winners' Cup",
+  "CAF Champions League":"African Cup of Champions Clubs","CAF Confederation Cup":"African Cup Winners' Cup","CONCACAF Champions Cup":"CONCACAF Champions' Cup",
+  "FIFA Intercontinental Cup":"Intercontinental Cup","J.League Cup":"JSL Cup","Australia Cup":"NSL Cup","Korea Cup":"Korean President's Cup"};
+function careerCupName(n){ return (careerEraNow()===1990 && n && CAREER_CUP_NAMES90[n]) || n; }
 /* Continental cups for each region: [key, name, size, slots by country rank]
    (countries ranked by strength; slots are taken from each country's final
    top-division table, best first; a club only plays one of them). */
@@ -6253,6 +6281,7 @@ function careerPow2(n){ var p = 1; while(p*2<=n) p *= 2; return p; }
 function careerRoundName(teams){ return teams===2 ? "Final" : teams===4 ? "Semi-finals" : teams===8 ? "Quarter-finals" : "Round of "+teams; }
 /* A knockout cup: draws the first round; later rounds pair the winners in order. */
 function careerMakeCup(key, kind, name, refs, cmKey, prizeKey, region){
+  name = careerCupName(name);
   refs = shuffled(refs.slice(0, careerPow2(refs.length)));
   if(refs.length<2) return null;
   var first = [];
@@ -6296,7 +6325,7 @@ function careerSetupCups(){
     CAREER_CONT[conf].forEach(function(cup, i){
       add(careerMakeCup(cup[0], "cont", cup[1], entries[cup[0]], cup[0], cup[0], conf), Math.round(L*(0.12+0.03*i)), L);
     });
-    if(conf==="CONCACAF"){
+    if(conf==="CONCACAF" && careerEraNow()!==1990){
       var lc = [];
       careerConfedCountries("CONCACAF").forEach(function(cc){ lc = lc.concat(careerTopOrder(cc.i)); });
       add(careerMakeCup("lgc", "cont", CAREER_LEAGUES_CUP[1], lc, "lgc", "lgc", conf), Math.round(L*0.35), Math.round(L*0.55));
@@ -6313,7 +6342,7 @@ function careerSetupCups(){
      America, and the final is against Europe's champion. */
   var ic = ["cafcl","acle","ccc","lib","ucl"].map(function(k){ return cw[k]; });
   if(ic.every(Boolean)){
-    var cup = {key:"intc", kind:"world", name:"FIFA Intercontinental Cup", cm:CAREER_CUP_CM.intc, prize:CAREER_CUP_PRIZE.intc, region:"World", size:5,
+    var cup = {key:"intc", kind:"world", name:careerCupName("FIFA Intercontinental Cup"), cm:CAREER_CUP_CM.intc, prize:CAREER_CUP_PRIZE.intc, region:"World", size:5,
       ties:[[[ic[0], ic[1]]]], res:[], next:0, sched:[], winner:null, runnerUp:null, ladder:ic.slice(2)};
     cup.sched = [Math.round(L*0.4), Math.round(L*0.45), Math.round(L*0.5), Math.round(L*0.55)];
     cups.push(cup);
@@ -6513,14 +6542,15 @@ function careerMyCupsHTML(){
    win, and how many times you've won it. */
 function careerTrophyList(){
   var c = careerCountry(), conf = CAREER_CONFED[c.name], dom = CAREER_DOM_CUPS[c.name] || [], out = [];
-  function count(name){ return career.trophies.filter(function(t){ return t.name===name; }).length; }
+  function count(name){ name = careerCupName(name); return career.trophies.filter(function(t){ return t.name===name; }).length; }
   c.tiers.forEach(function(t, ti){ out.push({name:t.name, sub:"Division "+(ti+1), cm:careerTrophyCM(c, ti), won:count(t.name), key:careerTrophyKey(c, ti)}); });
   [["dom",0],["lcup",1],["sup",2]].forEach(function(d){ if(dom[d[1]]) out.push({name:dom[d[1]], sub:d[1]===0 ? "National cup" : d[1]===1 ? "League cup" : "Super cup", cm:CAREER_CUP_CM[d[0]], won:count(dom[d[1]]), key:"cup|"+c.name+"|"+d[0]}); });
   var names = {usc:"UEFA Super Cup", recopa:"Recopa Sudamericana", cafsc:"CAF Super Cup", chlg:"UEFA–CONMEBOL Club Challenge", intc:"FIFA Intercontinental Cup", cwc:"FIFA Club World Cup"};
   (CAREER_CONT[conf] || []).forEach(function(cup){ out.push({name:cup[1], sub:conf, cm:CAREER_CUP_CM[cup[0]], won:count(cup[1]), key:"cup|"+cup[0]}); });
-  if(conf==="CONCACAF") out.push({name:CAREER_LEAGUES_CUP[1], sub:conf, cm:CAREER_CUP_CM.lgc, won:count(CAREER_LEAGUES_CUP[1]), key:"cup|lgc"});
+  if(conf==="CONCACAF" && careerEraNow()!==1990) out.push({name:CAREER_LEAGUES_CUP[1], sub:conf, cm:CAREER_CUP_CM.lgc, won:count(CAREER_LEAGUES_CUP[1]), key:"cup|lgc"});
   var sup = {UEFA:["usc","chlg"], CONMEBOL:["recopa","chlg"], CAF:["cafsc"]}[conf] || [];
   sup.concat(["intc","cwc"]).forEach(function(k){ out.push({name:names[k], sub:k==="intc" || k==="cwc" || k==="chlg" ? "World" : conf, cm:CAREER_CUP_CM[k], won:count(names[k]), key:"cup|"+k}); });
+  out.forEach(function(o){ o.name = careerCupName(o.name); });
   return out;
 }
 function careerTrophyGridHTML(){
@@ -6972,7 +7002,7 @@ var CAREER_WONDERKIDS = [
 /* A 2006 career saved before the young stars joined their clubs: your club
    gets its young stars (Messi, if you manage Barcelona) once. */
 function careerWkHome(){
-  if(!career || career.wkHome2 || !careerIs06()) return;
+  if(!career || career.wkHome2 || !careerIsOld()) return;
   career.wkHome2 = true;
   var have = {}, names = [];
   career.squad.forEach(function(p){ have[p.k] = true; });
@@ -6992,14 +7022,14 @@ function careerWkHome(){
 }
 /* Their 2006 club as it's named in the game (Son's school team is FC Seoul's). */
 var CAREER_WK_CLUB06 = {"Rot Weiss Ahlen":"Rot-Weiß Ahlen", "Vitória":"Vitória/BA", "Envigado":"Envigado FC", "Arab Contractors":"Al Mokawloon Al Arab", "Dongbuk High School":"FC Seoul"};
-var _careerWkByClub = null;
+var _careerWkByClub = null, _careerWkEra = null;
 function careerWkAtClub(clubName, ci){
-  if(!careerIs06()) return [];
-  if(!_careerWkByClub){
-    _careerWkByClub = {};
+  if(!careerIsOld()) return [];
+  if(!_careerWkByClub || _careerWkEra!==careerEraNow()){
+    _careerWkByClub = {}; _careerWkEra = careerEraNow();
     var w = careerWorld(), where = {};
     w.countries.forEach(function(c){ c.clubs.forEach(function(cl){ var k = careerNorm(cl.n); (where[k] = where[k] || []).push(c); }); });
-    careerWk06All().forEach(function(p){
+    careerWkOldAll().forEach(function(p){
       var cands = where[careerNorm(CAREER_WK_CLUB06[p.club] || p.club)] || [];
       if(!cands.length) return;
       /* two clubs with that name (Racing): the one in his own country */
@@ -7010,19 +7040,19 @@ function careerWkAtClub(clubName, ci){
   }
   return (_careerWkByClub[ci+"|"+careerNorm(clubName)] || []).map(function(p){ var q = {}; for(var k in p) q[k] = p[k]; q.pos = p.pos.slice(); return q; });
 }
-function careerWk06All(){
+function careerWkOldAll(){
   var w06 = careerWorld().wk || [];
   return w06.map(function(w){
     var q = {k:"w:"+w[0], n:w[0], nat:w[1], pos:w[2].slice(), rating:w[8], born:w[3], club:w[4], wonder:true, pot:Math.max(w[5], Math.min(w[6], w[7])), potLo:w[5], potHi:w[6]};
-    if(CAREER_POS06[w[0]]) q.pos = CAREER_POS06[w[0]].slice();
+    var pf = careerPosFix(w[0]); if(pf) q.pos = pf.slice();
     if(w[8]<=60) q.fee = Math.max(5, Math.min(15, Math.round(5+(w[8]-46)*10/14)))*1000;
     return q;
   });
 }
 function careerWonderkids(){
-  var w06 = careerIs06() && careerWorld().wk;
+  var w06 = careerIsOld() && careerWorld().wk;
   var mine = {}; if(career) career.squad.forEach(function(p){ mine[p.k] = true; });
-  if(w06) return careerWk06All().filter(function(p){ return !career.taken[p.k] && !mine[p.k]; });
+  if(w06) return careerWkOldAll().filter(function(p){ return !career.taken[p.k] && !mine[p.k]; });
   if(w06) return w06.map(function(w){
     /* [name, flag, positions, born, club, potLo, potHi, pot, rating] */
     /* the youngsters (rated 60 or less) are really cheap, €5K to €15K; the ones
@@ -7050,7 +7080,7 @@ function careerMarket(){
   if(_careerMarket && _careerMarket.key===key) return _careerMarket.list;
   var list = [], c = careerCountry(), seen = {};
   var icons = {}; ICONS.forEach(function(p){ icons[p.n] = true; });
-  if(!careerIs06()) CLUBS.forEach(function(cl){
+  if(!careerIsOld()) CLUBS.forEach(function(cl){
     if(!cl.league) return;
     cl.players.forEach(function(p){
       var k = "r:"+p.n;
@@ -7070,7 +7100,7 @@ function careerMarket(){
       careerRoster(id).forEach(function(p){ if(seen[p.k]) return; seen[p.k] = true; list.push(careerWkKeep(p, {k:p.k, n:p.n, nat:p.nat, pos:p.pos, rating:p.rating, born:p.born, club:club.n, div:t})); });
     }); });
   }
-  if(!careerIs06()) Object.keys(CAREER_STARS).forEach(function(cn){
+  if(!careerIsOld()) Object.keys(CAREER_STARS).forEach(function(cn){
     careerStars(cn).forEach(function(p){
       if(career.taken[p.k] || seen[p.k]) return;
       seen[p.k] = true; p.club = cn; list.push(p);
@@ -7289,6 +7319,7 @@ function careerEraHTML(){
     '<div class="card mcard"><h3>Which career?</h3><div class="car-eras">'+
       '<button class="car-era-card" data-action="career-era" data-era="0"><span class="ce-year">2026-27</span><b>This season</b><span class="section-note">Today\'s players and clubs in 50 countries, plus 39 wonderkids in youth academies.</span></button>'+
       '<button class="car-era-card classic" data-action="career-era" data-era="2006"><span class="ce-year">2006-07</span><b>2006 career</b><span class="section-note">Every country, club and squad as it was in 2006. The wonderkids are the young players of 2006 who went on to become great, from age 14, and they cost only €5K to €15K.</span></button>'+
+      '<button class="car-era-card retro" data-action="career-era" data-era="1990"><span class="ce-year">1989-90</span><b>1990 career</b><span class="section-note">Maradona\'s Napoli, Van Basten\'s Milan, West Germany, the Soviet Union and Yugoslavia. The wonderkids are the young players of 1989 who went on to become great (Zidane, Figo, Del Piero, Giggs, Beckham…), from age 14, and they cost only €5K to €15K.</span></button>'+
     '</div></div>';
 }
 /* Setup: country → division → group → club. */
@@ -7297,8 +7328,8 @@ function careerSetupHTML(){
   var hasOld = false; try{ hasOld = !!window.localStorage.getItem(CAREER_OLD_KEY); }catch(e){}
   var nSlots = careerIndex().slots.length;
   var head = '<div class="draft-head"><div class="draft-id"><h2>Career</h2><span class="formation-tag">Start a new career</span></div>'+
-    '<div class="head-actions"><button class="btn btn-ghost" data-action="career-era-back">'+(careerIs06() ? '← 2006 career' : '← This season')+'</button>'+(nSlots ? '<button class="btn btn-ghost" data-action="career-menu">← Your careers</button>' : '')+'</div></div>';
-  var intro = '<div class="card mcard"><h3>How it works</h3><p class="section-note">'+(careerIs06() ? '<b>2006 career:</b> every club and squad as it was in the 2006-07 season (or 2006 where the season runs through the calendar year). Pick any club in 50 countries, about 2,100 clubs. ' : 'Pick any club in 50 countries, from the top division right down to the lowest one, about 5,000 real clubs. ')+
+    '<div class="head-actions"><button class="btn btn-ghost" data-action="career-era-back">'+(careerIsOld() ? '← '+careerEraInfo().label+' career' : '← This season')+'</button>'+(nSlots ? '<button class="btn btn-ghost" data-action="career-menu">← Your careers</button>' : '')+'</div></div>';
+  var intro = '<div class="card mcard"><h3>How it works</h3><p class="section-note">'+(careerEraNow()===1990 ? '<b>1990 career:</b> every club as it was in the 1989-90 season (or 1989 where the season runs through the calendar year), with the real players of the time. Pick any club in 46 countries, about 1,300 clubs, from West Germany and the Soviet Union to Yugoslavia. Only 2 substitutes a match, like in 1990. ' : careerIsOld() ? '<b>2006 career:</b> every club and squad as it was in the 2006-07 season (or 2006 where the season runs through the calendar year). Pick any club in 50 countries, about 2,100 clubs. ' : 'Pick any club in 50 countries, from the top division right down to the lowest one, about 5,000 real clubs. ')+
     '<b>Money</b> buys players: you start with your club\'s budget, earn more from end-of-season prize money (the higher you finish, the more you get) and cup prizes, and get most of a player\'s value back when you sell. '+
     '<b>CM Coins</b> come from trophies, and only the first time you win each one: 25 for any league title, 35 for the Champions League. Play your country\'s cups too (like the FA Cup, Carabao Cup and Community Shield), and finish high enough to play in your continent\'s cups. Swap them for money in the CM Bank. '+
     'The top clubs of every division go up each season and the bottom ones go down.</p>'+

@@ -1,0 +1,1 @@
+window.FXI_SQ90=window.FXI_SQ90||{};FXI_SQ90[36]={"0":[["Eric Eichmann","🇺🇸","F",0,0,1965,64]],"2":[["Steve Trittschuh","🇺🇸","D",0,0,1965,64]],"5":[["John Stollmeyer","🇺🇸","M",0,0,1962,64],["Bruce Murray","🇺🇸","F",0,0,1966,64]],"6":[["Mike Windischmann","🇺🇸","D",0,0,1965,64],["John Harkes","🇺🇸","M",0,0,1967,64],["Brian Bliss","🇺🇸","D",0,0,1965,64]]};
