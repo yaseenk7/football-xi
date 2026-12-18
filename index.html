@@ -6362,7 +6362,7 @@ function careerExchange(n){
    of every club in your division and the ones next to it. */
 var _careerMarket = null;
 /* ---------- wonderkids ----------
-   Football XI's own made-up wonderkids: 17 to 20 years old, very cheap (€100K to €600K), rated 57 to 68, with
+   Football XI's own made-up wonderkids: 17 to 20 years old, very cheap (€100K to €600K), rated 57 to 65, with
    huge potential (92 to 99, most 97 to 99) and fast growth. They're at youth
    academies around the world, in the transfer market under "Wonderkids". */
 var CAREER_WONDERKIDS = [
@@ -6378,7 +6378,7 @@ var CAREER_WONDERKIDS = [
 function careerWonderkids(){
   return CAREER_WONDERKIDS.map(function(w){
     var R = careerRand(careerHash("wk|"+w[0]));
-    var age = 17+Math.floor(R()*4), rating = Math.max(57, Math.min(68, Math.round(60+(R()+R()-1)*3+(R()<0.15 ? R()*7 : 0)))); /* mostly 58 to 62, a few up to 68 */
+    var age = 17+Math.floor(R()*4), rating = Math.max(57, Math.min(65, Math.round(60+(R()+R()-1)*3+(R()<0.15 ? R()*5 : 0)))); /* mostly 58 to 62, never above 65 */
     var lo = R()<0.75 ? 97 : 92+Math.floor(R()*5), hi = 99;
     var pot = lo+Math.floor(R()*(hi-lo+1));
     var fee = (100+Math.floor(R()*11)*50)*1000;
