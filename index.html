@@ -5148,7 +5148,7 @@ function careerLoadWorld(){
   if(careerWData() || _careerWorldLoading) return;
   _careerWorldLoading = true;
   var s = document.createElement("script");
-  s.src = careerIs06() ? "career-world-2006.js?v=2" : "career-world.js?v=2";
+  s.src = careerIs06() ? "career-world-2006.js?v=3" : "career-world.js?v=2";
   s.onload = function(){ _careerWorldLoading = false; if(state.screen==="career") render(); };
   s.onerror = function(){ _careerWorldLoading = false; state.careerLoadError = true; if(state.screen==="career") render(); };
   document.head.appendChild(s);
@@ -5457,7 +5457,7 @@ function careerWorldRows(c, club, rating){
     var b = a[5] || careerBorn(q); if(b) q.born = b;
     return q;
   });
-  var wk = careerWkAtClub(club.n);
+  var wk = careerWkAtClub(club.n, c.i);
   if(wk.length){
     var wkN = {}; wk.forEach(function(p){ wkN[careerNorm(p.n)] = true; });
     list = list.filter(function(p){ return !wkN[careerNorm(p.n)]; });
@@ -5475,7 +5475,7 @@ function careerClubPlayers(c, club, rating){
   if(ws) return ws;
   if(!club.real){
     /* each star takes the place of a made-up player in his position */
-    careerStars(club.n).forEach(function(st){
+    careerStars(club.n).concat(careerWkAtClub(club.n, c.i)).forEach(function(st){
       var cat = POS_CATEGORY[st.pos[0]];
       for(var i=0; i<gen.length; i++) if(gen[i].k.charAt(0)==="g" && POS_CATEGORY[gen[i].pos[0]]===cat){ gen[i] = st; break; }
     });
@@ -6963,14 +6963,25 @@ var CAREER_WONDERKIDS = [
 ];
 /* 2006: the young stars play for their real clubs (Messi at Barcelona) until
    someone buys them. */
+/* Their 2006 club as it's named in the game (Son's school team is FC Seoul's). */
+var CAREER_WK_CLUB06 = {"Rot Weiss Ahlen":"Rot-Weiß Ahlen", "Vitória":"Vitória/BA", "Envigado":"Envigado FC", "Arab Contractors":"Al Mokawloon Al Arab", "Dongbuk High School":"FC Seoul"};
 var _careerWkByClub = null;
-function careerWkAtClub(clubName){
+function careerWkAtClub(clubName, ci){
   if(!careerIs06()) return [];
   if(!_careerWkByClub){
     _careerWkByClub = {};
-    careerWk06All().forEach(function(p){ var key = careerNorm(p.club); (_careerWkByClub[key] = _careerWkByClub[key] || []).push(p); });
+    var w = careerWorld(), where = {};
+    w.countries.forEach(function(c){ c.clubs.forEach(function(cl){ var k = careerNorm(cl.n); (where[k] = where[k] || []).push(c); }); });
+    careerWk06All().forEach(function(p){
+      var cands = where[careerNorm(CAREER_WK_CLUB06[p.club] || p.club)] || [];
+      if(!cands.length) return;
+      /* two clubs with that name (Racing): the one in his own country */
+      var c = cands.filter(function(x){ return x.flag===p.nat; })[0] || cands[0];
+      var key = c.i+"|"+careerNorm(CAREER_WK_CLUB06[p.club] || p.club);
+      (_careerWkByClub[key] = _careerWkByClub[key] || []).push(p);
+    });
   }
-  return (_careerWkByClub[careerNorm(clubName)] || []).map(function(p){ var q = {}; for(var k in p) q[k] = p[k]; q.pos = p.pos.slice(); return q; });
+  return (_careerWkByClub[ci+"|"+careerNorm(clubName)] || []).map(function(p){ var q = {}; for(var k in p) q[k] = p[k]; q.pos = p.pos.slice(); return q; });
 }
 function careerWk06All(){
   var w06 = careerWorld().wk || [];
