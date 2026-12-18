@@ -6481,7 +6481,7 @@ function careerMarketButtons(p){
   if(career.talksOff && career.talksOff[p.k]===career.season) return '<button class="btn" disabled>Talks ended</button>';
   if(!careerPriceKnown(p)){
     var j = careerScoutJob(p.k);
-    var sc = careerFreeScout(), blind = career.squad.length<CAREER_SQUAD_MAX ? '<button class="btn" data-action="career-buy" data-key="'+esc(p.k)+'" title="Bid without knowing his value">Bid · ?</button>' : '';
+    var sc = careerFreeScout(), blind = '<button class="btn" data-action="career-buy" data-key="'+esc(p.k)+'" title="Bid without knowing his value"'+(full ? ' disabled' : '')+'>Bid · ?</button>';
     if(j) return '<span class="car-mbtns"><button class="btn" disabled>🔍 '+j.left+' match'+(j.left===1 ? '' : 'es')+'</button>'+blind+'</span>';
     return '<span class="car-mbtns">'+(sc ? '<button class="btn btn-primary" data-action="career-scout" data-key="'+esc(p.k)+'">🔍 Scout</button>'
       : '<button class="btn" data-action="career-tab" data-tab="scouting">'+((career.scouts || []).length ? 'Scouts busy' : 'Hire a scout')+'</button>')+blind+'</span>';
@@ -7390,7 +7390,7 @@ function careerMarketRows(){
   if(!list) return '<div class="car-empty"><b>🔎 Search for a player</b><br><span class="section-note">Type a name (or a club), or pick a filter: position, nationality, age, rating, price, or free agents only.</span></div>';
   if(!list.length) return '<p class="section-note" style="margin-top:12px;">No players match. Try fewer filters.</p>';
   var full = career.squad.length>=CAREER_SQUAD_MAX, c = careerCountry(), more = list.length>50;
-  return loading+'<p class="section-note" style="margin-top:10px;">'+list.length+' player'+(list.length===1 ? '' : 's')+' found'+(more ? ', showing the best 50' : '')+'</p><ul class="car-list">'+list.slice(0, 50).map(function(p){
+  return loading+(full ? '<div class="car-hint">Your squad is full ('+CAREER_SQUAD_MAX+'/'+CAREER_SQUAD_MAX+' players), so you can\'t sign anyone. Sell or loan out a player in the <b>Squad</b> tab first.</div>' : '')+'<p class="section-note" style="margin-top:10px;">'+list.length+' player'+(list.length===1 ? '' : 's')+' found'+(more ? ', showing the best 50' : '')+'</p><ul class="car-list">'+list.slice(0, 50).map(function(p){
     var price = careerPrice(p), age = careerAge(p), known = careerPriceKnown(p), rep = careerReport(p.k);
     return '<li><b class="num car-r" style="color:'+tierFor(p.rating).color+'">'+p.rating+'</b><span class="grow"><b>'+p.nat+' '+esc(p.n)+'</b><br><span class="section-note">'+p.pos.join(" · ")+(age ? ' · age '+age : '')+' · '+(p.free ? '<b class="car-free">Free agent</b>' : (p.cflag && p.cflag!==c.flag ? p.cflag+' ' : '')+esc(p.club)+(p.div!=null ? ' ('+esc(c.tiers[p.div].name)+')' : ''))+(rep ? ' · <span class="car-pot" title="From your scout\'s report">POT '+rep.lo+' - '+rep.hi+'</span>' : '')+'</span></span>'+
       '<span class="car-val">'+(known ? '<span class="section-note">'+(p.free ? 'Fee' : 'Value')+'</span><b>'+fmtMoney(price)+'</b>' : '<b class="car-q" title="Unknown: scout him to find out">?</b>')+'</span>'+
