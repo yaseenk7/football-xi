@@ -565,6 +565,17 @@
   .car-drow.drop-over,.car-list.drop-over{background:color-mix(in srgb, #ffd54a 22%, var(--surface));border-radius:6px;}
   .car-handle{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:18px;color:var(--muted);padding:4px 2px;}
   .car-empty{opacity:.75;}
+  .subpanel{margin-top:10px;background:#0b2415;color:#fff;padding:12px;border-radius:var(--radius-sm);display:flex;flex-direction:column;gap:8px;}
+  .sp-head{display:flex;justify-content:space-between;align-items:center;font-size:14px;}
+  .sp-head span{font-size:12px;opacity:.8;}
+  .sp-cols{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .sp-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.75;margin-bottom:4px;}
+  .sp-row{display:flex;align-items:center;gap:6px;width:100%;background:rgba(255,255,255,.08);border:1px solid transparent;color:#fff;border-radius:6px;padding:5px 6px;margin-bottom:4px;font-size:12px;cursor:pointer;text-align:left;}
+  .sp-row.on{border-color:#ffd54a;background:rgba(255,213,74,.18);}
+  .sp-row .pos-tag{font-size:9.5px;padding:1px 4px;}
+  .sp-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .sp-acts{display:flex;gap:8px;flex-wrap:wrap;}
+  .sp-acts .btn{padding:7px 12px;font-size:13px;}
   .car-list li.car-drow{flex-wrap:wrap;row-gap:6px;}
   .car-acts{display:flex;flex-wrap:wrap;gap:6px;width:100%;padding-left:28px;}
   .car-acts .car-loan{align-self:center;}
@@ -3461,12 +3472,65 @@ function rankedBoost(){
   return RANKED_BOOST_LOW + (RANKED_BOOST_HIGH-RANKED_BOOST_LOW)*f;
 }
 function simulateMatch(teams){
+  /* Each team is copied, so substitutions never change the team you picked. */
+  teams = teams.map(function(t){ var c = {}; for(var key in t) c[key] = t[key]; c.players = t.players.slice(); c.bench = (t.bench || []).slice(); c.subsOn = []; return c; });
   var G = teams.map(matchLines), S = teams.map(teamStrength);
   var RB = (state.match && !state.match.friend && !state.match.career && !_careerSimulating) ? rankedBoost() : 0;
   if(RB){ S[0].att += RB; S[0].mid += RB; S[0].def += RB; S[0].gk += RB; }
   var kf = [], st = {g:[0,0], sh:[0,0], ot:[0,0], poss:[0,0], pl:{}};
-  function credit(k,i,key){ var id = k+"-"+i; var o = st.pl[id] || (st.pl[id] = {k:k, i:i, g:0, a:0, sv:0}); o[key]++; }
-  function add(w,m,p,k,h,ev){ kf.push({w:w, min:m, x:p[0], y:p[1], k:k, h:h, ev:ev||null}); }
+  function credit(k,i,key){ var id = k+"-"+i+"-"+teams[k].players[i].n; var o = st.pl[id] || (st.pl[id] = {k:k, i:i, n:teams[k].players[i].n, g:0, a:0, sv:0}); o[key]++; }
+  function add(w,m,p,k,h,ev){ kf.push({w:w, min:m, x:p[0], y:p[1], k:k, h:h, nm:h>=0 && teams[k].players[h] ? teams[k].players[h].n : null, ev:ev||null}); }
+  /* Substitutions: a team with a bench makes up to subsMax changes in the
+     second half, taking off outfield players for the best fit on the bench. */
+  var subPlan = teams.map(function(t){
+    if(t.manualSubs) return [];
+    var n = Math.min(t.subsMax || 0, t.bench.filter(function(b){ return b.pos.indexOf("GK")===-1; }).length), mins = [];
+    for(var i=0; i<n; i++) mins.push(Math.round(mrr(56, 86)));
+    return mins.sort(function(a, b){ return a-b; });
+  });
+  /* Your own changes in a match you play: each one happens at the point of
+     the match (keyframe count) where you made it. */
+  var manDone = 0, lastSubAt = -1;
+  function doManual(ball){
+    var t = teams[0], list = t.manualSubs || [];
+    while(manDone<list.length && kf.length>=list[manDone].at){
+      var ms = list[manDone++], j = -1;
+      t.bench.forEach(function(b, x){ if(j<0 && (ms.k ? b.k===ms.k : b.n===ms.n)) j = x; });
+      if(j<0 || !t.players[ms.out]) continue;
+      var b = t.bench.splice(j, 1)[0], off = t.players[ms.out], slotPos = off.pos;
+      t.players[ms.out] = {k:b.k, n:b.n, pos:slotPos, r:b.rating-careerFitPenalty(b, slotPos), x:off.x, y:off.y};
+      t.subsOn.push(ms.out);
+      S[0] = teamStrength(t);
+      if(RB){ S[0].att += RB; S[0].mid += RB; S[0].def += RB; S[0].gk += RB; }
+      lastSubAt = kf.length;
+      add(.5, min, ball, 0, -1, {t:"sub", k:0, text:"🔁 "+t.name+" change: "+b.n+" on for "+off.n});
+    }
+  }
+  function doSubs(upTo, ball){
+    [0,1].forEach(function(k){
+      var t = teams[k];
+      while(subPlan[k].length && subPlan[k][0]<=upTo){
+        var when = subPlan[k].shift();
+        var out = t.players.map(function(p, i){ return i; }).filter(function(i){ return i!==G[k].GK[0] && t.subsOn.indexOf(i)===-1; });
+        if(!out.length || !t.bench.length) continue;
+        out.sort(function(a, b){ return (t.players[a].r+mrr(-4, 4))-(t.players[b].r+mrr(-4, 4)); });
+        var oi = out[0], slotPos = t.players[oi].pos, best = -1, bestR = -99;
+        t.bench.forEach(function(b, j){
+          if(b.pos.indexOf("GK")!==-1) return;
+          var r = b.rating-careerFitPenalty(b, slotPos);
+          if(r>bestR){ bestR = r; best = j; }
+        });
+        if(best<0) continue;
+        var b = t.bench.splice(best, 1)[0], off = t.players[oi];
+        t.players[oi] = {k:b.k, n:b.n, pos:slotPos, r:bestR, x:off.x, y:off.y};
+        t.subsOn.push(oi);
+        var adj = S[k];
+        S[k] = teamStrength(t);
+        if(k===0 && RB){ S[0].att += RB; S[0].mid += RB; S[0].def += RB; S[0].gk += RB; }
+        add(.5, Math.max(min, when), ball, k, -1, {t:"sub", k:k, text:"🔁 "+t.name+" change: "+b.n+" on for "+off.n});
+      }
+    });
+  }
   function grp(k,fx){ return fx<38 ? G[k].Defence : fx<70 ? G[k].Midfield : G[k].Attack; }
   var min = 0, half = 1, team = mr()<.5 ? 0 : 1, first = team, ball = [52.5,34];
   add(0, 0, ball, team, mpick(G[team].Attack), null);
@@ -3477,6 +3541,8 @@ function simulateMatch(teams){
       continue;
     }
     if(min>=90) break;
+    doManual(ball);
+    if(half===2) doSubs(min, ball);
     var k = team, o = 1-team, A = S[k], D = S[o], HB = mHard ? (mHard[k] || 0) : 0;
     var m0 = min, m1 = Math.min(min+mrr(1.4,3.6), half===1 ? 45 : 90);
     var lm = function(f){ return m0+(m1-m0)*f; };
@@ -3523,7 +3589,7 @@ function simulateMatch(teams){
     min = m1;
   }
   add(1, 90, ball, team, -1, {t:"ft", text:"Full-time, "+st.g[0]+"–"+st.g[1]});
-  return {teams:teams, G:G, S:S, kf:kf, st:st};
+  return {teams:teams, G:G, S:S, kf:kf, st:st, subAt:lastSubAt};
 }
 function retimeMatch(M, len){
   var c = 0, u = len / M.kf.reduce(function(a,f){ return a+f.w; }, 0);
@@ -3564,7 +3630,7 @@ function renderMatch(root){
   function lineup(t, c){
     return '<div><h4><span class="mdot" style="background:'+c+'"></span><span class="n">'+esc(t.name)+'</span></h4><ol>'+
       t.players.map(function(p){ return '<li><span class="p">'+p.pos+'</span><span class="n">'+esc(p.n)+'</span><b>'+p.r+'</b></li>'; }).join("")+
-    '</ol></div>';
+    '</ol>'+(t.bench && t.bench.length ? '<p class="section-note" style="margin-top:6px;"><b>Subs</b> ('+(t.subsMax || 0)+' changes): '+t.bench.map(function(b){ return esc(b.n)+' '+b.rating; }).join(", ")+'</p>' : '')+'</div>';
   }
   app.innerHTML =
     topbarHTML() +
@@ -3586,7 +3652,7 @@ function renderMatch(root){
         '<div class="mcontrols">'+
           '<div class="mfield"><span class="eyebrow">Opponent</span><div class="mopp">'+crest(m.friendTeam || opp, cols[m.side ? 0 : 1])+'<span><b>'+esc((m.friendTeam || opp).name)+'</b><br><span class="section-note">'+esc(opp.league)+' · '+(m.friendTeam || opp).ovr+' OVR · '+(m.friend ? 'your friend\'s XI' : m.cupKey ? esc(m.cupName)+' · '+esc(m.cupRound) : m.career ? 'matchday '+(m.round+1) : 'drawn at random')+'</span></span></div></div>'+
           '<div class="mfield"><span class="eyebrow">Match length</span><div class="mlen">'+(m.friend ? '<span class="formation-chip active">60 sec · friendlies</span>' : m.quick ? '<span class="formation-chip active">5 sec · quick sim</span>' : lenChips)+'</div></div>'+
-          '<div class="mfield"><button class="btn btn-ghost hidden" id="match-skip" data-action="match-skip">Skip to full-time</button></div>'+
+          '<div class="mfield"><button class="btn btn-primary hidden" id="match-subs" data-action="match-subs">🔁 Make a sub</button> <button class="btn btn-ghost hidden" id="match-skip" data-action="match-skip">Skip to full-time</button></div>'+
         '</div>'+
         '<p class="section-note mnote">'+(m.quick ? 'Quick sim: the whole match at top speed. Going back before full-time still counts the full result.' : m.cupKey ? 'Cup match: tap to shoot when your club gets a chance, and tap to save when they shoot. A draw goes to penalties. Once you kick off, leaving early counts as a 3-0 defeat.' : m.career ? 'Career match: when your club gets a chance, tap to shoot; when they shoot, tap to dive and save it. Once you kick off, leaving early counts as a 3-0 defeat.' : m.friend ? 'Friendly: it goes on your head-to-head and never changes your rank.' : 'Ranked match: it counts for your rank ('+RANK_NAMES[rankState().tier]+' · '+rankProgressText(rankState())+') as soon as you kick off.')+(m.source==="draft" ? ' Drafted players always use Career Seasons ratings here, never Prime.' : '')+'</p>'+
       '</div>'+
@@ -3603,14 +3669,73 @@ function renderMatch(root){
   startMatchView(app);
 }
 
+/* In a career match you play yourself you make your own substitutions
+   (m.manualSubs); in quick sims and other matches they're automatic. */
+function matchManualSubs(m){ return !!(m && m.career && !m.quick && !m.careerDone); }
+function matchSimFor(m){
+  var you = m.you;
+  if(matchManualSubs(m)){ you = {}; for(var key in m.you) you[key] = m.you[key]; you.manualSubs = m.manualSubs || []; }
+  mSeed = m.seed;
+  mHard = m.career ? [0, CAREER_HARD] : null;
+  try{ return simulateMatch([you, m.opp]); } finally{ mHard = null; }
+}
+function matchSubLeft(){
+  var m = state.match, v = mv;
+  if(!v || !matchManualSubs(m)) return 0;
+  return Math.max(0, (m.you.subsMax || 0)-(m.manualSubs || []).length);
+}
+function matchSubsOpen(){
+  var v = mv; if(!v || !v.playing || v.done || !matchSubLeft()) return;
+  v.playing = false; v.subSel = {out:-1, inn:-1};
+  matchSubsDraw();
+}
+function matchSubsDraw(){
+  var v = mv, pitch = qs(".mpitch", v.app); if(!pitch) return;
+  var o = qs(".subpanel", v.app);
+  if(!o){ o = document.createElement("div"); o.className = "subpanel"; pitch.parentNode.insertBefore(o, pitch.nextSibling); o.scrollIntoView({block:"nearest", behavior:"smooth"}); }
+  var t = v.M.teams[0], sel = v.subSel, now = Math.max(1, Math.ceil(v.M.kf[Math.min(v.ei, v.M.kf.length-1)].min));
+  var outP = sel.out>=0 ? t.players[sel.out] : null;
+  o.innerHTML = '<div class="sp-head"><b>'+now+'\' · Substitution</b><span>'+matchSubLeft()+' change'+(matchSubLeft()===1 ? '' : 's')+' left</span></div>'+
+    '<div class="sp-cols"><div><div class="sp-lbl">Take off</div>'+t.players.map(function(p, i){
+      return '<button class="sp-row'+(sel.out===i ? ' on' : '')+'" data-action="match-sub-out" data-i="'+i+'"><span class="pos-tag">'+p.pos+'</span><span class="sp-n">'+esc(p.n)+'</span><b class="num">'+p.r+'</b></button>';
+    }).join("")+'</div><div><div class="sp-lbl">Bring on</div>'+(t.bench.length ? t.bench.map(function(b, j){
+      var r = outP ? b.rating-careerFitPenalty(b, outP.pos) : b.rating;
+      return '<button class="sp-row'+(sel.inn===j ? ' on' : '')+'" data-action="match-sub-in" data-j="'+j+'"><span class="pos-tag">'+b.pos[0]+'</span><span class="sp-n">'+esc(b.n)+'</span><b class="num'+(outP && r<b.rating ? ' car-pen' : '')+'">'+r+'</b></button>';
+    }).join("") : '<p class="section-note">No subs left on the bench.</p>')+'</div></div>'+
+    '<div class="sp-acts"><button class="btn btn-primary" data-action="match-sub-go"'+(sel.out>=0 && sel.inn>=0 ? '' : ' disabled')+'>Make the change</button><button class="btn" data-action="match-sub-close">Back to the match</button></div>';
+}
+function matchSubsClose(){
+  var v = mv; if(!v) return;
+  var o = qs(".subpanel", v.app); if(o) o.remove();
+  v.subSel = null; v.last = performance.now(); v.playing = true;
+  matchSubsBtn();
+}
+function matchSubsBtn(){
+  var b = mv && qs("#match-subs", mv.app); if(!b) return;
+  var left = matchSubLeft();
+  b.classList.toggle("hidden", !mv.interactive || mv.done || !left);
+  b.textContent = "🔁 Make a sub ("+left+" left)";
+}
+/* Make the change, then re-run the match from the same seed: everything
+   before this point plays out exactly the same, the rest of it changes. */
+function matchSubsGo(){
+  var v = mv, m = state.match; if(!v || !v.subSel || v.subSel.out<0 || v.subSel.inn<0 || !matchSubLeft()) return;
+  var b = v.M.teams[0].bench[v.subSel.inn];
+  m.manualSubs = (m.manualSubs || []).concat([{at:v.ei, out:v.subSel.out, k:b.k, n:b.n}]);
+  var old = v.M, M = matchSimFor(m), P = M.subAt>0 ? M.subAt : v.ei;
+  var keep = P>0 ? old.kf[Math.min(P, old.kf.length)-1].rt : 0;
+  var rest = M.kf.slice(P).reduce(function(a, f){ return a+f.w; }, 0) || 1;
+  var len = Math.max(m.len-keep, 2), c = keep;
+  M.kf.forEach(function(f, i){ if(i<P) f.rt = old.kf[i].rt; else { c += f.w*len/rest; f.rt = c; } });
+  M.end = c;
+  v.M = M;
+  matchSubsClose();
+}
 function startMatchView(app){
   if(mv && mv.raf) cancelAnimationFrame(mv.raf);
   if(mv && mv.ro) mv.ro.disconnect();
   var m = state.match;
-  mSeed = m.seed;
-  mHard = m.career ? [0, CAREER_HARD] : null;
-  var M;
-  try{ M = simulateMatch([m.you, m.opp]); } finally{ mHard = null; }
+  var M = matchSimFor(m);
   retimeMatch(M, m.len);
   var cv = qs("#match-canvas", app);
   var v = {M:M, cv:cv, cx:cv.getContext("2d"), cols:matchColors(m), t:0, playing:false, done:false, ei:0, seg:0, sc:[0,0], flash:null, last:performance.now(), W:0, H:0, s:1, app:app};
@@ -3642,6 +3767,7 @@ function matchPlay(){
   qs("#m-feed", v.app).innerHTML = "";
   v.goals = [];
   v.interactive = !!(state.match && state.match.career && !state.match.careerDone && !state.match.quick);
+  matchSubsBtn();
   TRK.ev("match_start", {mode:trkMode(state.match), src:(state.match && state.match.source) || "", len:(state.match && state.match.len) || 0, replay:!!(state.match && state.match.recorded)});
   recordMatchResult(v);
   v.playing = true;
@@ -3666,6 +3792,7 @@ function finishMatch(v){
   v.playing = false; v.done = true;
   if(state.match && state.match.career) careerFinish(state.match, v);
   qs("#match-skip", v.app).classList.add("hidden");
+  matchSubsBtn();
   var M = v.M, st = M.st, teams = M.teams, P = (st.poss[0]+st.poss[1]) || 1, sc = v.sc;
   var best = null;
   Object.keys(st.pl).forEach(function(id){ var p = st.pl[id]; p.s = p.g*3+p.a*2+p.sv; if(!best || p.s>best.s) best = p; });
@@ -3686,7 +3813,7 @@ function finishMatch(v){
     '<div class="mft-n"><span>'+esc(teams[0].name)+'</span><span>'+esc(teams[1].name)+'</span></div>'+
     '<p class="mft num">'+sc[0]+' – '+sc[1]+'</p>'+
     mBarRows([["Possession",Math.round(st.poss[0]/P*100),Math.round(st.poss[1]/P*100),"%"],["Shots",st.sh[0],st.sh[1]],["On target",st.ot[0],st.ot[1]]], v.cols)+
-    '<div class="mpotm"><small>Player of the match</small><b>'+esc(teams[best.k].players[best.i].n)+'</b> · '+esc(why)+'</div>'+(state.match && state.match.rankLine || '')+
+    '<div class="mpotm"><small>Player of the match</small><b>'+esc(best.n || teams[best.k].players[best.i].n)+'</b> · '+esc(why)+'</div>'+(state.match && state.match.rankLine || '')+
     '<div class="mres-actions">'+(state.match && state.match.career ? '<button class="btn btn-primary" data-action="career-home">Continue</button></div>' : '')+(state.match && state.match.career ? '<div class="hidden">' : '')+(state.match && state.match.online ? '<button class="btn btn-primary" data-action="online-rematch">Play them again</button>' : state.match && state.match.friend ? '<button class="btn btn-primary" data-action="match-rematch">Next match</button>' : '<button class="btn btn-primary" data-action="go-ranked">Draft your next XI</button>')+'<button class="btn" data-action="match-replay">Watch again</button>'+(state.match && state.match.friend ? '<button class="btn" data-action="go-friends">Friends</button>' : '<button class="btn" data-action="go-record">Rank &amp; record</button>')+'<button class="btn" data-action="match-copy">Copy result</button></div>';
   box.classList.remove("hidden");
 }
@@ -3770,7 +3897,7 @@ function matchFrame(v, now){
     });
   });
   if((v.playing || v.done) && b.h>=0){
-    var hp = v.pos[b.k][b.h], nm = lastName(M.teams[b.k].players[b.h].n);
+    var hp = v.pos[b.k][b.h], nm = lastName(b.nm || M.teams[b.k].players[b.h].n);
     cx.font = "600 "+Math.max(11, s*1.7)+"px Inter,sans-serif"; cx.lineWidth = 3; cx.strokeStyle = "rgba(0,0,0,.65)";
     cx.strokeText(nm, X(hp[0]), Y(hp[1])-r-s*1.3); cx.fillStyle = "#fff"; cx.fillText(nm, X(hp[0]), Y(hp[1])-r-s*1.3);
   }
@@ -5440,8 +5567,9 @@ function careerMyXI(name, crest, color){
    the rest so there are always 9 if the squad is big enough, with a
    goalkeeper among them when you have a spare one. */
 var CAREER_SUBS = 9;
-function careerSubs(){
-  var inXI = careerStarterKeys(), byK = {}, out = [], used = {};
+function careerSubs(inXI){
+  inXI = inXI || careerStarterKeys();
+  var byK = {}, out = [], used = {};
   career.squad.forEach(function(p){ byK[p.k] = p; });
   (career.subs || []).forEach(function(k){ if(k && byK[k] && !inXI[k] && !used[k] && out.length<CAREER_SUBS){ used[k] = true; out.push(k); } });
   var rest = career.squad.filter(function(p){ return !inXI[p.k] && !used[p.k]; }).sort(function(a, b){ return b.rating-a.rating; });
@@ -5449,6 +5577,27 @@ function careerSubs(){
   if(!gk){ var g = rest.filter(function(p){ return p.pos.indexOf("GK")!==-1; })[0]; if(g && out.length<CAREER_SUBS){ used[g.k] = true; out.push(g.k); } }
   rest.forEach(function(p){ if(!used[p.k] && out.length<CAREER_SUBS){ used[p.k] = true; out.push(p.k); } });
   return out;
+}
+/* Substitutions in a match: 3 in the 2006 career, 5 today. */
+function careerSubsMax(){ return careerIs06() ? 3 : 5; }
+function careerBenchEntry(p){ return {k:p.k, n:p.n, pos:p.pos.slice(), rating:p.rating}; }
+function careerMyBench(team){
+  var inXI = {}, byK = {};
+  team.players.forEach(function(p){ if(p.k) inXI[p.k] = true; });
+  career.squad.forEach(function(p){ byK[p.k] = p; });
+  return careerSubs(inXI).map(function(k){ return careerBenchEntry(byK[k]); });
+}
+/* Other clubs name their best 9 left over, a goalkeeper among them. */
+function careerAutoBench(players, team){
+  var used = {};
+  team.players.forEach(function(p){ used[p.k || p.n] = true; });
+  var rest = players.filter(function(p){ return !used[p.k || p.n]; }).sort(function(a, b){ return b.rating-a.rating; });
+  var out = rest.slice(0, CAREER_SUBS);
+  if(!out.some(function(p){ return p.pos.indexOf("GK")!==-1; })){
+    var g = rest.filter(function(p){ return p.pos.indexOf("GK")!==-1; })[0];
+    if(g){ if(out.length>=CAREER_SUBS) out.pop(); out.push(g); }
+  }
+  return out.map(careerBenchEntry);
 }
 /* Move a player: from a pitch spot ("x3"), a sub spot ("s2") or the
    reserves ("r:<key>") to another spot. Two players swap places. */
@@ -5523,6 +5672,8 @@ function careerTeam(id){
   var key = career.season+"|"+id+"|"+(mine ? career.formation+"|"+(career.slotPos || []).join(",")+"|"+(career.xi || []).join(",")+"|"+career.squad.map(function(p){ return p.k+p.rating; }).join(",") : Object.keys(career.taken || {}).length);
   if(_careerTeamCache[id] && _careerTeamCache[id].key===key) return _careerTeamCache[id].team;
   var team = mine ? careerMyXI(club.n, cr.crest, cr.color) : careerBestXI(careerRoster(id), "4-3-3", club.n, cr.crest, cr.color);
+  team.bench = mine ? careerMyBench(team) : careerAutoBench(careerRoster(id), team);
+  team.subsMax = careerSubsMax();
   team.league = careerCountry().tiers[career.tier].name;
   team.ovr = Math.round(teamStrength(team).ovr);
   _careerTeamCache[id] = {key:key, team:team};
@@ -6007,6 +6158,7 @@ function careerRefTeam(ref){
   var cr = careerCrestOf(x.club), taken = career.taken || {};
   var players = careerClubPlayers(x.c, x.club, careerBaseRating(x.c, x.club)).filter(function(p){ return !taken[p.k]; });
   var t = careerBestXI(players, "4-3-3", x.club.n, cr.crest, cr.color);
+  t.bench = careerAutoBench(players, t); t.subsMax = careerSubsMax();
   t.league = x.c.flag+" "+x.c.tiers[0].name; t.ovr = Math.round(teamStrength(t).ovr);
   return t;
 }
@@ -7787,7 +7939,12 @@ document.getElementById("app").addEventListener("click", function(e){
     case "go-match": goMatch(t.getAttribute("data-source")); break;
     case "match-back": exitMatch(); break;
     case "match-play": matchPlay(); break;
-    case "match-skip": if(mv && mv.playing){ mv.skipping = true; mv.t = mv.M.end;
+    case "match-subs": matchSubsOpen(); break;
+    case "match-sub-out": if(mv && mv.subSel){ mv.subSel.out = +t.getAttribute("data-i"); matchSubsDraw(); } break;
+    case "match-sub-in": if(mv && mv.subSel){ mv.subSel.inn = +t.getAttribute("data-j"); matchSubsDraw(); } break;
+    case "match-sub-go": matchSubsGo(); break;
+    case "match-sub-close": matchSubsClose(); break;
+    case "match-skip": if(mv && mv.subSel) matchSubsClose(); if(mv && mv.playing){ mv.skipping = true; mv.t = mv.M.end;
  } break;
     case "match-len": if(!state.match.friend && !state.match.quick){ state.match.len = parseInt(t.getAttribute("data-len"),10); if(state.match.career) state.careerLen = state.match.len; } render(); break;
     case "match-rematch": loadNextMatch(); render(); break;
