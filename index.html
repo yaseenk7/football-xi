@@ -5457,7 +5457,12 @@ function careerWorldRows(c, club, rating){
     var b = a[5] || careerBorn(q); if(b) q.born = b;
     return q;
   });
-  list = stars.concat(list).slice(0, CAREER_SQUAD_REAL_MAX);
+  var wk = careerWkAtClub(club.n);
+  if(wk.length){
+    var wkN = {}; wk.forEach(function(p){ wkN[careerNorm(p.n)] = true; });
+    list = list.filter(function(p){ return !wkN[careerNorm(p.n)]; });
+  }
+  list = stars.concat(wk, list).slice(0, CAREER_SQUAD_REAL_MAX);
   if(list.length<18){
     var gen = careerGenSquad(c, club, rating), i = 0;
     while(list.length<CAREER_SQUAD_FLOOR && i<gen.length) list.push(gen[i++]);
@@ -6956,8 +6961,30 @@ var CAREER_WONDERKIDS = [
   ["Kacper Wróblewski","🇵🇱",["RB","RM"]],["Elvin Mammadli","🇦🇿",["LB"]],["Arbër Krasniqi","🇦🇱",["LB","LM"]],["Rory McAllister","🏴󠁧󠁢󠁳󠁣󠁴󠁿",["RB"]],
   ["Diego Arredondo","🇲🇽",["GK"]],["Oliver Penfold","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["GK"]],["Matteo Brambilla","🇮🇹",["GK"]],["Willem Desmet","🇧🇪",["GK"]],["Nahuel Sosa","🇦🇷",["GK"]]
 ];
+/* 2006: the young stars play for their real clubs (Messi at Barcelona) until
+   someone buys them. */
+var _careerWkByClub = null;
+function careerWkAtClub(clubName){
+  if(!careerIs06()) return [];
+  if(!_careerWkByClub){
+    _careerWkByClub = {};
+    careerWk06All().forEach(function(p){ var key = careerNorm(p.club); (_careerWkByClub[key] = _careerWkByClub[key] || []).push(p); });
+  }
+  return (_careerWkByClub[careerNorm(clubName)] || []).map(function(p){ var q = {}; for(var k in p) q[k] = p[k]; q.pos = p.pos.slice(); return q; });
+}
+function careerWk06All(){
+  var w06 = careerWorld().wk || [];
+  return w06.map(function(w){
+    var q = {k:"w:"+w[0], n:w[0], nat:w[1], pos:w[2].slice(), rating:w[8], born:w[3], club:w[4], wonder:true, pot:Math.max(w[5], Math.min(w[6], w[7])), potLo:w[5], potHi:w[6]};
+    if(CAREER_POS06[w[0]]) q.pos = CAREER_POS06[w[0]].slice();
+    if(w[8]<=60) q.fee = Math.max(5, Math.min(15, Math.round(5+(w[8]-46)*10/14)))*1000;
+    return q;
+  });
+}
 function careerWonderkids(){
   var w06 = careerIs06() && careerWorld().wk;
+  var mine = {}; if(career) career.squad.forEach(function(p){ mine[p.k] = true; });
+  if(w06) return careerWk06All().filter(function(p){ return !career.taken[p.k] && !mine[p.k]; });
   if(w06) return w06.map(function(w){
     /* [name, flag, positions, born, club, potLo, potHi, pot, rating] */
     /* the youngsters (rated 60 or less) are really cheap, €5K to €15K; the ones
@@ -6974,6 +7001,10 @@ function careerWonderkids(){
     var fee = (75+(rating-57)*5)*1000; /* tied to rating: 57 = €75K, 61 = €95K, 65 = €115K */
     return {k:"w:"+w[0], n:w[0], nat:w[1], pos:w[2].slice(), rating:rating, born:2026-age, club:"Youth academy", wonder:true, pot:pot, potLo:lo, potHi:hi, fee:fee};
   }).filter(function(p){ return !career.taken[p.k]; });
+}
+function careerWkKeep(p, q){
+  if(p.wonder){ q.wonder = true; q.pot = p.pot; q.potLo = p.potLo; q.potHi = p.potHi; if(p.fee) q.fee = p.fee; }
+  return q;
 }
 function careerMarket(){
   var world = careerAllSquadsReady(false);
@@ -6998,7 +7029,7 @@ function careerMarket(){
     career.pyr[t].forEach(function(g){ g.forEach(function(id){
       if(id===career.club) return;
       var club = careerClub(id); if(club.real) return;
-      careerRoster(id).forEach(function(p){ if(seen[p.k]) return; seen[p.k] = true; list.push({k:p.k, n:p.n, nat:p.nat, pos:p.pos, rating:p.rating, born:p.born, club:club.n, div:t}); });
+      careerRoster(id).forEach(function(p){ if(seen[p.k]) return; seen[p.k] = true; list.push(careerWkKeep(p, {k:p.k, n:p.n, nat:p.nat, pos:p.pos, rating:p.rating, born:p.born, club:club.n, div:t})); });
     }); });
   }
   if(!careerIs06()) Object.keys(CAREER_STARS).forEach(function(cn){
@@ -7017,7 +7048,7 @@ function careerMarket(){
       players.forEach(function(p){
         if(career.taken[p.k] || seen[p.k]) return;
         seen[p.k] = true;
-        list.push({k:p.k, n:p.n, nat:p.nat, pos:p.pos, rating:p.rating, born:p.born, club:club.n, cflag:c2.flag, world:true});
+        list.push(careerWkKeep(p, {k:p.k, n:p.n, nat:p.nat, pos:p.pos, rating:p.rating, born:p.born, club:club.n, cflag:c2.flag, world:true}));
       });
     });
   });
