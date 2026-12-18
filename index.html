@@ -563,6 +563,13 @@
   .car-free{color:#2f8f4e;}
   .car-event{border:2px solid var(--gold, #c9a227);}
   .car-event p{margin:4px 0 8px;}
+  .neg-wrap{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px;}
+  .neg-card{width:min(460px,100%);max-height:90vh;overflow:auto;margin:0;}
+  .neg-log{display:flex;flex-direction:column;gap:6px;margin:10px 0;}
+  .neg-msg{padding:8px 11px;border-radius:12px;font-size:13.5px;max-width:85%;}
+  .neg-msg.them{background:var(--surface-2, rgba(127,127,127,.12));align-self:flex-start;border-bottom-left-radius:3px;}
+  .neg-msg.you{background:rgba(46,160,67,.16);align-self:flex-end;border-bottom-right-radius:3px;}
+  .neg-form{display:flex;gap:8px;margin-bottom:6px;} .neg-form .text-field{flex:1;}
   .car-coaches{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:10px;}
   .car-coach{border:1px solid var(--border);border-radius:var(--radius-sm, 8px);padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:6px;}
   .car-coach.on{border-color:var(--gold, #c9a227);}
@@ -6315,23 +6322,86 @@ function careerForfeitIfLeft(){
     careerPlayRound({st:{g:[0,3]}, kf:[], forfeit:true});
   }
 }
+/* ---------- transfer talks ----------
+   You don't just pay the asking price: make an offer and the selling club
+   accepts, comes back with a counter-offer, or (after 5 offers, or a silly
+   one) ends the talks until next season. Each club has a price it really
+   wants, somewhere between 8% under and 8% over the asking price. */
+function careerFeeRound(v){ var st = v>=1e7 ? 1e5 : v>=1e6 ? 1e4 : 1e3; return Math.max(1000, Math.round(v/st)*st); }
+function careerParseMoney(txt, ask){
+  var t = String(txt || "").toLowerCase().replace(/[€,\s]/g, "");
+  var m = t.match(/^(\d+(?:\.\d+)?)(k|m|b)?$/); if(!m) return null;
+  var v = parseFloat(m[1]), u = m[2];
+  if(u==="k") v *= 1e3; else if(u==="m") v *= 1e6; else if(u==="b") v *= 1e9;
+  else if(v<1000) v *= ask>=1e6 ? 1e6 : 1e3; /* "82" means 82K (or 82M for big transfers) */
+  return Math.round(v);
+}
 function careerBuy(key){
   if(!career) return;
   var p = careerMarket().filter(function(x){ return x.k===key; })[0];
-  if(!p) return;
-  var price = careerPrice(p);
-  if(career.money<price || career.squad.length>=CAREER_SQUAD_MAX) return;
-  askConfirm(p.free ? "Sign free agent "+p.n+" ("+p.rating+") for a signing-on fee of "+fmtMoney(price)+"?" : "Sign "+p.n+" ("+p.rating+") from "+p.club+" for "+fmtMoney(price)+"?", function(){
-    career.money -= price;
-    career.taken[p.k] = true;
-    var np = {k:p.k, n:p.n, nat:p.nat, pos:p.pos.slice(), rating:p.rating};
-    if(p.born) np.born = p.born;
-    np.pot = careerPotential(p);
-    if(p.wonder){ np.wonder = true; np.potLo = p.potLo; np.potHi = p.potHi; }
-    career.squad.push(np);
-    _careerMarket = null;
-    saveCareer(); render();
-  });
+  if(!p || career.squad.length>=CAREER_SQUAD_MAX) return;
+  if(career.talksOff && career.talksOff[key]===career.season) return;
+  var ask = careerPrice(p), u = careerRand(careerHash("neg|"+key+"|"+career.season+"|"+(career.id || "")))();
+  state.careerNeg = {k:key, n:p.n, rating:p.rating, club:p.free ? "his agent" : p.club, free:!!p.free, ask:ask, want:careerFeeRound(ask*(0.92+u*0.16)), counter:null, rounds:0, done:false,
+    log:[{w:"them", t:(p.free ? p.n+"'s agent" : p.club)+": we're asking "+fmtMoney(ask)+(p.free ? " as a signing-on fee." : " for "+p.n+".")}]};
+  render();
+}
+function careerNegSign(price){
+  var N = state.careerNeg; if(!N) return;
+  var p = careerMarket().filter(function(x){ return x.k===N.k; })[0];
+  if(!p || career.money<price || career.squad.length>=CAREER_SQUAD_MAX) return;
+  career.money -= price;
+  career.taken[p.k] = true;
+  var np = {k:p.k, n:p.n, nat:p.nat, pos:p.pos.slice(), rating:p.rating};
+  if(p.born) np.born = p.born;
+  np.pot = careerPotential(p);
+  if(p.wonder){ np.wonder = true; np.potLo = p.potLo; np.potHi = p.potHi; }
+  career.squad.push(np);
+  _careerMarket = null;
+  N.done = "signed"; N.paid = price;
+  N.log.push({w:"them", t:"Deal! "+p.n+" joins you for "+fmtMoney(price)+"."});
+  saveCareer(); render();
+}
+function careerNegOffer(raw){
+  var N = state.careerNeg; if(!N || N.done) return;
+  var o = careerParseMoney(raw, N.ask);
+  if(!o){ N.err = "Type an amount, like 82k or 1.5m."; render(); return; }
+  if(o>career.money){ N.err = "You only have "+fmtMoney(career.money)+"."; render(); return; }
+  N.err = null; o = careerFeeRound(o);
+  N.log.push({w:"you", t:"You offer "+fmtMoney(o)+"."});
+  N.rounds++;
+  if(o>=N.want || (N.counter && o>=N.counter)){ careerNegSign(o); return; }
+  if(N.rounds>=5 || o<N.ask*0.6){
+    N.log.push({w:"them", t:o<N.ask*0.6 ? "That's not a serious offer. We're ending talks." : "We can't agree. Talks are over for this season."});
+    N.done = "off"; career.talksOff = career.talksOff || {}; career.talksOff[N.k] = career.season;
+    saveCareer(); render(); return;
+  }
+  var c = N.counter ? Math.max(N.want, (N.counter+o)/2) : Math.max(N.want, N.want*1.05);
+  c = careerFeeRound(c); if(c<=o) c = careerFeeRound(o*1.02+1000);
+  N.counter = c;
+  var lines = ["We want more than that. We'd take "+fmtMoney(c)+".", "Closer. "+fmtMoney(c)+" and we have a deal.", "Meet us at "+fmtMoney(c)+".", "Last chance: "+fmtMoney(c)+"."];
+  N.log.push({w:"them", t:lines[Math.min(lines.length-1, N.rounds-1)]+" ("+(5-N.rounds)+" offer"+(5-N.rounds===1 ? "" : "s")+" left)"});
+  render();
+}
+function careerNegHTML(){
+  var N = state.careerNeg; if(!N) return '';
+  var log = N.log.map(function(l){ return '<div class="neg-msg '+l.w+'">'+esc(l.t)+'</div>'; }).join("");
+  var body;
+  if(N.done==="signed") body = '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-neg-close">Great!</button></div>';
+  else if(N.done==="off") body = '<div class="ucl-actions"><button class="btn" data-action="career-neg-close">Close</button></div>';
+  else {
+    var sugg = N.counter ? N.counter : N.ask;
+    body = '<div class="neg-form"><input class="text-field" id="neg-offer" inputmode="decimal" placeholder="Your offer, e.g. '+esc(fmtMoney(careerFeeRound(N.ask*0.95)).replace("€", "").toLowerCase())+'" value="">'+
+      '<button class="btn btn-primary" data-action="career-neg-offer">Offer</button></div>'+
+      (N.err ? '<p class="section-note car-down">'+esc(N.err)+'</p>' : '')+
+      '<div class="ucl-actions" style="justify-content:flex-start;">'+
+        (N.counter ? '<button class="btn" data-action="career-neg-accept"'+(career.money>=N.counter ? '' : ' disabled')+'>Accept '+fmtMoney(N.counter)+'</button>' : '')+
+        '<button class="btn btn-ghost" data-action="career-neg-close">Walk away</button></div>'+
+      '<p class="section-note">Asking price '+fmtMoney(N.ask)+' · you have '+fmtMoney(career.money)+' · offers left: '+(5-N.rounds)+'</p>';
+  }
+  return '<div class="neg-wrap" data-action="noop"><div class="neg-card card mcard"><h3>Transfer talks: '+esc(N.n)+' ('+N.rating+')</h3>'+
+    '<p class="section-note">'+(N.free ? 'Free agent: you\'re agreeing a signing-on fee with his agent.' : 'Talking to '+esc(N.club)+'.')+'</p>'+
+    '<div class="neg-log">'+log+'</div>'+body+'</div></div>';
 }
 function careerSell(key){
   if(!career || career.squad.length<=CAREER_SQUAD_MIN) return;
@@ -6598,9 +6668,11 @@ function renderCareer(root){
       '<div class="draft-id">'+careerCrestId(career.club, 34)+'<h2>'+esc(club.n)+'</h2><span class="formation-tag">'+c.flag+' '+esc(careerDivLabel(c, career.tier))+(c.tiers[career.tier].groups.length>1 ? ' · Group '+(career.group+1) : '')+' · '+careerSeasonLabel(career.season)+'</span></div>'+
       '<div class="head-actions"><span class="cm-balance car-money" title="Money: buys players">'+moneyHTML(career.money)+'</span><span class="cm-balance" title="CM Coins: from new trophies. Swap them for money in the CM Bank">'+fmtCM(careerCM())+'</span><button class="btn btn-ghost" data-action="career-quit">My careers</button></div>'+
     '</div>'+
-    '<div class="car-tabs">'+tabs+'</div>'+body+siteFooterHTML();
+    '<div class="car-tabs">'+tabs+'</div>'+body+siteFooterHTML()+careerNegHTML();
   root.appendChild(app);
   careerBindSearch(app);
+  var nof = qs("#neg-offer", app);
+  if(nof){ nof.focus(); nof.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); careerNegOffer(nof.value); } }); }
 }
 function careerBindSearch(app){
   var q = qs("#car-search", app);
@@ -7067,9 +7139,10 @@ function careerMarketRows(){
   if(!list.length) return '<p class="section-note" style="margin-top:12px;">No players match. Try fewer filters.</p>';
   var full = career.squad.length>=CAREER_SQUAD_MAX, c = careerCountry(), more = list.length>50;
   return loading+'<p class="section-note" style="margin-top:10px;">'+list.length+' player'+(list.length===1 ? '' : 's')+' found'+(more ? ', showing the best 50' : '')+'</p><ul class="car-list">'+list.slice(0, 50).map(function(p){
-    var price = careerPrice(p), ok = !full && price<=career.money, age = careerAge(p);
+    var price = careerPrice(p), ok = !full && price*0.85<=career.money, age = careerAge(p);
     return '<li><b class="num car-r" style="color:'+tierFor(p.rating).color+'">'+p.rating+'</b><span class="grow"><b>'+p.nat+' '+esc(p.n)+'</b><br><span class="section-note">'+p.pos.join(" · ")+(age ? ' · age '+age : '')+' · '+(p.free ? '<b class="car-free">Free agent</b>' : (p.cflag && p.cflag!==c.flag ? p.cflag+' ' : '')+esc(p.club)+(p.div!=null ? ' ('+esc(c.tiers[p.div].name)+')' : ''))+'</span></span>'+
-      '<button class="btn'+(ok ? ' btn-primary' : '')+'" data-action="career-buy" data-key="'+esc(p.k)+'"'+(ok ? '' : ' disabled')+'>'+(p.free ? 'Sign · ' : '')+fmtMoney(price)+'</button></li>';
+      (career.talksOff && career.talksOff[p.k]===career.season ? '<button class="btn" disabled>Talks ended</button></li>' :
+      '<button class="btn'+(ok ? ' btn-primary' : '')+'" data-action="career-buy" data-key="'+esc(p.k)+'"'+(ok ? '' : ' disabled')+'>'+(p.free ? 'Talk · ' : 'Bid · ')+fmtMoney(price)+'</button></li>');
   }).join("")+'</ul>';
 }
 function careerTransfersHTML(){
@@ -7285,6 +7358,9 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-bench": careerLineupTap("bench", t.getAttribute("data-key")); break;
     case "career-auto": if(career){ career.xi = null; state.careerSel = null; saveCareer(); render(); } break;
     case "career-buy": careerBuy(t.getAttribute("data-key")); break;
+    case "career-neg-offer": var no = document.getElementById("neg-offer"); careerNegOffer(no ? no.value : ""); break;
+    case "career-neg-accept": if(state.careerNeg && state.careerNeg.counter) careerNegSign(state.careerNeg.counter); break;
+    case "career-neg-close": state.careerNeg = null; render(); break;
     case "career-sell": careerSell(t.getAttribute("data-key")); break;
     case "career-bank": careerExchange(t.getAttribute("data-n")); break;
     case "career-cup": state.careerCup = t.getAttribute("data-key"); state.careerTab = "cups"; render(); window.scrollTo(0, 0); break;
