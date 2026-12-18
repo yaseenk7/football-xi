@@ -5105,7 +5105,7 @@ function careerEraNow(){ return career ? (career.era || 0) : (state.careerEra ||
 function careerIs06(){ return careerEraNow()===2006; }
 function careerWData(){ return careerIs06() ? window.FXI_WORLD06 : window.FXI_WORLD; }
 function careerSq(){ if(careerIs06()) return (window.FXI_SQ06 = window.FXI_SQ06 || {}); return (window.FXI_SQ = window.FXI_SQ || {}); }
-function careerSqPath(ci){ return careerIs06() ? "career-squads-2006/"+ci+".js?v=1" : "career-squads/"+ci+".js?v=3"; }
+function careerSqPath(ci){ return careerIs06() ? "career-squads-2006/"+ci+".js?v=2" : "career-squads/"+ci+".js?v=3"; }
 function careerBaseYear(era){ return (era==null ? careerEraNow() : era)===2006 ? 2005 : 2025; }
 
 /* ---------- the world ---------- */
