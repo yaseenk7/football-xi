@@ -5223,10 +5223,13 @@ function careerFreeAgents(){
 /* Young players with room to grow cost a bit more. */
 function careerPrice(p){
   if(p.wonder && p.fee) return p.fee;
-  var v = careerValue(p.rating+Math.max(0, careerPotential(p)-p.rating)*0.3), age = careerAge(p);
+  /* a wonderkid's huge potential is hidden, so it only adds a little to his price */
+  var v = careerValue(p.rating+Math.max(0, careerPotential(p)-p.rating)*(p.wonder ? 0.1 : 0.3)), age = careerAge(p);
+  /* 2006 fees were lower than today's: a tenth off everything */
+  if(careerIs06()) v *= 0.9;
   /* young players cost more: up to half as much again for a teenager */
   var mult = !age ? 1 : age<=19 ? 1.5 : age<=21 ? 1.35 : age<=23 ? 1.2 : age<=25 ? 1.1 : age>30 ? Math.max(0.25, Math.pow(0.8, age-30)) : 1;
-  if(mult!==1){ v *= mult; var step = v>=1e7 ? 5e5 : v>=1e6 ? 5e4 : 1e3; v = Math.round(v/step)*step; }
+  if(mult!==1 || careerIs06()){ v *= mult; var step = v>=1e7 ? 5e5 : v>=1e6 ? 5e4 : 1e3; v = Math.round(v/step)*step; }
   return p.free ? Math.max(1000, Math.round(v*0.25/1000)*1000) : v;
 }
 /* Current level of a club with a generated squad. */
