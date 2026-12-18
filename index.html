@@ -7258,13 +7258,17 @@ function careerPotentialHTML(){
   var rows = career.squad.map(function(p){
     var rg = careerPotRange(p);
     return {p:p, pot:careerPotential(p), rg:rg, g:careerGrowthPreview(p, !!starters[p.k]), st:!!starters[p.k], age:careerAge(p)};
-  }).sort(function(a, b){ return b.g-a.g || b.rg[1]-a.rg[1] || b.p.rating-a.p.rating; });
+  }).concat((career.loanedOut || []).map(function(x){
+    /* loaned out: he plays every week at his loan club, so he grows like a starter */
+    var p = x.p;
+    return {p:p, pot:careerPotential(p), rg:careerPotRange(p), g:careerGrowthPreview(p, true), st:false, loan:true, age:careerAge(p)};
+  })).sort(function(a, b){ return b.g-a.g || b.rg[1]-a.rg[1] || b.p.rating-a.p.rating; });
   var lo = 40, hi = 100;
   function pct(r){ return Math.max(0, Math.min(100, (r-lo)/(hi-lo)*100)); }
   var list = rows.map(function(x){
     var p = x.p;
     return '<div class="pt-row'+(p.wonder ? ' wk' : '')+'"><span class="pos-tag">'+p.pos[0]+'</span>'+
-      '<span class="pt-name"><b>'+p.nat+' '+esc(p.n)+'</b>'+(x.st ? ' <span class="car-st">XI</span>' : '')+(p.wonder ? ' <span class="car-wk">🌟</span>' : '')+'</span>'+
+      '<span class="pt-name"><b>'+p.nat+' '+esc(p.n)+'</b>'+(x.st ? ' <span class="car-st">XI</span>' : '')+(x.loan ? ' <span class="car-loan">On loan</span>' : '')+(p.wonder ? ' <span class="car-wk">🌟</span>' : '')+'</span>'+
       '<span class="pt-age num">'+(x.age || '–')+'</span>'+
       '<span class="pt-rat">'+careerRatingStars(p.rating)+'<b class="num" style="color:'+tierFor(p.rating).color+'">'+p.rating+'</b></span>'+
       '<span class="pt-arr">'+careerGrowArrows(x.g)+'</span>'+
@@ -7280,7 +7284,7 @@ function careerPotentialHTML(){
   }
   var total = rows.reduce(function(s, x){ return s+Math.max(0, x.g); }, 0);
   return '<div class="card mcard"><h3>Training</h3><p class="section-note">Players grow at the end of every season towards their <b>potential</b>, shown as a range like a scout\'s report. '+
-      'The <span class="car-up">green arrows</span> show how fast each one is growing (up to 4). Young players and 🌟 wonderkids grow fastest, players under 27 in your starting XI grow a point faster, and '+
+      'The <span class="car-up">green arrows</span> show how fast each one is growing (up to 4). Young players and 🌟 wonderkids grow fastest, players under 27 in your starting XI grow a point faster (so do players you <b>loan out</b>, because they play every week), and '+
       '<a href="#" data-action="career-tab" data-tab="coaches">coaches</a> add more. From 30, players start to drop. '+
       'Wonderkids are hidden in the <a href="#" data-action="career-tab" data-tab="transfers">transfer market</a>: you only see their potential once you sign them.</p>'+
       '<p class="section-note">Expected growth this season: <b class="car-up">+'+total+'</b> across the squad.</p>'+
