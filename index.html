@@ -5115,7 +5115,9 @@ function careerFreeAgents(){
 /* Young players with room to grow cost a bit more. */
 function careerPrice(p){
   var v = careerValue(p.rating+Math.max(0, careerPotential(p)-p.rating)*0.3), age = careerAge(p);
-  if(age && age>30){ v *= Math.max(0.25, Math.pow(0.8, age-30)); var step = v>=1e6 ? 5e4 : 1e3; v = Math.round(v/step)*step; }
+  /* young players cost more: up to half as much again for a teenager */
+  var mult = !age ? 1 : age<=19 ? 1.5 : age<=21 ? 1.35 : age<=23 ? 1.2 : age<=25 ? 1.1 : age>30 ? Math.max(0.25, Math.pow(0.8, age-30)) : 1;
+  if(mult!==1){ v *= mult; var step = v>=1e7 ? 5e5 : v>=1e6 ? 5e4 : 1e3; v = Math.round(v/step)*step; }
   return p.free ? Math.max(1000, Math.round(v*0.25/1000)*1000) : v;
 }
 /* Current level of a club with a generated squad. */
@@ -5969,7 +5971,7 @@ function careerCupNextCardHTML(ev){
   return '<div class="card mcard car-next car-cupnext"><h3>🏆 '+esc(ev.cup.name)+' · '+esc(round)+'</h3>'+
     '<div class="car-vs"><span>'+careerCrestId(career.club, 40)+'<b>'+esc(you.name)+'</b><small class="num">'+you.ovr+' OVR</small></span><em>vs</em>'+
     '<span>'+careerRefCrest(ev.opp, 40)+'<b>'+careerRefLabel(ev.opp)+'</b><small class="num">'+(opp ? opp.ovr+' OVR' : 'loading…')+'</small></span></div>'+
-    '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-play"'+(ready ? '' : ' disabled')+'>▶ Play match</button><button class="btn" data-action="career-sim">⏩ Quick sim</button><button class="btn btn-ghost" data-action="career-sim-all">⏭ Sim to end of season</button></div>'+
+    '<div class="ucl-actions">'+careerSimBtn('btn btn-primary', '▶ Play match', 'career-play', !ready)+careerSimBtn('btn', '⏩ Quick sim')+'</div>'+
     '<p class="section-note" style="margin-top:8px;">Knockout: one match, and a draw goes to penalties. No money per match: win the cup for '+fmtMoney(Math.round(careerScale(careerCountry(), 0)*ev.cup.prize/10000)*10000)+
       (career.won[careerCupWonKey(ev.cup)] ? '' : ' and '+fmtCM(ev.cup.cm)+' CM Coins')+'.</p></div>';
 }
@@ -6056,9 +6058,32 @@ function careerPlayMatch(){
   state.screen = "match";
   render();
 }
+/* Quick sim has a 5-second wait after each of your matches, so you can't
+   skip through a whole season in a few taps. Rest weeks don't count. */
+var CAREER_SIM_WAIT = 5000;
+function careerSimLeft(){ return career && career.simUntil ? Math.max(0, career.simUntil-Date.now()) : 0; }
+function careerSimBtn(cls, label, action, off){
+  var left = careerSimLeft();
+  return '<button class="'+cls+'" data-action="'+(action || "career-sim")+'" data-label="'+esc(label)+'"'+(off ? ' disabled>'+esc(label) : left ? ' disabled data-wait="1">'+esc(label)+' ('+Math.ceil(left/1000)+'s)' : '>'+esc(label))+'</button>';
+}
+var _careerSimTimer = null;
+function careerSimTick(){
+  if(_careerSimTimer) return;
+  _careerSimTimer = setInterval(function(){
+    var left = careerSimLeft(), bs = document.querySelectorAll('[data-wait]');
+    for(var i=0; i<bs.length; i++){
+      var lab = bs[i].getAttribute("data-label");
+      if(left){ bs[i].textContent = lab+' ('+Math.ceil(left/1000)+'s)'; }
+      else { bs[i].textContent = lab; bs[i].disabled = false; bs[i].removeAttribute("data-wait"); }
+    }
+    if(!left){ clearInterval(_careerSimTimer); _careerSimTimer = null; }
+  }, 250);
+}
 function careerQuickSim(){
-  if(!career || career.seasonOver) return;
+  if(!career || career.seasonOver || careerSimLeft()) return;
+  var fx = careerUserFixture(career.round), mine = !!careerNextEvent() || !!(fx && fx.opp>=0);
   careerStep();
+  if(mine && career && !career.seasonOver){ career.simUntil = Date.now()+CAREER_SIM_WAIT; saveCareer(); careerSimTick(); }
   render();
 }
 /* The next thing on the calendar, simulated: your cup match if one is due,
@@ -6068,14 +6093,6 @@ function careerStep(){
   if(ev) careerPlayCupTie(ev, careerCupSim(ev.opp));
   else if(career.round<career.fixtures.length) careerPlayRound(null);
   else { careerAfterEvent(); saveCareer(); }
-}
-/* Sims every match left until the end of the season. */
-function careerSimToEnd(){
-  if(!career || career.seasonOver) return;
-  askConfirm("Quick-sim the rest of the season?", function(){
-    while(career && !career.seasonOver) careerStep();
-    render();
-  });
 }
 /* Once you kick off, the match must be finished: leave before full-time and
    it goes down as a 3-0 defeat. */
@@ -6286,6 +6303,7 @@ function careerCrest(t, size){
 }
 function careerCrestId(id, size){ return careerCrest(careerCrestOf(careerClub(id)), size); }
 function renderCareer(root){
+  if(careerSimLeft()) careerSimTick();
   var app = el('<div class="shell"></div>');
   if(!window.FXI_WORLD){
     careerLoadWorld();
@@ -6425,13 +6443,13 @@ function careerOverviewHTML(){
   } else {
     var fx = careerUserFixture(career.round), you = careerTeam(career.club), S = careerScale(c, career.tier);
     var pay = '<p class="section-note" style="margin-top:8px;">No money per match: you\'re paid prize money at the end of the season, from '+fmtMoney(Math.round(S*0.4/1000)*1000)+' for last place to '+fmtMoney(Math.round(S*1.0/1000)*1000)+' for the title.</p>';
-    var simAll = '<button class="btn btn-ghost" data-action="career-sim-all">⏭ Sim to end of season</button>';
+    var simAll = '';
     if(fx && fx.opp>=0){
       var oid = career.teams[fx.opp], opp = careerTeam(oid);
       main = '<div class="card mcard car-next"><h3>Matchday '+(career.round+1)+' · '+(fx.home ? 'home' : 'away')+'</h3>'+
         '<div class="car-vs"><span>'+careerCrestId(career.club, 40)+'<b>'+esc(you.name)+'</b><small class="num">'+you.ovr+' OVR</small></span><em>vs</em>'+
         '<span>'+careerCrestId(oid, 40)+'<b>'+esc(opp.name)+'</b><small class="num">'+opp.ovr+' OVR</small></span></div>'+
-        '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-play">▶ Play match</button><button class="btn" data-action="career-sim">⏩ Quick sim</button>'+simAll+'</div>'+pay+'</div>';
+        '<div class="ucl-actions">'+careerSimBtn('btn btn-primary', '▶ Play match', 'career-play')+careerSimBtn('btn', '⏩ Quick sim')+'</div>'+pay+'</div>';
     } else {
       main = '<div class="card mcard car-next"><h3>Matchday '+(career.round+1)+' · rest week</h3><p class="section-note">No match for your club this week.</p>'+
         '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-sim">⏩ Play the matchday</button>'+simAll+'</div></div>';
@@ -6818,9 +6836,8 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-pick-back": state.careerPick = null; render(); break;
     case "career-start": careerStart(+t.getAttribute("data-c"), +t.getAttribute("data-club")); break;
     case "career-tab": if(t.tagName==="A") e.preventDefault(); state.careerSel = null; state.careerTab = t.getAttribute("data-tab"); render(); break;
-    case "career-play": careerPlayMatch(); break;
+    case "career-play": if(!careerSimLeft()) careerPlayMatch(); break;
     case "career-sim": careerQuickSim(); break;
-    case "career-sim-all": careerSimToEnd(); break;
     case "career-next": careerNextSeason(); break;
     case "career-quit": careerQuit(); break;
     case "career-formation":
@@ -6847,7 +6864,8 @@ document.getElementById("app").addEventListener("click", function(e){
     case "go-match": goMatch(t.getAttribute("data-source")); break;
     case "match-back": exitMatch(); break;
     case "match-play": matchPlay(); break;
-    case "match-skip": if(mv && mv.playing){ mv.skipping = true; mv.t = mv.M.end; } break;
+    case "match-skip": if(mv && mv.playing){ mv.skipping = true; mv.t = mv.M.end;
+      if(state.match && state.match.career && career){ career.simUntil = Date.now()+CAREER_SIM_WAIT; saveCareer(); careerSimTick(); } } break;
     case "match-len": if(!state.match.friend) state.match.len = parseInt(t.getAttribute("data-len"),10); render(); break;
     case "match-rematch": loadNextMatch(); render(); break;
     case "go-record": state.screen="record"; render(); break;
