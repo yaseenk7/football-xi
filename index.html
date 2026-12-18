@@ -6966,15 +6966,21 @@ var CAREER_WONDERKIDS = [
 /* A 2006 career saved before the young stars joined their clubs: your club
    gets its young stars (Messi, if you manage Barcelona) once. */
 function careerWkHome(){
-  if(!career || career.wkHome || !careerIs06()) return;
-  career.wkHome = true;
-  var have = {};
+  if(!career || career.wkHome2 || !careerIs06()) return;
+  career.wkHome2 = true;
+  var have = {}, names = [];
   career.squad.forEach(function(p){ have[p.k] = true; });
-  (career.loanedOut || []).forEach(function(x){ have[x.p.k] = true; });
+  (career.loanedOut || []).forEach(function(x){ have[x.p.k] = "loan"; });
   careerWkAtClub(careerClub(career.club).n, career.country).forEach(function(p){
-    if(have[p.k] || career.taken[p.k]) return;
-    delete p.club; career.taken[p.k] = true; career.squad.push(p);
+    if(have[p.k]==="loan") return;
+    /* already added by the last version (sitting in the reserves): just show him */
+    if(have[p.k]){ if(!career.wkHome) return; names.push(p.n); return; }
+    if(career.taken[p.k]) return;
+    delete p.club; career.taken[p.k] = true; career.squad.push(p); names.push(p.n);
   });
+  career.wkHome = true;
+  /* re-pick the best XI and subs, so Messi starts instead of sitting in the reserves */
+  if(names.length){ career.xi = null; career.subs = null; career.wkNews = names; }
   _careerTeamCache = {}; _careerMarket = null;
   saveCareer();
 }
@@ -7356,7 +7362,7 @@ function careerOverviewHTML(){
     '<div class="rec-tile"><b class="num">'+row.Pts+'</b><span>Points · '+row.W+'W '+row.D+'D '+row.L+'L</span></div>'+
     '<div class="rec-tile"><b class="num">'+Math.min(career.round+1, career.fixtures.length)+'/'+career.fixtures.length+'</b><span>'+(career.round>=career.fixtures.length ? 'League finished' : 'Matchday')+'</span></div>'+
     '<div class="rec-tile"><b class="num">'+moneyHTML(career.seasonMoney || 0)+'</b><span>Earned this season</span></div>'+
-  '</div>';
+  '</div>'+(career.wkNews && career.wkNews.length ? '<div class="car-hint" style="position:static;margin:10px 0;">🌟 Your club\'s young stars have joined your squad: <b>'+career.wkNews.map(esc).join(', ')+'</b>. <a href="#" style="color:#fff" data-action="career-tab" data-tab="squad">See your squad</a></div>' : '');
   var main = "";
   if(career.seasonOver){
     var so = career.seasonOver, h = career.history[career.history.length-1], me = careerClub(career.club).n;
@@ -7980,7 +7986,7 @@ document.getElementById("app").addEventListener("click", function(e){
       render(); window.scrollTo(0, 0); break;
     case "career-pick-back": state.careerPick = null; render(); break;
     case "career-start": careerStart(+t.getAttribute("data-c"), +t.getAttribute("data-club")); break;
-    case "career-tab": if(t.tagName==="A") e.preventDefault(); state.careerSel = null; state.careerTab = t.getAttribute("data-tab"); if(state.careerTab==="scouting" && career && career.scoutNews){ career.scoutNews = null; saveCareer(); } render(); break;
+    case "career-tab": if(t.tagName==="A") e.preventDefault(); state.careerSel = null; state.careerTab = t.getAttribute("data-tab"); if(state.careerTab==="squad" && career && career.wkNews){ career.wkNews = null; saveCareer(); } if(state.careerTab==="scouting" && career && career.scoutNews){ career.scoutNews = null; saveCareer(); } render(); break;
     case "career-play": if(!careerSimLeft()) careerPlayMatch(); break;
     case "career-sim": careerQuickSim(); break;
     case "career-next": careerNextSeason(); break;
