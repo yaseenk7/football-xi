@@ -6378,7 +6378,7 @@ var CAREER_WONDERKIDS = [
 function careerWonderkids(){
   return CAREER_WONDERKIDS.map(function(w){
     var R = careerRand(careerHash("wk|"+w[0]));
-    var age = 17+Math.floor(R()*4), rating = 57+Math.round(11*Math.pow(R(), 2.4)); /* mostly around 60, a few up to 68 */
+    var age = 17+Math.floor(R()*4), rating = Math.max(57, Math.min(68, Math.round(60+(R()+R()-1)*3+(R()<0.15 ? R()*7 : 0)))); /* mostly 58 to 62, a few up to 68 */
     var lo = R()<0.75 ? 97 : 92+Math.floor(R()*5), hi = 99;
     var pot = lo+Math.floor(R()*(hi-lo+1));
     var fee = (100+Math.floor(R()*11)*50)*1000;
