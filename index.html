@@ -3499,10 +3499,10 @@ function renderMatch(root){
           '<div class="mover" id="match-over"><button class="btn btn-primary" data-action="match-play">▶ Kick off</button></div></div>'+
         '<div class="mcontrols">'+
           '<div class="mfield"><span class="eyebrow">Opponent</span><div class="mopp">'+crest(m.friendTeam || opp, cols[m.side ? 0 : 1])+'<span><b>'+esc((m.friendTeam || opp).name)+'</b><br><span class="section-note">'+esc(opp.league)+' · '+(m.friendTeam || opp).ovr+' OVR · '+(m.friend ? 'your friend\'s XI' : m.cupKey ? esc(m.cupName)+' · '+esc(m.cupRound) : m.career ? 'matchday '+(m.round+1) : 'drawn at random')+'</span></span></div></div>'+
-          '<div class="mfield"><span class="eyebrow">Match length</span><div class="mlen">'+(m.friend ? '<span class="formation-chip active">60 sec · friendlies</span>' : lenChips)+'</div></div>'+
+          '<div class="mfield"><span class="eyebrow">Match length</span><div class="mlen">'+(m.friend ? '<span class="formation-chip active">60 sec · friendlies</span>' : m.quick ? '<span class="formation-chip active">5 sec · quick sim</span>' : lenChips)+'</div></div>'+
           '<div class="mfield"><button class="btn btn-ghost hidden" id="match-skip" data-action="match-skip">Skip to full-time</button></div>'+
         '</div>'+
-        '<p class="section-note mnote">'+(m.cupKey ? 'Cup match: when your club gets a chance, tap to shoot. A draw goes to penalties. Once you kick off, leaving early counts as a 3-0 defeat.' : m.career ? 'Career match: when your club gets a chance, tap to shoot. Wins and draws earn match money. Once you kick off, leaving early counts as a 3-0 defeat.' : m.friend ? 'Friendly: it goes on your head-to-head and never changes your rank.' : 'Ranked match: it counts for your rank ('+RANK_NAMES[rankState().tier]+' · '+rankProgressText(rankState())+') as soon as you kick off.')+(m.source==="draft" ? ' Drafted players always use Career Seasons ratings here, never Prime.' : '')+'</p>'+
+        '<p class="section-note mnote">'+(m.quick ? 'Quick sim: the whole match at top speed. Going back before full-time still counts the full result.' : m.cupKey ? 'Cup match: when your club gets a chance, tap to shoot. A draw goes to penalties. Once you kick off, leaving early counts as a 3-0 defeat.' : m.career ? 'Career match: when your club gets a chance, tap to shoot. Wins and draws earn match money. Once you kick off, leaving early counts as a 3-0 defeat.' : m.friend ? 'Friendly: it goes on your head-to-head and never changes your rank.' : 'Ranked match: it counts for your rank ('+RANK_NAMES[rankState().tier]+' · '+rankProgressText(rankState())+') as soon as you kick off.')+(m.source==="draft" ? ' Drafted players always use Career Seasons ratings here, never Prime.' : '')+'</p>'+
       '</div>'+
       '<div>'+
         '<div class="card mcard hidden" id="match-result"></div>'+
@@ -3550,10 +3550,10 @@ function sizeMatchCanvas(v){
 function matchPlay(){
   var v = mv; if(!v || v.playing || v.done) return;
   qs("#match-over", v.app).classList.add("hidden");
-  qs("#match-skip", v.app).classList.remove("hidden");
+  if(!(state.match && state.match.quick)) qs("#match-skip", v.app).classList.remove("hidden");
   qs("#m-feed", v.app).innerHTML = "";
   v.goals = [];
-  v.interactive = !!(state.match && state.match.career && !state.match.careerDone);
+  v.interactive = !!(state.match && state.match.career && !state.match.careerDone && !state.match.quick);
   TRK.ev("match_start", {mode:trkMode(state.match), src:(state.match && state.match.source) || "", len:(state.match && state.match.len) || 0, replay:!!(state.match && state.match.recorded)});
   recordMatchResult(v);
   v.playing = true;
@@ -6037,15 +6037,16 @@ function careerCupsHTML(){
 }
 
 /* ---------- career actions ---------- */
-function careerPlayMatch(){
+function careerPlayMatch(quick){
   if(!career || career.seasonOver) return;
+  var len = quick ? 5 : (state.careerLen || 15);
   var ev = careerNextEvent();
   if(ev){
     var oci = careerRefParts(ev.opp).ci;
     if(!careerSquadsReady(oci)){ render(); return; }
     state.match = {career:true, source:"career", cupKey:ev.cup.key, cupNext:ev.cup.next, cupName:ev.cup.name, cupRound:careerCupRoundName(ev.cup, ev.cup.next),
       you:careerTeam(career.club), opp:careerRefTeam(ev.opp),
-      len:(state.match && state.match.career && state.match.len) || 15, seed:newMatchSeed(), autoplay:false, recorded:false, rankLine:""};
+      len:len, quick:!!quick, seed:newMatchSeed(), autoplay:!!quick, recorded:false, rankLine:""};
     state.screen = "match";
     render();
     return;
@@ -6054,7 +6055,7 @@ function careerPlayMatch(){
   var fx = careerUserFixture(career.round);
   if(!fx || fx.opp<0){ careerPlayRound(null); render(); return; }
   state.match = {career:true, source:"career", round:career.round, you:careerTeam(career.club), opp:careerTeam(career.teams[fx.opp]),
-    len:(state.match && state.match.career && state.match.len) || 15, seed:newMatchSeed(), autoplay:false, recorded:false, rankLine:""};
+    len:len, quick:!!quick, seed:newMatchSeed(), autoplay:!!quick, recorded:false, rankLine:""};
   state.screen = "match";
   render();
 }
@@ -6082,8 +6083,8 @@ function careerSimTick(){
 function careerQuickSim(){
   if(!career || career.seasonOver || careerSimLeft()) return;
   var fx = careerUserFixture(career.round), mine = !!careerNextEvent() || !!(fx && fx.opp>=0);
+  if(mine){ careerPlayMatch(true); return; }
   careerStep();
-  if(mine && career && !career.seasonOver){ career.simUntil = Date.now()+CAREER_SIM_WAIT; saveCareer(); careerSimTick(); }
   render();
 }
 /* The next thing on the calendar, simulated: your cup match if one is due,
@@ -6125,6 +6126,12 @@ function careerFinish(m, v){
     '<div class="section-note">Career: matchday '+(m.round+1)+' saved. The rest of the matchday has been played too.</div></div>';
 }
 function careerForfeitIfLeft(){
+  /* leaving a quick sim early just finishes it */
+  var qm = state.match;
+  if(qm && qm.career && qm.quick && !qm.careerDone && mv && mv.M && mv.playing){
+    mv.playing = false; mv.done = true;
+    careerFinish(qm, {sc:mv.M.st.g.slice(), goals:mv.M.kf.filter(function(f){ return f.ev && f.ev.t==="goal"; }).map(function(f){ return {k:f.ev.k, name:f.ev.name}; })});
+  }
   if(career && !career.seasonOver && career.pendingCup){
     var ev = careerNextEvent(), pc = career.pendingCup;
     career.pendingCup = null;
@@ -6865,8 +6872,8 @@ document.getElementById("app").addEventListener("click", function(e){
     case "match-back": exitMatch(); break;
     case "match-play": matchPlay(); break;
     case "match-skip": if(mv && mv.playing){ mv.skipping = true; mv.t = mv.M.end;
-      if(state.match && state.match.career && career){ career.simUntil = Date.now()+CAREER_SIM_WAIT; saveCareer(); careerSimTick(); } } break;
-    case "match-len": if(!state.match.friend) state.match.len = parseInt(t.getAttribute("data-len"),10); render(); break;
+ } break;
+    case "match-len": if(!state.match.friend && !state.match.quick){ state.match.len = parseInt(t.getAttribute("data-len"),10); if(state.match.career) state.careerLen = state.match.len; } render(); break;
     case "match-rematch": loadNextMatch(); render(); break;
     case "go-record": state.screen="record"; render(); break;
     case "record-reset": resetRecord(); break;
