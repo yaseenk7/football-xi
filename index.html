@@ -6445,12 +6445,13 @@ function openShot(v, f){
   if(!pitch){ return; }
   v.playing = false;
   var sr = e.sr || 75, gr = e.gr || 75;
-  var speed = mclamp(1.35-(sr-70)/40, .7, 1.45), ph = Math.random()*6.28, t0 = performance.now();
+  /* the better the shooter, the slower the aim moves: 90 rated is slow and easy, 60 rated is quick */
+  var speed = mclamp(1.6-(sr-65)/25, .55, 1.9), ph = Math.random()*6.28, t0 = performance.now();
   var o = document.createElement("div");
   o.className = "shoot";
-  o.innerHTML = '<div class="sh-title">'+Math.max(1, Math.ceil(f.min))+'\' · '+esc(e.sn || "Your striker")+' is through!</div>'+
+  o.innerHTML = '<div class="sh-title">'+Math.max(1, Math.ceil(f.min))+'\' · '+esc(e.sn || "Your striker")+' ('+Math.round(sr)+') is through!</div>'+
     '<div class="sh-goal"><div class="sh-net"></div><div class="sh-keeper"></div><div class="sh-aim"></div><div class="sh-ball"></div></div>'+
-    '<div class="sh-hint">Tap to shoot</div><div class="sh-msg"></div>';
+    '<div class="sh-hint">Tap to shoot'+(sr>=82 ? ' · a great finisher: the aim moves slowly' : sr<72 ? ' · a weak finisher: the aim moves fast' : '')+'</div><div class="sh-msg"></div>';
   pitch.appendChild(o);
   var aim = qs(".sh-aim", o), goal = qs(".sh-goal", o), keeper = qs(".sh-keeper", o), ball = qs(".sh-ball", o);
   var x = .5, y = .5, done = false, raf = 0;
@@ -6489,7 +6490,7 @@ function openSave(v, f){
   if(!pitch){ return; }
   v.playing = false;
   var sr = e.sr || 75, gr = e.gr || 75;
-  var speed = mclamp(1.1+(sr-70)/45, .8, 1.7), ph = Math.random()*6.28, t0 = performance.now();
+  var speed = mclamp(1.35+(sr-70)/40, 1, 2.1), ph = Math.random()*6.28, t0 = performance.now();
   var tx = .1+.8*Math.random(), ty = .25+.6*Math.random();
   var o = document.createElement("div");
   o.className = "shoot save";
@@ -6500,11 +6501,11 @@ function openSave(v, f){
   var goal = qs(".sh-goal", o), keeper = qs(".sh-keeper", o), ball = qs(".sh-ball", o), target = qs(".sv-target", o);
   target.style.left = (tx*100)+"%"; target.style.top = (ty*100)+"%";
   keeper.style.transition = "none";
-  var kx = .5, done = false, raf = 0, limit = 2600;
+  var kx = .5, done = false, raf = 0, limit = 2200;
   function finish(dove){
     if(done) return; done = true;
     cancelAnimationFrame(raf);
-    var reach = mclamp(.13+(gr-sr)/250, .09, .18)*(ty<.35 ? .85 : 1);
+    var reach = mclamp(.10+(gr-sr)/250, .07, .14)*(ty<.35 ? .85 : 1);
     var saved = dove && Math.abs(kx-tx)<reach;
     keeper.style.transition = "";
     if(dove){ keeper.style.left = (mclamp(tx+(saved ? 0 : (kx<tx ? -.06 : .06)), .08, .92)*100)+"%"; keeper.className = "sh-keeper you "+(tx<kx ? "dl" : "dr"); }
