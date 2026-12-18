@@ -570,6 +570,11 @@
   .neg-msg.them{background:var(--surface-2, rgba(127,127,127,.12));align-self:flex-start;border-bottom-left-radius:3px;}
   .neg-msg.you{background:rgba(46,160,67,.16);align-self:flex-end;border-bottom-right-radius:3px;}
   .neg-form{display:flex;gap:8px;margin-bottom:6px;} .neg-form .text-field{flex:1;}
+  .car-val{display:flex;flex-direction:column;align-items:flex-end;min-width:56px;line-height:1.1;margin-right:6px;}
+  .car-val b{font-size:14px;} .car-q{font-size:20px;color:var(--gold, #c9a227);}
+  .car-mbtns{display:flex;flex-direction:column;gap:4px;}
+  .car-mbtns .btn{padding:6px 10px;font-size:12px;}
+  .car-loan{display:inline-block;font-size:10px;font-weight:700;padding:1px 5px;border-radius:4px;background:rgba(59,130,246,.14);color:#2f6fd6;}
   .car-coaches{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:10px;}
   .car-coach{border:1px solid var(--border);border-radius:var(--radius-sm, 8px);padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:6px;}
   .car-coach.on{border-color:var(--gold, #c9a227);}
@@ -5158,6 +5163,13 @@ function careerGrowSquad(){
     p.rating = nr;
   });
   out.sort(function(a, b){ return (b.to-b.from)-(a.to-a.from); });
+  (career.loanedOut || []).forEach(function(x){
+    var q = x.p, pot = careerPotential(q); q.pot = pot;
+    var exp = careerGrowthPreview(q, true), nr = exp>0 ? Math.min(pot, q.rating+exp) : q.rating+exp;
+    nr = Math.max(35, nr);
+    if(nr!==q.rating) out.push({n:q.n+" (on loan)", from:q.rating, to:nr});
+    q.rating = nr;
+  });
   career.growth = {season:career.season, list:out};
   _careerTeamCache = {};
   return out;
@@ -5447,6 +5459,7 @@ function careerPlayRound(userM){
     if(p[1]<0) return;
     var mine = p[0]===career.me || p[1]===career.me;
     if(mine){
+      careerScoutTick();
       var opp = p[0]===career.me ? p[1] : p[0];
       var res = careerStore(career.me, opp, userM || careerSim(career.me, opp));
       var earn = 0; /* no money per match: clubs are paid at the end of the season */
@@ -5630,6 +5643,8 @@ function careerNextSeason(){
   delete career.nextPyr;
   careerDrift(old, career.pyr);
   career.season++;
+  var back = careerLoansEnd();
+  career.coachNews = back.length ? 'Back from loan: '+back.join(', ')+'.' : null;
   careerEnterGroup();
   careerSetupCups();
   saveCareer();
@@ -6088,6 +6103,7 @@ function careerCupSim(opp){
 }
 /* Your cup match: M is the full match (from the pitch, or simulated). */
 function careerPlayCupTie(ev, M, forfeit){
+  careerScoutTick();
   var me = careerRef(career.country, career.club), ga = M.st.g[0], gb = M.st.g[1];
   var x = careerTieResult(me, ev.opp, ga, gb, careerOvr(career.club), careerRefOvr(ev.opp));
   if(forfeit){ x.forfeit = true; }
@@ -6322,6 +6338,169 @@ function careerForfeitIfLeft(){
     careerPlayRound({st:{g:[0,3]}, kf:[], forfeit:true});
   }
 }
+/* ---------- market values, scouting and loans ----------
+   Most players show their market value (the club may still want more when
+   you negotiate). Some show "?": you don't know what they're worth until one
+   of your scouts has watched them, which takes 1 to 3 of your matches. A scout
+   report also gives a range for the player's potential: the better the scout,
+   the narrower the range. Players can be loaned in for the rest of the season
+   for a fee, and you can loan your own players out. */
+var CAREER_SCOUT_MAX = 3, CAREER_SCOUT_PRICE = [0, 150e3, 400e3, 900e3, 1.8e6, 3e6], CAREER_SCOUT_WIDTH = [0, 20, 15, 10, 6, 3];
+function careerScoutGames(st){ return st>=5 ? 1 : st>=3 ? 2 : 3; }
+function careerReport(k){ return career.scouted && career.scouted[k] || null; }
+function careerScoutJob(k){ return (career.scoutJobs || []).filter(function(j){ return j.k===k; })[0] || null; }
+function careerPriceKnown(p){
+  if(p.free || careerReport(p.k)) return true;
+  if(p.wonder) return false;
+  return careerHash("pk|"+p.k)%100<60;
+}
+function careerLoanable(p){ return !p.free && !p.wonder && careerHash("ln|"+p.k+"|"+career.season)%100<55; }
+function careerLoanFee(p){ return careerFeeRound(careerPrice(p)*0.15); }
+function careerFreeScout(){
+  var busy = {}; (career.scoutJobs || []).forEach(function(j){ busy[j.sid] = true; });
+  return (career.scouts || []).filter(function(sc){ return !busy[sc.id]; }).sort(function(a, b){ return b.s-a.s; })[0] || null;
+}
+function careerScoutPlayer(k){
+  var p = careerMarket().filter(function(x){ return x.k===k; })[0], sc = careerFreeScout();
+  if(!p || !sc || careerScoutJob(k) || careerReport(k)) return;
+  career.scoutJobs = career.scoutJobs || [];
+  career.scoutJobs.push({k:k, n:p.n, sid:sc.id, left:careerScoutGames(sc.s), pot:careerPotential(p), rating:p.rating, s:sc.s});
+  saveCareer(); render();
+}
+/* One of your matches has been played: scouts get closer to their reports. */
+function careerScoutTick(){
+  if(!career || !career.scoutJobs || !career.scoutJobs.length) return;
+  var keep = [];
+  career.scoutJobs.forEach(function(j){
+    j.left--;
+    if(j.left>0){ keep.push(j); return; }
+    var w = CAREER_SCOUT_WIDTH[j.s] || 15, R = careerRand(careerHash("rep|"+j.k+"|"+career.season));
+    var lo = Math.max(j.rating, j.pot-Math.floor(R()*(w+1))), hi = Math.min(99, lo+w);
+    if(hi<j.pot) hi = j.pot;
+    career.scouted = career.scouted || {};
+    career.scouted[j.k] = {lo:lo, hi:hi, season:career.season, n:j.n};
+    career.scoutNews = (career.scoutNews || []).concat([j.n]);
+  });
+  career.scoutJobs = keep;
+}
+function careerScoutCandidates(){
+  var co = careerCountry(), pool = careerWorld().names[co.region];
+  var R = careerRand(careerHash("scout|"+(career.id || "")+"|"+career.season)), out = [], used = {};
+  for(var i=0; i<5; i++){
+    var n = pool[0][Math.floor(R()*pool[0].length)]+" "+pool[1][Math.floor(R()*pool[1].length)];
+    var st; do{ st = 1+Math.floor(R()*5); } while(used[st] && Object.keys(used).length<5);
+    used[st] = true;
+    out.push({id:"s"+career.season+"_"+i, n:n, s:st});
+  }
+  var mine = {}; (career.scouts || []).forEach(function(x){ mine[x.id] = true; });
+  return out.filter(function(x){ return !mine[x.id]; }).sort(function(a, b){ return b.s-a.s; });
+}
+function careerHireScout(id){
+  var x = careerScoutCandidates().filter(function(c){ return c.id===id; })[0];
+  if(!x || (career.scouts || []).length>=CAREER_SCOUT_MAX) return;
+  var price = CAREER_SCOUT_PRICE[x.s];
+  if(career.money<price) return;
+  askConfirm("Hire "+x.n+" ("+x.s+"-star scout) for "+fmtMoney(price)+"?", function(){
+    career.money -= price;
+    career.scouts = (career.scouts || []).concat([{id:x.id, n:x.n, s:x.s}]);
+    saveCareer(); render();
+  });
+}
+function careerReleaseScout(id){
+  var sc = (career.scouts || []).filter(function(x){ return x.id===id; })[0]; if(!sc) return;
+  askConfirm("Let "+sc.n+" go? Any player he's scouting won't get a report.", function(){
+    career.scouts = career.scouts.filter(function(x){ return x.id!==id; });
+    career.scoutJobs = (career.scoutJobs || []).filter(function(j){ return j.sid!==id; });
+    saveCareer(); render();
+  });
+}
+function careerScoutingHTML(){
+  var jobs = career.scoutJobs || [], scouts = career.scouts || [];
+  var mine = scouts.map(function(sc){
+    var j = jobs.filter(function(x){ return x.sid===sc.id; })[0];
+    return '<li><span class="grow"><b>'+esc(sc.n)+'</b> '+careerStarRow(sc.s)+'<br><span class="section-note">'+
+      (j ? '🔍 Watching '+esc(j.n)+': report in '+j.left+' match'+(j.left===1 ? '' : 'es') : 'Free: pick a player with a ? price in Transfers')+
+      ' · reports take '+careerScoutGames(sc.s)+' match'+(careerScoutGames(sc.s)===1 ? '' : 'es')+', potential within '+CAREER_SCOUT_WIDTH[sc.s]+'</span></span>'+
+      '<button class="btn btn-ghost" data-action="career-scout-release" data-id="'+esc(sc.id)+'">Release</button></li>';
+  }).join("");
+  var full = scouts.length>=CAREER_SCOUT_MAX;
+  var cands = careerScoutCandidates().map(function(x){
+    var price = CAREER_SCOUT_PRICE[x.s], ok = !full && career.money>=price;
+    return '<li><span class="grow"><b>'+esc(x.n)+'</b> '+careerStarRow(x.s)+'<br><span class="section-note">Reports in '+careerScoutGames(x.s)+' match'+(careerScoutGames(x.s)===1 ? '' : 'es')+' · potential range about '+CAREER_SCOUT_WIDTH[x.s]+' wide</span></span>'+
+      '<button class="btn'+(ok ? ' btn-primary' : '')+'" data-action="career-scout-hire" data-id="'+esc(x.id)+'"'+(ok ? '' : ' disabled')+'>'+fmtMoney(price)+'</button></li>';
+  }).join("");
+  var reps = Object.keys(career.scouted || {}).map(function(k){ var r = career.scouted[k]; r.k = k; return r; })
+    .filter(function(r){ return r.season===career.season; });
+  var market = {}; if(reps.length) careerMarket().forEach(function(p){ market[p.k] = p; });
+  var repRows = reps.map(function(r){
+    var p = market[r.k];
+    if(!p) return '<li><span class="grow"><b>'+esc(r.n)+'</b><br><span class="section-note">Signed or no longer available</span></span></li>';
+    return '<li><b class="num car-r" style="color:'+tierFor(p.rating).color+'">'+p.rating+'</b><span class="grow"><b>'+p.nat+' '+esc(p.n)+'</b><br><span class="section-note">'+p.pos.join(" · ")+(careerAge(p) ? ' · age '+careerAge(p) : '')+' · '+esc(p.club)+
+      ' · <span class="car-pot">POT '+r.lo+' - '+r.hi+'</span> · value '+fmtMoney(careerPrice(p))+'</span></span>'+careerMarketButtons(p)+'</li>';
+  }).join("");
+  return '<div class="card mcard"><h3>Scouting</h3><p class="section-note">Some players in the transfer market show <b>?</b> instead of a price: you don\'t know what they\'re worth. Send a scout to watch them: after 1 to 3 of your matches '+
+      'you get a report with their market value and a <b>range for their potential</b> (like 85 - 99). Better scouts are quicker and their ranges are narrower. You can have up to '+CAREER_SCOUT_MAX+' scouts.</p></div>'+
+    '<div class="card mcard"><h3>Your scouts ('+scouts.length+'/'+CAREER_SCOUT_MAX+')</h3>'+(mine ? '<ul class="car-list">'+mine+'</ul>' : '<p class="section-note">No scouts yet. Hire one below.</p>')+'</div>'+
+    '<div class="card mcard"><h3>Scouts you can hire</h3>'+(full ? '<p class="section-note">You have '+CAREER_SCOUT_MAX+' scouts: release one to hire another.</p>' : '')+'<ul class="car-list">'+cands+'</ul><p class="section-note">New scouts are looking for work every season.</p></div>'+
+    '<div class="card mcard"><h3>Scout reports this season</h3>'+(repRows ? '<ul class="car-list">'+repRows+'</ul>' : '<p class="section-note">No reports yet.</p>')+'</div>';
+}
+/* Buttons for a player in the market: bid, loan, or scout first. */
+function careerMarketButtons(p){
+  var full = career.squad.length>=CAREER_SQUAD_MAX;
+  if(career.talksOff && career.talksOff[p.k]===career.season) return '<button class="btn" disabled>Talks ended</button>';
+  if(!careerPriceKnown(p)){
+    var j = careerScoutJob(p.k);
+    if(j) return '<button class="btn" disabled>🔍 '+j.left+' match'+(j.left===1 ? '' : 'es')+'</button>';
+    var sc = careerFreeScout();
+    return sc ? '<button class="btn btn-primary" data-action="career-scout" data-key="'+esc(p.k)+'">🔍 Scout</button>'
+      : '<button class="btn" data-action="career-tab" data-tab="scouting">'+((career.scouts || []).length ? 'Scouts busy' : 'Hire a scout')+'</button>';
+  }
+  var price = careerPrice(p), ok = !full && price*0.85<=career.money, out = '';
+  out += '<button class="btn'+(ok ? ' btn-primary' : '')+'" data-action="career-buy" data-key="'+esc(p.k)+'"'+(ok ? '' : ' disabled')+'>'+(p.free ? 'Talk' : 'Bid')+'</button>';
+  if(careerLoanable(p)){ var lf = careerLoanFee(p), lok = !full && lf<=career.money; out += '<button class="btn" data-action="career-loan-in" data-key="'+esc(p.k)+'"'+(lok ? '' : ' disabled')+'>Loan · '+fmtMoney(lf)+'</button>'; }
+  return '<span class="car-mbtns">'+out+'</span>';
+}
+function careerLoanIn(key){
+  var p = careerMarket().filter(function(x){ return x.k===key; })[0];
+  if(!p || !careerPriceKnown(p) || !careerLoanable(p) || career.squad.length>=CAREER_SQUAD_MAX) return;
+  var fee = careerLoanFee(p); if(career.money<fee) return;
+  askConfirm("Loan "+p.n+" ("+p.rating+") from "+p.club+" until the end of the season for "+fmtMoney(fee)+"? He goes back after the season.", function(){
+    career.money -= fee;
+    career.taken[p.k] = true;
+    var np = {k:p.k, n:p.n, nat:p.nat, pos:p.pos.slice(), rating:p.rating, loan:{club:p.club, season:career.season}};
+    if(p.born) np.born = p.born;
+    np.pot = careerPotential(p);
+    career.squad.push(np);
+    _careerMarket = null;
+    saveCareer(); render();
+  });
+}
+function careerLoanOut(key){
+  if(!career || career.squad.length<=CAREER_SQUAD_MIN) return;
+  var p = career.squad.filter(function(x){ return x.k===key; })[0];
+  if(!p || p.loan) return;
+  var fee = careerFeeRound(careerValue(p.rating)*0.05);
+  askConfirm("Loan "+p.n+" ("+p.rating+") out until the end of the season? The other club pays you "+fmtMoney(fee)+" and he plays every week, so he grows like a starter. He comes back next season.", function(){
+    career.squad = career.squad.filter(function(x){ return x.k!==key; });
+    if(career.xi) career.xi = career.xi.map(function(k){ return k===key ? null : k; });
+    career.loanedOut = (career.loanedOut || []).concat([{p:p, season:career.season}]);
+    career.money += fee;
+    state.careerSel = null;
+    saveCareer(); render();
+  });
+}
+/* Start of a new season: loans end. */
+function careerLoansEnd(){
+  var back = [];
+  career.squad = career.squad.filter(function(p){
+    if(p.loan && p.loan.season<career.season){ delete career.taken[p.k]; return false; }
+    return true;
+  });
+  if(career.xi){ var have = {}; career.squad.forEach(function(p){ have[p.k] = true; }); career.xi = career.xi.map(function(k){ return have[k] ? k : null; }); }
+  (career.loanedOut || []).forEach(function(x){ if(x.season<career.season){ career.squad.push(x.p); back.push(x.p.n); } });
+  career.loanedOut = (career.loanedOut || []).filter(function(x){ return x.season>=career.season; });
+  return back;
+}
 /* ---------- transfer talks ----------
    You don't just pay the asking price: make an offer and the selling club
    accepts, comes back with a counter-offer, or (after 5 offers, or a silly
@@ -6342,8 +6521,9 @@ function careerBuy(key){
   if(!p || career.squad.length>=CAREER_SQUAD_MAX) return;
   if(career.talksOff && career.talksOff[key]===career.season) return;
   var ask = careerPrice(p), u = careerRand(careerHash("neg|"+key+"|"+career.season+"|"+(career.id || "")))();
-  state.careerNeg = {k:key, n:p.n, rating:p.rating, club:p.free ? "his agent" : p.club, free:!!p.free, ask:ask, want:careerFeeRound(ask*(0.92+u*0.16)), counter:null, rounds:0, done:false,
-    log:[{w:"them", t:(p.free ? p.n+"'s agent" : p.club)+": we're asking "+fmtMoney(ask)+(p.free ? " as a signing-on fee." : " for "+p.n+".")}]};
+  if(!careerPriceKnown(p)) return;
+  state.careerNeg = {k:key, n:p.n, rating:p.rating, club:p.free ? "his agent" : p.club, free:!!p.free, ask:ask, want:careerFeeRound(ask*(0.97+u*0.23)), counter:null, rounds:0, done:false,
+    log:[{w:"them", t:(p.free ? p.n+"'s agent: his signing-on fee is worth about "+fmtMoney(ask)+"." : p.club+": "+p.n+"'s market value is "+fmtMoney(ask)+". Make us an offer.")}]};
   render();
 }
 function careerNegSign(price){
@@ -6397,7 +6577,7 @@ function careerNegHTML(){
       '<div class="ucl-actions" style="justify-content:flex-start;">'+
         (N.counter ? '<button class="btn" data-action="career-neg-accept"'+(career.money>=N.counter ? '' : ' disabled')+'>Accept '+fmtMoney(N.counter)+'</button>' : '')+
         '<button class="btn btn-ghost" data-action="career-neg-close">Walk away</button></div>'+
-      '<p class="section-note">Asking price '+fmtMoney(N.ask)+' · you have '+fmtMoney(career.money)+' · offers left: '+(5-N.rounds)+'</p>';
+      '<p class="section-note">Market value '+fmtMoney(N.ask)+' (the club may want more) · you have '+fmtMoney(career.money)+' · offers left: '+(5-N.rounds)+'</p>';
   }
   return '<div class="neg-wrap" data-action="noop"><div class="neg-card card mcard"><h3>Transfer talks: '+esc(N.n)+' ('+N.rating+')</h3>'+
     '<p class="section-note">'+(N.free ? 'Free agent: you\'re agreeing a signing-on fee with his agent.' : 'Talking to '+esc(N.club)+'.')+'</p>'+
@@ -6406,7 +6586,7 @@ function careerNegHTML(){
 function careerSell(key){
   if(!career || career.squad.length<=CAREER_SQUAD_MIN) return;
   var p = career.squad.filter(function(x){ return x.k===key; })[0];
-  if(!p) return;
+  if(!p || p.loan) return;
   var price = careerSellValue(p.rating);
   var starter = careerTeam(career.club).players.some(function(x){ return x.k===key; });
   askConfirm("Sell "+p.n+" ("+p.rating+") for "+fmtMoney(price)+"?"+(starter ? " He's in your starting XI: the best player left takes his place." : ""), function(){
@@ -6657,10 +6837,10 @@ function renderCareer(root){
   if(!career.cups && !career.seasonOver){ careerSetupCups(); saveCareer(); }
   careerForfeitIfLeft();
   var c = careerCountry(), club = careerClub(career.club), tab = state.careerTab || "overview";
-  var tabs = [["overview","Overview"],["table","Table"],["cups","Cups"],["squad","Squad"],["potential","Potential"],["coaches","Coaches"],["transfers","Transfers"],["bank","CM Bank"],["leagues","Leagues"],["fixtures","Fixtures"],["history","History"]].map(function(t){
+  var tabs = [["overview","Overview"],["table","Table"],["cups","Cups"],["squad","Squad"],["potential","Potential"],["coaches","Coaches"],["scouting","Scouting"],["transfers","Transfers"],["bank","CM Bank"],["leagues","Leagues"],["fixtures","Fixtures"],["history","History"]].map(function(t){
     return '<button class="formation-chip'+(t[0]===tab ? ' active' : '')+'" data-action="career-tab" data-tab="'+t[0]+'">'+t[1]+'</button>';
   }).join("");
-  var body = tab==="table" ? careerTableHTML() : tab==="squad" ? careerSquadHTML() : tab==="potential" ? careerPotentialHTML() : tab==="coaches" ? careerCoachesHTML() : tab==="transfers" ? careerTransfersHTML()
+  var body = tab==="table" ? careerTableHTML() : tab==="squad" ? careerSquadHTML() : tab==="potential" ? careerPotentialHTML() : tab==="coaches" ? careerCoachesHTML() : tab==="scouting" ? careerScoutingHTML() : tab==="transfers" ? careerTransfersHTML()
     : tab==="bank" ? careerBankHTML() : tab==="leagues" ? careerLeaguesHTML()
     : tab==="fixtures" ? careerFixturesHTML() : tab==="history" ? careerHistoryHTML() : tab==="cups" ? careerCupsHTML() : careerOverviewHTML();
   app.innerHTML = topbarHTML()+
@@ -6802,6 +6982,7 @@ function careerOverviewHTML(){
     }
   }
   if(career.coachNews && !career.coachEvent) main = '<div class="car-hint">📋 '+esc(career.coachNews)+'</div>'+main;
+  if(career.scoutNews && career.scoutNews.length) main = '<div class="car-hint">🔍 Scout report ready: '+career.scoutNews.map(esc).join(', ')+'. <button class="btn" data-action="career-tab" data-tab="scouting">See reports</button></div>'+main;
   var last = "";
   if(career.last && career.last.cup && !career.seasonOver){
     var C = career.last, cc = C.won ? "W" : "L";
@@ -7044,15 +7225,18 @@ function careerSquadHTML(){
     var btn = on ? 'Cancel' : sel ? (sel.kind==="bench" ? 'Bring on here' : 'Swap here') : 'Change';
     return '<li class="car-slot'+(on ? ' sel' : '')+'"><span class="pos-tag">'+p.pos+'</span><span class="grow"><b>'+esc(p.n)+'</b><br><span class="section-note">'+(sq ? sq.nat+' '+sq.pos.join(" · ")+(careerAge(sq) ? ' · age '+careerAge(sq) : '')+' · '+careerPotTag(sq) : 'No player for this spot')+(pen>0 ? ' · <span class="car-pen">−'+pen+' out of position</span>' : '')+'</span></span><b class="num">'+p.r+'</b>'+
       '<button class="btn'+(sel && !on ? ' btn-primary' : '')+'" data-action="career-xi" data-i="'+i+'">'+btn+'</button>'+
-      (sq && !sel ? '<button class="btn btn-ghost" data-action="career-sell" data-key="'+esc(sq.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(sq.rating))+'</button>' : '')+'</li>';
+      (sq && !sel ? (sq.loan ? '<span class="car-loan">Loan</span>' : '<button class="btn btn-ghost" data-action="career-sell" data-key="'+esc(sq.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(sq.rating))+'</button>') : '')+'</li>';
   }).join("");
   var bench = career.squad.filter(function(p){ return !inXI[p.k]; }).sort(function(a, b){ return b.rating-a.rating; }).map(function(p){
     var on = sel && sel.kind==="bench" && sel.val===p.k;
     var btn = on ? 'Cancel' : sel && sel.kind==="xi" ? 'Bring on' : 'Put in team';
     return '<li class="car-slot'+(on ? ' sel' : '')+'"><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+esc(p.n)+'</b><br><span class="section-note">'+p.nat+' '+p.pos.join(" · ")+(careerAge(p) ? ' · age '+careerAge(p) : '')+' · '+careerPotTag(p)+' · worth '+fmtMoney(careerValue(p.rating))+'</span></span><b class="num">'+p.rating+'</b>'+
       '<button class="btn'+(sel && sel.kind==="xi" ? ' btn-primary' : '')+'" data-action="career-bench" data-key="'+esc(p.k)+'">'+btn+'</button>'+
-      '<button class="btn btn-ghost" data-action="career-sell" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(p.rating))+'</button></li>';
+      (p.loan ? '<span class="car-loan">On loan from '+esc(p.loan.club)+'</span></li>' :
+      '<button class="btn btn-ghost" data-action="career-sell" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(p.rating))+'</button>'+
+      '<button class="btn btn-ghost" data-action="career-loan-out" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>Loan out</button></li>');
   }).join("");
+  var lent = (career.loanedOut || []).map(function(x){ return '<li><b class="num car-r">'+x.p.rating+'</b><span class="grow"><b>'+x.p.nat+' '+esc(x.p.n)+'</b><br><span class="section-note">'+x.p.pos.join(" · ")+' · back next season</span></span><span class="car-loan">On loan</span></li>'; }).join("");
   var hint = sel ? '<div class="car-hint">'+(sel.kind==="xi" ? 'Now tap <b>Bring on</b> next to a bench player, or <b>Swap here</b> on another starter, to swap them with '+esc(selName)+'.' : 'Now tap <b>Bring on here</b> on the starter that '+esc(selName)+' should replace.')+'</div>' : '';
   return '<div class="card mcard"><h3>Formation</h3><div class="formation-grid">'+chips+'</div>'+
       '<p class="section-note" style="margin-top:8px;">Team overall: <b class="num">'+you.ovr+'</b> · squad '+career.squad.length+'/'+CAREER_SQUAD_MAX+' · squad value '+fmtMoney(worth)+'</p>'+
@@ -7060,6 +7244,8 @@ function careerSquadHTML(){
     hint+
     '<div class="card mcard"><h3>Starting XI</h3><p class="section-note">Tap <b>Change</b> on a player, then pick who comes in. Players lose rating out of their position.</p><ul class="car-list">'+xi+'</ul></div>'+
     '<div class="card mcard"><h3>Bench &amp; reserves</h3>'+(bench ? '<ul class="car-list">'+bench+'</ul>' : '<p class="section-note">No reserves. Sign players in Transfers.</p>')+
+      (lent ? '<h3 style="margin-top:14px;">Loaned out</h3><ul class="car-list">'+lent+'</ul>' : '')+
+      '<p class="section-note">Loan out a bench player and he plays every week at another club, so he grows like a starter, and comes back next season. Players you loaned in go back to their club at the end of the season and can\'t be sold.</p>'+
       '<p class="section-note">You can sell any player, starters too: the best player left takes a sold starter\'s place. You get 85% of a player\'s value when you sell him.'+(canSell ? '' : ' You need at least '+CAREER_SQUAD_MIN+' players, so you can\'t sell anyone right now.')+'</p></div>';
 }
 /* Transfer search, FIFA-style: nothing is listed until you search for a
@@ -7139,10 +7325,10 @@ function careerMarketRows(){
   if(!list.length) return '<p class="section-note" style="margin-top:12px;">No players match. Try fewer filters.</p>';
   var full = career.squad.length>=CAREER_SQUAD_MAX, c = careerCountry(), more = list.length>50;
   return loading+'<p class="section-note" style="margin-top:10px;">'+list.length+' player'+(list.length===1 ? '' : 's')+' found'+(more ? ', showing the best 50' : '')+'</p><ul class="car-list">'+list.slice(0, 50).map(function(p){
-    var price = careerPrice(p), ok = !full && price*0.85<=career.money, age = careerAge(p);
+    var price = careerPrice(p), age = careerAge(p), known = careerPriceKnown(p), rep = careerReport(p.k);
     return '<li><b class="num car-r" style="color:'+tierFor(p.rating).color+'">'+p.rating+'</b><span class="grow"><b>'+p.nat+' '+esc(p.n)+'</b><br><span class="section-note">'+p.pos.join(" · ")+(age ? ' · age '+age : '')+' · '+(p.free ? '<b class="car-free">Free agent</b>' : (p.cflag && p.cflag!==c.flag ? p.cflag+' ' : '')+esc(p.club)+(p.div!=null ? ' ('+esc(c.tiers[p.div].name)+')' : ''))+'</span></span>'+
-      (career.talksOff && career.talksOff[p.k]===career.season ? '<button class="btn" disabled>Talks ended</button></li>' :
-      '<button class="btn'+(ok ? ' btn-primary' : '')+'" data-action="career-buy" data-key="'+esc(p.k)+'"'+(ok ? '' : ' disabled')+'>'+(p.free ? 'Talk · ' : 'Bid · ')+fmtMoney(price)+'</button></li>');
+      '<span class="car-val">'+(known ? '<span class="section-note">'+(p.free ? 'Fee' : 'Value')+'</span><b>'+fmtMoney(price)+'</b>' : '<b class="car-q" title="Unknown: scout him to find out">?</b>')+'</span>'+
+      careerMarketButtons(p)+'</li>';
   }).join("")+'</ul>';
 }
 function careerTransfersHTML(){
@@ -7341,7 +7527,7 @@ document.getElementById("app").addEventListener("click", function(e){
       render(); window.scrollTo(0, 0); break;
     case "career-pick-back": state.careerPick = null; render(); break;
     case "career-start": careerStart(+t.getAttribute("data-c"), +t.getAttribute("data-club")); break;
-    case "career-tab": if(t.tagName==="A") e.preventDefault(); state.careerSel = null; state.careerTab = t.getAttribute("data-tab"); render(); break;
+    case "career-tab": if(t.tagName==="A") e.preventDefault(); state.careerSel = null; state.careerTab = t.getAttribute("data-tab"); if(state.careerTab==="scouting" && career && career.scoutNews){ career.scoutNews = null; saveCareer(); } render(); break;
     case "career-play": if(!careerSimLeft()) careerPlayMatch(); break;
     case "career-sim": careerQuickSim(); break;
     case "career-next": careerNextSeason(); break;
@@ -7358,6 +7544,11 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-bench": careerLineupTap("bench", t.getAttribute("data-key")); break;
     case "career-auto": if(career){ career.xi = null; state.careerSel = null; saveCareer(); render(); } break;
     case "career-buy": careerBuy(t.getAttribute("data-key")); break;
+    case "career-scout": careerScoutPlayer(t.getAttribute("data-key")); break;
+    case "career-scout-hire": careerHireScout(t.getAttribute("data-id")); break;
+    case "career-scout-release": careerReleaseScout(t.getAttribute("data-id")); break;
+    case "career-loan-in": careerLoanIn(t.getAttribute("data-key")); break;
+    case "career-loan-out": careerLoanOut(t.getAttribute("data-key")); break;
     case "career-neg-offer": var no = document.getElementById("neg-offer"); careerNegOffer(no ? no.value : ""); break;
     case "career-neg-accept": if(state.careerNeg && state.careerNeg.counter) careerNegSign(state.careerNeg.counter); break;
     case "career-neg-close": state.careerNeg = null; render(); break;
