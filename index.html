@@ -560,6 +560,7 @@
   .slot.car-pslot .slot-dot{font-size:10.5px;font-weight:800;}
   .slot.car-pslot.move-active .slot-dot{background:#fff;color:#1f6b45;}
   .car-pmeta{font-size:8.5px;color:rgba(255,255,255,.88);text-align:center;line-height:1.1;text-shadow:0 1px 2px rgba(0,0,0,.6);white-space:nowrap;}
+  .car-pitch.drop-over{outline:3px dashed #ffd54a;outline-offset:-3px;}
   .car-pslot.dragging,.car-drow .car-handle.dragging{opacity:.4;}
   .car-pslot.drop-over .slot-dot{outline:3px solid #ffd54a;outline-offset:2px;}
   .car-drow.drop-over,.car-list.drop-over{background:color-mix(in srgb, #ffd54a 22%, var(--surface));border-radius:6px;}
@@ -5543,8 +5544,34 @@ function careerFitPenalty(p, slotPos){
 /* Your formation's slots, with any position you changed (a CM made a CDM, say)
    in career.slotPos. */
 function careerSlots(){
-  var f = FORMATIONS[career.formation] || FORMATIONS["4-3-3"], sp = career.slotPos || [];
-  return f.slots.map(function(s, i){ return {pos:sp[i] && POS_LABEL[sp[i]] ? sp[i] : s.pos, x:s.x, y:s.y, base:s.pos}; });
+  var f = FORMATIONS[career.formation] || FORMATIONS["4-3-3"], sp = career.slotPos || [], xy = career.slotXY || [];
+  return f.slots.map(function(s, i){ var q = xy[i]; return {pos:sp[i] && POS_LABEL[sp[i]] ? sp[i] : s.pos, x:q ? q.x : s.x, y:q ? q.y : s.y, base:s.pos, moved:!!q}; });
+}
+/* The position a spot on the pitch is (top of the pitch is attack): drag a
+   player there and he plays that position. */
+function careerZonePos(x, y){
+  var wide = x<28 || x>72, left = x<50;
+  if(y<20) return wide ? (left ? "LW" : "RW") : "ST";
+  if(y<37) return wide ? (left ? "LW" : "RW") : "CAM";
+  if(y<52) return wide ? (left ? "LM" : "RM") : "CM";
+  if(y<62) return wide ? (left ? "LM" : "RM") : "CDM";
+  return wide ? (left ? "LB" : "RB") : "CB";
+}
+/* Drop a starter on an empty part of the pitch: his spot moves there and
+   becomes the position for that area. The goalkeeper stays in his box. */
+function careerSlotMoveTo(i, x, y){
+  if(!career) return;
+  var f = FORMATIONS[career.formation] || FORMATIONS["4-3-3"], n = f.slots.length;
+  var gk = careerSlots()[i].pos==="GK";
+  x = Math.round(Math.max(gk ? 30 : 6, Math.min(gk ? 70 : 94, x)));
+  y = Math.round(Math.max(gk ? 80 : 6, Math.min(gk ? 93 : 84, y)));
+  career.xi = careerTeam(career.club).players.map(function(p){ return p.k || null; });
+  career.slotXY = (career.slotXY || []).slice(0, n); while(career.slotXY.length<n) career.slotXY.push(null);
+  career.slotPos = (career.slotPos || []).slice(0, n); while(career.slotPos.length<n) career.slotPos.push(null);
+  career.slotXY[i] = {x:x, y:y};
+  if(!gk){ var z = careerZonePos(x, y); career.slotPos[i] = z===f.slots[i].pos ? null : z; }
+  state.careerSel = null;
+  saveCareer(); render();
 }
 function careerMyXI(name, crest, color){
   var f = {slots:careerSlots()}, byK = {}, used = {};
@@ -5660,6 +5687,10 @@ function careerDragInit(){
     window._carNoClick = Date.now();
     if(e.type!=="pointerup") return;
     var over = document.elementFromPoint(e.clientX, e.clientY), t = over && over.closest ? over.closest("[data-drop]") : null;
+    if(t && t.getAttribute("data-drop")==="pitch"){
+      if(d.from[0]==="x"){ var rc = t.getBoundingClientRect(); careerSlotMoveTo(+d.from.slice(1), (e.clientX-rc.left)/rc.width*100, (e.clientY-rc.top)/rc.height*100); }
+      return;
+    }
     if(t) careerLineupMove(d.from, t.getAttribute("data-drop"));
   }
   document.addEventListener("pointerup", end);
@@ -5669,7 +5700,7 @@ function careerAcademyRating(){ var c = careerCountry(); return c && career ? Ma
 var _careerTeamCache = {};
 function careerTeam(id){
   var club = careerClub(id), cr = careerCrestOf(club), mine = id===career.club;
-  var key = career.season+"|"+id+"|"+(mine ? career.formation+"|"+(career.slotPos || []).join(",")+"|"+(career.xi || []).join(",")+"|"+career.squad.map(function(p){ return p.k+p.rating; }).join(",") : Object.keys(career.taken || {}).length);
+  var key = career.season+"|"+id+"|"+(mine ? career.formation+"|"+(career.slotPos || []).join(",")+"|"+(career.slotXY || []).map(function(q){ return q ? q.x+"/"+q.y : ""; }).join(",")+"|"+(career.xi || []).join(",")+"|"+career.squad.map(function(p){ return p.k+p.rating; }).join(",") : Object.keys(career.taken || {}).length);
   if(_careerTeamCache[id] && _careerTeamCache[id].key===key) return _careerTeamCache[id].team;
   var team = mine ? careerMyXI(club.n, cr.crest, cr.color) : careerBestXI(careerRoster(id), "4-3-3", club.n, cr.crest, cr.color);
   team.bench = mine ? careerMyBench(team) : careerAutoBench(careerRoster(id), team);
@@ -7552,7 +7583,7 @@ function careerSquadHTML(){
   function selKey(loc){ return !loc ? null : loc[0]==="x" ? (you.players[+loc.slice(1)] || {}).k : loc[0]==="s" ? subs[+loc.slice(1)] : loc.slice(2); }
   var selP = byK[selKey(sel)];
   /* the pitch */
-  var pitch = '<div class="pitch car-pitch"><div class="pitch-circle"></div>'+you.players.map(function(p, i){
+  var pitch = '<div class="pitch car-pitch" data-drop="pitch"><div class="pitch-circle"></div>'+you.players.map(function(p, i){
     var sq = byK[p.k], loc = "x"+i, pen = sq ? careerFitPenalty(sq, slots[i].pos) : 0;
     var cls = "slot filled car-pslot"+(sel===loc ? " move-active" : "")+(sel && sel!==loc ? " open-target" : "")+(pen ? " oop" : "");
     return '<div class="'+cls+'" style="left:'+p.x+'%;top:'+p.y+'%;" data-action="career-lu" data-loc="'+loc+'" data-drag="'+loc+'" data-drop="'+loc+'" data-dname="'+esc(p.n)+'">'+
@@ -7600,8 +7631,8 @@ function careerSquadHTML(){
   var lent = (career.loanedOut || []).map(function(x){ return '<li><b class="num car-r">'+x.p.rating+'</b><span class="grow"><b>'+x.p.nat+' '+esc(x.p.n)+'</b><br><span class="section-note">'+x.p.pos.join(" · ")+(careerAge(x.p) ? ' · age '+careerAge(x.p) : '')+' · '+careerPotTag(x.p)+' · back in '+careerSeasonLabel(x.season+1)+'</span></span><span class="car-loan">On loan</span></li>'; }).join("");
   return '<div class="card mcard"><h3>Formation</h3><div class="formation-grid">'+chips+'</div>'+
       '<p class="section-note" style="margin-top:8px;">Team overall: <b class="num">'+you.ovr+'</b> · squad '+career.squad.length+'/'+CAREER_SQUAD_MAX+' · squad value '+fmtMoney(worth)+'</p>'+
-      '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn" data-action="career-auto">Auto-pick best XI</button>'+((career.slotPos || []).some(Boolean) ? '<button class="btn btn-ghost" data-action="career-slotpos-reset">Reset positions</button>' : '')+'</div></div>'+
-    '<div class="card mcard"><h3>Starting XI</h3><p class="section-note">Drag a player onto another spot to swap them, or tap two players. Tap a player to change the position he plays (make a CM a CDM, say). Red ratings mean he\'s out of position and loses a few points.</p>'+
+      '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn" data-action="career-auto">Auto-pick best XI</button>'+((career.slotPos || []).some(Boolean) || (career.slotXY || []).some(Boolean) ? '<button class="btn btn-ghost" data-action="career-slotpos-reset">Reset positions</button>' : '')+'</div></div>'+
+    '<div class="card mcard"><h3>Starting XI</h3><p class="section-note">Drag a player onto another player to swap them, or drag him to an empty part of the pitch to move him there: he plays the position for that area. You can also tap two players to swap them. Tap a player to change the position he plays (make a CM a CDM, say). Red ratings mean he\'s out of position and loses a few points.</p>'+
       '<div class="car-pitch-wrap">'+pitch+'</div>'+panel+'</div>'+
     '<div class="card mcard"><h3>Substitutes <span class="section-note">('+subs.length+'/'+CAREER_SUBS+')</span></h3><p class="section-note">Your 9 subs. Drag by ⠿ or tap Move to swap them with a starter or a reserve.</p><ul class="car-list" data-drop="r">'+subRows+'</ul></div>'+
     '<div class="card mcard"><h3>Reserves</h3>'+(reserves ? '<ul class="car-list" data-drop="r">'+reserves+'</ul>' : '<p class="section-note" data-drop="r">No reserves. Drop a sub here to take him off the bench, or sign players in Transfers.</p>')+
@@ -7900,7 +7931,7 @@ document.getElementById("app").addEventListener("click", function(e){
       if(career){
         var keep = careerTeam(career.club).players.map(function(p){ return p.k; }).filter(Boolean);
         career.formation = t.getAttribute("data-key");
-        career.slotPos = null;
+        career.slotPos = null; career.slotXY = null;
         var eleven = career.squad.filter(function(p){ return keep.indexOf(p.k)!==-1; });
         career.xi = careerBestXI(eleven, career.formation, "", "", "#000").players.map(function(p){ return p.k || null; });
         state.careerSel = null; saveCareer(); render();
@@ -7915,7 +7946,7 @@ document.getElementById("app").addEventListener("click", function(e){
         career.xi = careerTeam(career.club).players.map(function(p){ return p.k || null; });
         saveCareer(); render();
       } break;
-    case "career-slotpos-reset": if(career){ career.xi = careerTeam(career.club).players.map(function(p){ return p.k || null; }); career.slotPos = null; state.careerSel = null; saveCareer(); render(); } break;
+    case "career-slotpos-reset": if(career){ career.xi = careerTeam(career.club).players.map(function(p){ return p.k || null; }); career.slotPos = null; career.slotXY = null; state.careerSel = null; saveCareer(); render(); } break;
     case "career-auto": if(career){ career.xi = null; career.subs = null; state.careerSel = null; saveCareer(); render(); } break;
     case "career-buy": careerBuy(t.getAttribute("data-key")); break;
     case "career-scout": careerScoutPlayer(t.getAttribute("data-key")); break;
