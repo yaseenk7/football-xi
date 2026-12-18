@@ -557,6 +557,16 @@
   .car-f select{padding:8px 10px;font-size:14px;}
   .car-empty{text-align:center;padding:26px 10px 10px;}
   .car-free{color:#2f8f4e;}
+  .car-pot{display:inline-block;font-size:10px;font-weight:700;padding:1px 5px;border-radius:4px;background:rgba(46,160,67,.12);color:var(--turf-bright, #2ea043);letter-spacing:.2px;}
+  .car-up{color:var(--turf-bright, #2ea043);}
+  .car-down{color:var(--danger, #d73a49);}
+  .car-st{font-size:9.5px;font-weight:700;padding:1px 4px;border-radius:4px;background:var(--border, #ddd);color:var(--ink-faint);}
+  .car-potbar{position:relative;display:block;height:6px;border-radius:3px;background:var(--border, #ddd);margin-top:6px;max-width:260px;}
+  .car-potfill{position:absolute;left:0;top:0;bottom:0;border-radius:3px 0 0 3px;background:var(--ink-faint, #888);}
+  .car-potnext{position:absolute;top:0;bottom:0;background:var(--turf-bright, #2ea043);}
+  .car-potmark{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink, #222);}
+  .car-potnums{display:flex;flex-direction:column;align-items:center;min-width:34px;line-height:1.1;}
+  .car-potnums b{font-size:16px;}
   .car-packs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:10px;}
   .car-pack{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border-radius:12px;border:1px solid var(--line,#ddd);background:linear-gradient(180deg,#fff8dc,#f3e2a6);color:#1a1a1a;cursor:pointer;font:inherit;}
   .car-pack .cp-money{font-weight:800;font-size:1.15rem;color:#1d6f42;}
@@ -5020,6 +5030,65 @@ function careerGenSquad(c, club, rating){
 function careerYear(){ return 2025+(career ? career.season : 1); }
 function careerBorn(p){ return p.born || (window.FXI_WORLD && window.FXI_WORLD.born && window.FXI_WORLD.born[p.n]) || null; }
 function careerAge(p){ var b = careerBorn(p); return b ? careerYear()-b : null; }
+/* ---------- potential and growth ----------
+   Every player has a potential: the best overall he can reach. Young players
+   have the most room to grow; from 27 there's little left, and over 30 players
+   start to decline. It's fixed per player (from his name, age and rating), so
+   it's the same every time you look, and saved once he joins your squad. */
+var CAREER_POT_MAX = 96;
+function careerPotBonus(age, u){
+  if(age==null) age = 26;
+  return age<=18 ? 8+u*14 : age<=20 ? 6+u*12 : age<=22 ? 4+u*9 : age<=24 ? 2+u*6 : age<=26 ? u*4 : age<=28 ? u*2 : 0;
+}
+function careerPotential(p){
+  if(p.pot!=null) return Math.max(p.pot, p.rating);
+  var u = careerRand(careerHash("pot|"+p.n+"|"+(careerBorn(p) || "")))();
+  /* the better he already is, the less room is left at the top */
+  var room = Math.max(0.2, Math.min(1, (97-p.rating)/30));
+  return Math.min(CAREER_POT_MAX, Math.max(p.rating, Math.round(p.rating+careerPotBonus(careerAge(p), u)*room)));
+}
+/* Expected change in overall at the end of this season. Starters under 30 get
+   an extra point while they still have room to grow. */
+function careerGrowthPreview(p, starter){
+  var age = careerAge(p), pot = careerPotential(p), gap = pot-p.rating;
+  if(age==null) age = 26;
+  if(age>=34) return -3;
+  if(age>=32) return -2;
+  if(age>=30) return -1;
+  if(gap<=0) return 0;
+  var g = age<=20 ? Math.max(1, Math.round(gap*0.3)) : age<=23 ? Math.max(1, Math.round(gap*0.25)) : age<=26 ? Math.max(1, Math.round(gap*0.2)) : 1;
+  if(starter && age<=26) g += 1;
+  return Math.min(gap, g);
+}
+function careerStarterKeys(){
+  var set = {};
+  if(career) careerTeam(career.club).players.forEach(function(x){ if(x.k) set[x.k] = true; });
+  return set;
+}
+function careerPotTag(p){
+  return '<span class="car-pot" title="Potential: the best overall he can reach">POT '+careerPotential(p)+'</span>';
+}
+function careerGrowText(g){ return g>0 ? '+'+g : g<0 ? '−'+(-g) : '±0'; }
+/* End of season: every player in your squad grows (or declines). */
+function careerGrowSquad(){
+  var starters = careerStarterKeys(), out = [];
+  career.squad.forEach(function(p){
+    var pot = careerPotential(p);
+    p.pot = pot;
+    var exp = careerGrowthPreview(p, !!starters[p.k]);
+    var d = exp!==0 ? exp+(Math.random()<0.5 ? 0 : Math.random()<0.5 ? 1 : -1) : 0;
+    if(exp>0 && d<1) d = 1;
+    var nr = d>0 ? Math.min(pot, p.rating+d) : p.rating+d;
+    nr = Math.max(35, Math.min(CAREER_POT_MAX, nr));
+    if(nr<p.rating) p.pot = nr;
+    if(nr!==p.rating) out.push({n:p.n, from:p.rating, to:nr});
+    p.rating = nr;
+  });
+  out.sort(function(a, b){ return (b.to-b.from)-(a.to-a.from); });
+  career.growth = {season:career.season, list:out};
+  _careerTeamCache = {};
+  return out;
+}
 /* Real players at a real club who aren't in the rest of Football XI (from
    its current first-team squad), keyed by club name. */
 function careerExtraPlayers(clubName){
@@ -5043,8 +5112,9 @@ function careerFreeAgents(){
   return list.filter(function(p){ return !career.taken[p.k]; });
 }
 /* Older players cost less: a fifth off for every year past 30. */
+/* Young players with room to grow cost a bit more. */
 function careerPrice(p){
-  var v = careerValue(p.rating), age = careerAge(p);
+  var v = careerValue(p.rating+Math.max(0, careerPotential(p)-p.rating)*0.3), age = careerAge(p);
   if(age && age>30){ v *= Math.max(0.25, Math.pow(0.8, age-30)); var step = v>=1e6 ? 5e4 : 1e3; v = Math.round(v/step)*step; }
   return p.free ? Math.max(1000, Math.round(v*0.25/1000)*1000) : v;
 }
@@ -5437,9 +5507,10 @@ function careerEndSeason(){
     moved:move ? (move.to<career.tier ? "up" : "down") : null,
     cups:career.trophies.filter(function(t){ return t.cup && t.season===career.season; }).map(function(t){ return t.name; })};
   career.history.push(h);
+  var grown = careerGrowSquad();
   career.lastChamps = champs;
   career.nextPyr = pr.pyr;
-  career.seasonOver = {pos:pos, prize:prize, promo:promoBonus, money:career.seasonMoney, trophy:trophy, moved:h.moved, cups:(career.cupNews || []).slice()};
+  career.seasonOver = {pos:pos, prize:prize, promo:promoBonus, money:career.seasonMoney, trophy:trophy, moved:h.moved, cups:(career.cupNews || []).slice(), growth:grown.length};
 }
 /* Clubs that changed division drift towards the level of their new one. */
 function careerDrift(oldPyr, newPyr){
@@ -5471,8 +5542,6 @@ function careerNextSeason(){
   career.pyr = career.nextPyr || career.pyr;
   delete career.nextPyr;
   careerDrift(old, career.pyr);
-  /* your players change a little over the summer */
-  career.squad.forEach(function(p){ var d = Math.round(Math.random()*4-2); p.rating = Math.max(35, Math.min(94, p.rating+d)); });
   career.season++;
   careerEnterGroup();
   careerSetupCups();
@@ -6060,6 +6129,7 @@ function careerBuy(key){
     career.taken[p.k] = true;
     var np = {k:p.k, n:p.n, nat:p.nat, pos:p.pos.slice(), rating:p.rating};
     if(p.born) np.born = p.born;
+    np.pot = careerPotential(p);
     career.squad.push(np);
     _careerMarket = null;
     saveCareer(); render();
@@ -6229,10 +6299,10 @@ function renderCareer(root){
   if(!career.cups && !career.seasonOver){ careerSetupCups(); saveCareer(); }
   careerForfeitIfLeft();
   var c = careerCountry(), club = careerClub(career.club), tab = state.careerTab || "overview";
-  var tabs = [["overview","Overview"],["table","Table"],["cups","Cups"],["squad","Squad"],["transfers","Transfers"],["bank","CM Bank"],["leagues","Leagues"],["fixtures","Fixtures"],["history","History"]].map(function(t){
+  var tabs = [["overview","Overview"],["table","Table"],["cups","Cups"],["squad","Squad"],["potential","Potential"],["transfers","Transfers"],["bank","CM Bank"],["leagues","Leagues"],["fixtures","Fixtures"],["history","History"]].map(function(t){
     return '<button class="formation-chip'+(t[0]===tab ? ' active' : '')+'" data-action="career-tab" data-tab="'+t[0]+'">'+t[1]+'</button>';
   }).join("");
-  var body = tab==="table" ? careerTableHTML() : tab==="squad" ? careerSquadHTML() : tab==="transfers" ? careerTransfersHTML()
+  var body = tab==="table" ? careerTableHTML() : tab==="squad" ? careerSquadHTML() : tab==="potential" ? careerPotentialHTML() : tab==="transfers" ? careerTransfersHTML()
     : tab==="bank" ? careerBankHTML() : tab==="leagues" ? careerLeaguesHTML()
     : tab==="fixtures" ? careerFixturesHTML() : tab==="history" ? careerHistoryHTML() : tab==="cups" ? careerCupsHTML() : careerOverviewHTML();
   app.innerHTML = topbarHTML()+
@@ -6345,6 +6415,7 @@ function careerOverviewHTML(){
       '<div class="ub-title">'+(so.pos===1 ? esc(me)+' are champions of the '+esc(c.tiers[career.tier].name)+'!' : 'Season over: you finished '+ordinal(so.pos))+'</div>'+
       '<div class="ub-sub">'+(moveLine ? moveLine+' ' : '')+(so.pos===1 ? '' : esc(h.champ)+' won the '+esc(c.tiers[career.tier].name)+'. ')+(h.top ? 'Golden Boot: '+esc(h.top.n)+' ('+h.top.g+')' : '')+'</div>'+
       '<div class="ucl-reward">Prize money '+moneyHTML(so.prize)+(so.promo ? ' · promotion bonus '+moneyHTML(so.promo) : '')+'</div>'+
+      (career.growth && career.growth.season===career.season && career.growth.list.length ? '<div class="section-note" style="margin-top:6px;">📈 Player growth: '+career.growth.list.slice(0, 3).map(function(x){ return esc(x.n)+' '+x.from+'→'+x.to; }).join(', ')+(career.growth.list.length>3 ? ' and more' : '')+'. <a href="#" data-action="career-tab" data-tab="potential">See all</a></div>' : '')+
       (so.cups || []).map(function(x){ return '<div class="ucl-reward">'+(x.won ? '🏆 '+esc(x.name)+' winners! +'+moneyHTML(x.money)+(x.cm ? ' · +'+fmtCM(x.cm)+' CM Coins' : '') : esc(x.name)+' runners-up · +'+moneyHTML(x.money))+'</div>'; }).join("")+
       (so.trophy ? '<div class="ucl-reward">'+(so.trophy.cm ? '+'+fmtCM(so.trophy.cm)+' CM Coins for your first '+esc(so.trophy.name)+' title!' : 'You\'ve won the '+esc(so.trophy.name)+' before, so no CM Coins this time. Win a new trophy for more.')+'</div>' : '')+
     '</div>'+
@@ -6409,6 +6480,38 @@ function careerTableHTML(){
       return '<li><span class="grow"><b>'+esc(s.n)+'</b><br><span class="section-note">'+esc(careerClub(career.teams[s.t]).n)+'</span></span><b class="num">'+s.g+'</b></li>';
     }).join("")+'</ol>' : '<p class="section-note">No goals yet this season.</p>')+'</div>';
 }
+/* Potential tab: every player's overall, potential, and how much he should
+   grow (or drop) at the end of this season. */
+function careerPotentialHTML(){
+  var starters = careerStarterKeys();
+  var rows = career.squad.map(function(p){
+    return {p:p, pot:careerPotential(p), g:careerGrowthPreview(p, !!starters[p.k]), st:!!starters[p.k], age:careerAge(p)};
+  }).sort(function(a, b){ return b.g-a.g || (b.pot-b.p.rating)-(a.pot-a.p.rating) || b.pot-a.pot; });
+  var lo = 40, hi = 100;
+  function pct(r){ return Math.max(0, Math.min(100, (r-lo)/(hi-lo)*100)); }
+  var list = rows.map(function(x){
+    var p = x.p, room = x.pot-p.rating;
+    var label = x.g>0 ? '<b class="car-up">'+careerGrowText(x.g)+'</b> expected this season' : x.g<0 ? '<b class="car-down">'+careerGrowText(x.g)+'</b> expected this season' : (room>0 ? 'Not growing this season' : 'At his peak');
+    return '<li class="car-potrow"><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+esc(p.n)+'</b>'+(x.st ? ' <span class="car-st">XI</span>' : '')+
+      '<br><span class="section-note">'+(x.age ? 'Age '+x.age+' · ' : '')+label+'</span>'+
+      '<span class="car-potbar"><span class="car-potfill" style="width:'+pct(p.rating)+'%"></span><span class="car-potnext" style="left:'+pct(p.rating)+'%;width:'+(x.g>0 ? pct(p.rating+x.g)-pct(p.rating) : 0)+'%"></span><span class="car-potmark" style="left:'+pct(x.pot)+'%"></span></span></span>'+
+      '<span class="car-potnums"><b class="num" style="color:'+tierFor(p.rating).color+'">'+p.rating+'</b><span class="section-note">OVR</span></span>'+
+      '<span class="car-potnums"><b class="num car-up">'+x.pot+'</b><span class="section-note">POT</span></span></li>';
+  }).join("");
+  var gr = career.growth, last = '';
+  if(gr && gr.list && gr.list.length){
+    last = '<div class="card mcard"><h3>Growth at the end of '+careerSeasonLabel(gr.season)+'</h3><ul class="car-list">'+gr.list.slice(0, 15).map(function(x){
+      var d = x.to-x.from;
+      return '<li><span class="grow"><b>'+esc(x.n)+'</b></span><span class="num">'+x.from+' → <b>'+x.to+'</b></span><b class="num '+(d>0 ? 'car-up' : 'car-down')+'" style="min-width:28px;text-align:right;">'+careerGrowText(d)+'</b></li>';
+    }).join("")+'</ul>'+(gr.list.length>15 ? '<p class="section-note">and '+(gr.list.length-15)+' more.</p>' : '')+'</div>';
+  }
+  var total = rows.reduce(function(s, x){ return s+Math.max(0, x.g); }, 0);
+  return '<div class="card mcard"><h3>Player potential</h3><p class="section-note">Players grow at the end of every season until they reach their <b>potential</b> (POT). '+
+      'The younger they are, the faster they grow, and players under 27 in your starting XI grow a point faster. From 30, players start to drop. '+
+      'On each bar, grey is his overall now, <span class="car-up">green</span> is the growth expected this season, and the line is his potential.</p>'+
+      '<p class="section-note">Expected growth this season: <b class="car-up">+'+total+'</b> across the squad.</p>'+
+      '<ul class="car-list">'+list+'</ul></div>'+last;
+}
 function careerSquadHTML(){
   var you = careerTeam(career.club), inXI = {}, sel = state.careerSel, byK = {};
   career.squad.forEach(function(p){ byK[p.k] = p; });
@@ -6424,14 +6527,14 @@ function careerSquadHTML(){
   var xi = order.map(function(i){
     var p = you.players[i], sq = byK[p.k], on = sel && sel.kind==="xi" && sel.val===i, pen = sq ? sq.rating-p.r : 0;
     var btn = on ? 'Cancel' : sel ? (sel.kind==="bench" ? 'Bring on here' : 'Swap here') : 'Change';
-    return '<li class="car-slot'+(on ? ' sel' : '')+'"><span class="pos-tag">'+p.pos+'</span><span class="grow"><b>'+esc(p.n)+'</b><br><span class="section-note">'+(sq ? sq.nat+' '+sq.pos.join(" · ")+(careerAge(sq) ? ' · age '+careerAge(sq) : '') : 'No player for this spot')+(pen>0 ? ' · <span class="car-pen">−'+pen+' out of position</span>' : '')+'</span></span><b class="num">'+p.r+'</b>'+
+    return '<li class="car-slot'+(on ? ' sel' : '')+'"><span class="pos-tag">'+p.pos+'</span><span class="grow"><b>'+esc(p.n)+'</b><br><span class="section-note">'+(sq ? sq.nat+' '+sq.pos.join(" · ")+(careerAge(sq) ? ' · age '+careerAge(sq) : '')+' · '+careerPotTag(sq) : 'No player for this spot')+(pen>0 ? ' · <span class="car-pen">−'+pen+' out of position</span>' : '')+'</span></span><b class="num">'+p.r+'</b>'+
       '<button class="btn'+(sel && !on ? ' btn-primary' : '')+'" data-action="career-xi" data-i="'+i+'">'+btn+'</button>'+
       (sq && !sel ? '<button class="btn btn-ghost" data-action="career-sell" data-key="'+esc(sq.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(sq.rating))+'</button>' : '')+'</li>';
   }).join("");
   var bench = career.squad.filter(function(p){ return !inXI[p.k]; }).sort(function(a, b){ return b.rating-a.rating; }).map(function(p){
     var on = sel && sel.kind==="bench" && sel.val===p.k;
     var btn = on ? 'Cancel' : sel && sel.kind==="xi" ? 'Bring on' : 'Put in team';
-    return '<li class="car-slot'+(on ? ' sel' : '')+'"><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+esc(p.n)+'</b><br><span class="section-note">'+p.nat+' '+p.pos.join(" · ")+(careerAge(p) ? ' · age '+careerAge(p) : '')+' · worth '+fmtMoney(careerValue(p.rating))+'</span></span><b class="num">'+p.rating+'</b>'+
+    return '<li class="car-slot'+(on ? ' sel' : '')+'"><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+esc(p.n)+'</b><br><span class="section-note">'+p.nat+' '+p.pos.join(" · ")+(careerAge(p) ? ' · age '+careerAge(p) : '')+' · '+careerPotTag(p)+' · worth '+fmtMoney(careerValue(p.rating))+'</span></span><b class="num">'+p.rating+'</b>'+
       '<button class="btn'+(sel && sel.kind==="xi" ? ' btn-primary' : '')+'" data-action="career-bench" data-key="'+esc(p.k)+'">'+btn+'</button>'+
       '<button class="btn btn-ghost" data-action="career-sell" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(p.rating))+'</button></li>';
   }).join("");
@@ -6520,7 +6623,7 @@ function careerMarketRows(){
   var full = career.squad.length>=CAREER_SQUAD_MAX, c = careerCountry(), more = list.length>50;
   return loading+'<p class="section-note" style="margin-top:10px;">'+list.length+' player'+(list.length===1 ? '' : 's')+' found'+(more ? ', showing the best 50' : '')+'</p><ul class="car-list">'+list.slice(0, 50).map(function(p){
     var price = careerPrice(p), ok = !full && price<=career.money, age = careerAge(p);
-    return '<li><b class="num car-r" style="color:'+tierFor(p.rating).color+'">'+p.rating+'</b><span class="grow"><b>'+p.nat+' '+esc(p.n)+'</b><br><span class="section-note">'+p.pos.join(" · ")+(age ? ' · age '+age : '')+' · '+(p.free ? '<b class="car-free">Free agent</b>' : (p.cflag && p.cflag!==c.flag ? p.cflag+' ' : '')+esc(p.club)+(p.div!=null ? ' ('+esc(c.tiers[p.div].name)+')' : ''))+'</span></span>'+
+    return '<li><b class="num car-r" style="color:'+tierFor(p.rating).color+'">'+p.rating+'</b><span class="grow"><b>'+p.nat+' '+esc(p.n)+'</b><br><span class="section-note">'+p.pos.join(" · ")+(age ? ' · age '+age : '')+' · '+careerPotTag(p)+' · '+(p.free ? '<b class="car-free">Free agent</b>' : (p.cflag && p.cflag!==c.flag ? p.cflag+' ' : '')+esc(p.club)+(p.div!=null ? ' ('+esc(c.tiers[p.div].name)+')' : ''))+'</span></span>'+
       '<button class="btn'+(ok ? ' btn-primary' : '')+'" data-action="career-buy" data-key="'+esc(p.k)+'"'+(ok ? '' : ' disabled')+'>'+(p.free ? 'Sign · ' : '')+fmtMoney(price)+'</button></li>';
   }).join("")+'</ul>';
 }
