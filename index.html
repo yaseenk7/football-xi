@@ -5454,7 +5454,11 @@ function careerWorldRows(c, club, rating){
     var fx = a[4] && !careerIs06() && careerFxiPlayer(a[0]);
     if(fx) q.pos = fx.pos.slice();
     if(careerIs06() && CAREER_POS06[a[0]]) q.pos = CAREER_POS06[a[0]].slice();
-    var b = a[5] || careerBorn(q); if(b) q.born = b;
+    var b = a[5] || careerBorn(q);
+    /* no birth year on record: an estimate from his squad number (first-team
+       numbers are usually older players, high numbers the youngsters) */
+    if(!b){ var ha = careerHash("age|"+club.n+"|"+a[0]); b = careerBaseYear()+1-(no>=1 && no<=11 ? 22+ha%10 : no>=12 && no<=25 ? 20+ha%11 : 18+ha%7); q.ageEst = true; }
+    q.born = b;
     return q;
   });
   var wk = careerWkAtClub(club.n, c.i);
@@ -6058,6 +6062,8 @@ function loadCareer(id){
   c.id = id;
   /* fix positions set by hand in squads saved before the change */
   if(c.era===2006) (c.squad || []).concat((c.loanedOut || []).map(function(x){ return x.p; })).forEach(function(p){ if(CAREER_POS06[p.n]) p.pos = CAREER_POS06[p.n].slice(); });
+  /* players saved without a birth year (no record of it): an estimated age */
+  (c.squad || []).concat((c.loanedOut || []).map(function(x){ return x.p; })).forEach(function(p){ if(!p.born) p.born = careerBaseYear(c.era || 0)+1-(20+careerHash("age|"+p.n)%11); });
   careerShareCM(c);
   return c;
 }
