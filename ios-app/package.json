@@ -1,0 +1,13 @@
+{
+  "name": "football-xi-ios",
+  "private": true,
+  "description": "Football XI iPhone app (Capacitor). See README.md.",
+  "scripts": {
+    "build": "python3 build.py && npx cap sync ios && python3 build.py --vendor"
+  },
+  "dependencies": {
+    "@capacitor/cli": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0"
+  }
+}

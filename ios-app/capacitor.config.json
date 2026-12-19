@@ -1,0 +1,9 @@
+{
+  "appId": "co.footballxi.app",
+  "appName": "Football XI",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": true
+  }
+}

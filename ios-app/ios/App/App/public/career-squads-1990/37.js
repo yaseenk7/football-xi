@@ -1,0 +1,1 @@
+window.FXI_SQ90=window.FXI_SQ90||{};FXI_SQ90[37]={"1":[["Takumi Horiike","🇯🇵","D",0,0,1965,60]],"2":[["Osamu Maeda","🇯🇵","F",0,0,1965,60]],"3":[["Yusuke Minoguchi","🇯🇵","F",0,0,1965,60]],"4":[["Katsumi Oenoki","🇯🇵","M",0,0,1965,60]],"5":[["Hisashi Kurosaki","🇯🇵","M",0,0,1968,60]],"6":[["Hisanori Shirasawa","🇯🇵","M",0,0,1964,60]]};
