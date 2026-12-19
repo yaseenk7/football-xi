@@ -133,6 +133,16 @@
   .home-hero{padding:18px 2px 8px;max-width:520px;}
   .home-hero h2{font-size:28px;margin-bottom:8px;}
   .home-hero p{color:var(--ink-dim);font-size:14.5px;line-height:1.5;}
+  .guide-card{margin-top:22px;background:var(--surface);border:1px solid var(--turf);border-radius:var(--radius);padding:18px 18px 16px;box-shadow:var(--shadow);}
+  .guide-head h3{font-size:19px;margin:0 0 10px;}
+  .guide-step{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--border);padding:11px 2px;}
+  .guide-step:first-of-type{border-top:0;}
+  .guide-step .gs-n{width:30px;height:30px;border-radius:50%;background:var(--turf);color:var(--turf-ink);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:15px;}
+  .guide-step .gs-t{display:flex;flex-direction:column;gap:2px;min-width:0;}
+  .guide-step .gs-t b{font-size:15px;}
+  .guide-step .gs-t span{font-size:13px;color:var(--ink-dim);line-height:1.4;}
+  .guide-step .gs-go{color:var(--turf-bright);font-size:18px;}
+  .guide-done{margin-top:10px;width:100%;}
   .mode-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:26px;}
   @media (max-width:760px){.mode-grid{grid-template-columns:minmax(0,1fr);}}
   .mode-card{
@@ -2353,6 +2363,22 @@ function siteFooterHTML(){
   return '<footer class="site-foot"><p>Football XI is a free, fan-made game. It is not affiliated with, endorsed by or connected to any football club, league, federation or player. Club and player names are used only to identify them.</p>'+
     '<p><a href="privacy.html">Privacy policy</a> · <a href="about.html">About &amp; contact</a> · <a href="#" onclick="if(window.fxiCookieSettings){fxiCookieSettings();}return false;">Cookie settings</a></p></footer>';
 }
+/* First-time guide on the home screen: four steps, hidden for good after "Got it". */
+var GUIDE_KEY = "eleven_guide_seen_v1";
+function guideHTML(){
+  try{ if(window.localStorage.getItem(GUIDE_KEY)) return ""; }catch(e){ return ""; }
+  var step = function(n, action, title, text){
+    return '<button class="guide-step" data-action="'+action+'"><span class="gs-n">'+n+'</span><span class="gs-t"><b>'+title+'</b><span>'+text+'</span></span><span class="gs-go">→</span></button>';
+  };
+  return '<div class="guide-card">'+
+    '<div class="guide-head"><h3>New here? Start like this</h3></div>'+
+    step(1, "go-packs", "Open packs", "Collect players, from today\'s stars to all-time legends.")+
+    step(2, "go-mysquad", "Build your squad", "Pick a formation and put your best players in it.")+
+    step(3, "go-match", "Play Match Day", "Take your XI into the Champions League. Win it to earn coins.")+
+    step(4, "go-career", "Try a career", "Manage a real club in 2026, 2006 or 1990 and take it to the top.")+
+    '<button class="btn btn-primary guide-done" data-action="guide-done">Got it</button>'+
+  '</div>';
+}
 function renderHome(root){
   var app = el('<div class="shell"></div>');
   var ownedCount = state.collection.length;
@@ -2365,6 +2391,7 @@ function renderHome(root){
       '<h2>Build a legendary XI, then watch it play.</h2>'+
       '<p>Spin the wheel through football history, crack open packs for an all-time card pool, or assemble your own squad from everything you\'ve pulled.</p>'+
     '</div>'+
+    guideHTML()+
     '<div class="mode-grid">'+
       '<button class="mode-card" data-action="go-draft">'+
         '<span class="mc-icon">🎡</span>'+
@@ -8016,6 +8043,7 @@ document.getElementById("app").addEventListener("click", function(e){
       break;
 
     case "go-home": goHome(); break;
+    case "guide-done": try{ window.localStorage.setItem(GUIDE_KEY, "1"); }catch(e){} render(); break;
     case "go-draft": state.ranked=false; state.setupFriendly=false; state.screen="setup"; render(); break;
     case "friendly-setup": goFriendlySetup(); break;
     case "cancel-friendly": cancelFriendly(); break;
