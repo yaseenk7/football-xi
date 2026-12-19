@@ -4073,6 +4073,7 @@ function renderWelcome(root){
     '<p class="section-note ferr" id="name-err"></p>'+
     '<div class="mres-actions"><button class="btn btn-primary" data-action="save-name">'+(had ? 'Save' : 'Let\'s play')+'</button>'+
       (had ? '<button class="btn" data-action="go-home">Cancel</button>' : '')+(isOnline() ? '<button class="btn" data-action="log-out">Log out</button>' : '')+'</div>'+
+    (isOnline() ? '<p class="section-note" style="margin-top:18px"><button class="btn" data-action="delete-account" style="color:#b3261e">Delete account</button></p>' : '')+
   '</div>';
   root.appendChild(app);
   var inp = qs("#player-name", app);
@@ -4681,6 +4682,21 @@ function logOut(){
     sb.from("saves").upsert({id:online.user.id, data:localSnapshot(), updated_at:at}).then(function(){
       sb.auth.signOut().then(done, done);
     }, done);
+  });
+}
+function deleteAccount(){
+  askConfirm("Delete your account? Your username, rank, saved progress and friends are removed for good. This can't be undone.", function(){
+    clearTimeout(_pushTimer);
+    sb.rpc("delete_my_account").then(function(r){
+      if(r.error){ window.alert("Couldn't delete your account right now. Please try again later."); return; }
+      var done = function(){
+        _applyingRemote = true;
+        Object.keys(localSnapshot()).forEach(function(k){ window.localStorage.removeItem(k); });
+        window.localStorage.removeItem(SYNC_AT_KEY);
+        location.reload();
+      };
+      sb.auth.signOut({scope:"local"}).then(done, done);
+    }, function(){ window.alert("Couldn't delete your account right now. Please try again later."); });
   });
 }
 function renameOnline(n, err){
@@ -8102,6 +8118,7 @@ document.getElementById("app").addEventListener("click", function(e){
     case "auth-submit": authSubmit(); break;
     case "auth-toggle": online.authMode = online.authMode==="signup" ? "login" : "signup"; render(); break;
     case "log-out": logOut(); break;
+    case "delete-account": deleteAccount(); break;
     case "add-friend": addFriend(); break;
     case "friend-accept": respondFriend(parseInt(t.getAttribute("data-id"),10), true); break;
     case "friend-decline": respondFriend(parseInt(t.getAttribute("data-id"),10), false); break;
