@@ -96,7 +96,8 @@
   }
 
   *{box-sizing:border-box;}
-  html{overflow-x:clip;}
+  html{overflow-x:clip;touch-action:manipulation;}
+  input,select,textarea{font-size:16px;}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);}
   #app{min-height:100%;background:var(--bg);color:var(--ink);}
   h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;text-wrap:balance;}
@@ -298,7 +299,7 @@
 
   .text-field{
     width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);
-    padding:13px 14px;color:var(--ink);font-size:15px;font-family:var(--font-display);letter-spacing:.4px;
+    padding:13px 14px;color:var(--ink);font-size:16px;font-family:var(--font-display);letter-spacing:.4px;
   }
   .text-field::placeholder{color:var(--ink-faint);font-family:var(--font-body);letter-spacing:normal;font-size:13px;}
   .text-field:focus{border-color:var(--turf);}
@@ -602,7 +603,7 @@
   .car-hint{position:sticky;top:8px;z-index:5;margin:0 0 12px;padding:10px 14px;border-radius:var(--radius-sm);background:#1f6b45;color:#fff;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.15);}
   .car-filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:10px;}
   .car-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink-dim);font-weight:600;}
-  .car-f select{padding:8px 10px;font-size:14px;}
+  .car-f select{padding:8px 10px;font-size:16px;}
   .car-empty{text-align:center;padding:26px 10px 10px;}
   .car-free{color:#2f8f4e;}
   .car-event{border:2px solid var(--gold, #c9a227);}
