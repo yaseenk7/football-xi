@@ -1,7 +1,7 @@
-<!doctype html><html lang="en"><head><meta charset=utf8><title>Football XI</title><meta name=viewport content="width=device-width,initial-scale=1, viewport-fit=cover"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}</style>
+<!doctype html><html lang="en"><head><meta charset=utf8><title>Football XI</title><meta name=viewport content="width=device-width,initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}</style>
 <style id="fxi-app">body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}#fxi-toast .toast{bottom:calc(18px + env(safe-area-inset-bottom));}</style></head><body>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Football XI</title>
 <meta name="claude:search" content="A football squad-building game: draft an all-time XI from random historic club squads, open player card packs, build your own squad and spend coins in a shop. Then draft a fresh XI for each ranked Match Day game against a legendary club's all-time XI, watched as an animated top-down match that runs 90 minutes in about 15 seconds, with a record of wins, draws, losses, form and top scorers. Or enter a Champions League knockout. Similar to football draft games and Ultimate Team style card collecting.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -82,7 +82,8 @@
   }
 
   *{box-sizing:border-box;}
-  html{overflow-x:clip;}
+  html{overflow-x:clip;touch-action:manipulation;}
+  input,select,textarea{font-size:16px;}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);}
   #app{min-height:100%;background:var(--bg);color:var(--ink);}
   h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:600;text-wrap:balance;}
@@ -284,7 +285,7 @@
 
   .text-field{
     width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);
-    padding:13px 14px;color:var(--ink);font-size:15px;font-family:var(--font-display);letter-spacing:.4px;
+    padding:13px 14px;color:var(--ink);font-size:16px;font-family:var(--font-display);letter-spacing:.4px;
   }
   .text-field::placeholder{color:var(--ink-faint);font-family:var(--font-body);letter-spacing:normal;font-size:13px;}
   .text-field:focus{border-color:var(--turf);}
@@ -588,7 +589,7 @@
   .car-hint{position:sticky;top:8px;z-index:5;margin:0 0 12px;padding:10px 14px;border-radius:var(--radius-sm);background:#1f6b45;color:#fff;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.15);}
   .car-filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:10px;}
   .car-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink-dim);font-weight:600;}
-  .car-f select{padding:8px 10px;font-size:14px;}
+  .car-f select{padding:8px 10px;font-size:16px;}
   .car-empty{text-align:center;padding:26px 10px 10px;}
   .car-free{color:#2f8f4e;}
   .car-event{border:2px solid var(--gold, #c9a227);}

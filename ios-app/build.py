@@ -38,7 +38,8 @@ def clean_html(text, name):
     text = must_sub(r"<script async src=\"https://pagead2\.googlesyndication\.com/[^\"]*\"[^>]*></script>\s*", "", text, name, 1)
     text = must_sub(r" · <a href=\"#\" onclick=\"if\(window\.fxiCookieSettings\)[^\"]*\">Cookie settings</a>", "", text, name)
     # let the page reach under the notch, then pad it back with the safe-area insets
-    text = must_sub(r"(<meta name=\"?viewport\"? content=\"width=device-width,\s*initial-scale=1)\"?", r'\1, viewport-fit=cover"', text, name)
+    # and stop pinch / double-tap zoom: in an app it only gets players stuck zoomed in
+    text = must_sub(r"(<meta name=\"?viewport\"? content=\"width=device-width,\s*initial-scale=1)\"?", r'\1, maximum-scale=1, user-scalable=no, viewport-fit=cover"', text, name)
     return text
 
 
