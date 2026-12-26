@@ -1,0 +1,1 @@
+window.FXI_SQ2003=window.FXI_SQ2003||{};FXI_SQ2003[25]={"0":[["Ákos Takács","🇭🇺","D",3,0,1982,70],["Szabolcs Huszti","🇭🇺","M",11,0,1983,70],["Tamás Szalai","🇭🇺","M",14,0,1979,70],["Marius Sasu","🇭🇺","F",17,0,1975,70],["Dénes Rósa","🇭🇺","M",20,0,1977,70],["Sorin Botiș","🇭🇺","D",23,0,1978,70]],"13":[["Tibor Baranyai","🇭🇺","D",0,0,1978,70]]};

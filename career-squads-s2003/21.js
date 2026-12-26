@@ -1,0 +1,1 @@
+window.FXI_SQ2003=window.FXI_SQ2003||{};FXI_SQ2003[21]={"1":[["Senad Tiganj","🇸🇮","F",0,0,1975,72]],"2":[["Marko Simeunovič","🇸🇮","G",0,0,1967,72],["Muamer Vugdalić","🇸🇮","D",0,0,1977,72],["Amir Karić","🇸🇮","D",0,0,1973,72]],"4":[["Marinko Galič","🇸🇮","D",0,0,1970,72]]};

@@ -1,0 +1,1 @@
+window.FXI_SQ2003=window.FXI_SQ2003||{};FXI_SQ2003[27]={"2":[["Lee Kendall","🏴󠁧󠁢󠁷󠁬󠁳󠁿","G",0,0,1981]],"5":[["Clayton Blackmore","🏴󠁧󠁢󠁷󠁬󠁳󠁿","D",0,0,1964]],"6":[["Jason Perry","🏴󠁧󠁢󠁷󠁬󠁳󠁿","D",0,0,1970]],"8":[["Steve Watkin","🏴󠁧󠁢󠁷󠁬󠁳󠁿","F",0,0,1971]]};
