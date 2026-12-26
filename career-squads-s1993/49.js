@@ -1,0 +1,1 @@
+window.FXI_SQ1993=window.FXI_SQ1993||{};FXI_SQ1993[49]={"1":[["Shaun Bartlett","🇿🇦","F",0,0,1972]],"4":[["Lucas Radebe","🇿🇦","D",0,73,1969]],"5":[["Nigel Callaghan","🇿🇦","F",0,0,1962]],"7":[["Bunene Ngaduane","🇨🇩","F",0,0,1972]],"12":[["George Koumantarakis","🇿🇦","F",0,0,1974]],"13":[["Evans Sakala","🇿🇲","M",0,0,1970]]};

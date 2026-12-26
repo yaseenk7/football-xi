@@ -1,0 +1,1 @@
+window.FXI_SQ1993=window.FXI_SQ1993||{};FXI_SQ1993[20]={"0":[["Ivica Mornar","🇭🇷","F",0,62,1974]],"1":[["Muhamed Konjić","🇭🇷","D",0,0,1970,79]],"2":[["Goran Vlaović","🇭🇷","F",0,0,1972,79],["Silvio Marić","🇭🇷","M",0,0,1975,79]],"4":[["Davor Vugrinec","🇭🇷","F",0,0,1975,79],["Vejsil Varupa","🇭🇷","D",0,0,1971,79]],"20":[["Branko Strupar","🇭🇷","F",0,0,1970,79]]};

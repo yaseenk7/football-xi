@@ -1,0 +1,1 @@
+window.FXI_SQ1993=window.FXI_SQ1993||{};FXI_SQ1993[26]={"3":[["Tommy Gaynor","🇮🇪","F",0,0,1963,74]],"4":[["Ken O Doherty","🇮🇪","M",0,0,1963,74]],"11":[["Neil Poutch","🇮🇪","M",0,0,1969,74]],"12":[["Riccardo Gabbiadini","🇮🇪","F",0,0,1970,74]],"15":[["Seamus Kelly","🇮🇪","G",0,0,1974,74]]};
