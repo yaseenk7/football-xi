@@ -1,0 +1,1 @@
+window.FXI_SQ2001=window.FXI_SQ2001||{};FXI_SQ2001[27]={"0":[["Ian Bishop","🏴󠁧󠁢󠁷󠁬󠁳󠁿","M",0,0,1965],["Lee Jarman","🏴󠁧󠁢󠁷󠁬󠁳󠁿","D",0,0,1977]],"1":[["Steve Anthrobus","🏴󠁧󠁢󠁷󠁬󠁳󠁿","F",0,0,1968]],"2":[["Clayton Blackmore","🏴󠁧󠁢󠁷󠁬󠁳󠁿","D",0,0,1964]],"14":[["Chris Fry","🏴󠁧󠁢󠁷󠁬󠁳󠁿","F",0,0,1969]],"17":[["Cohen Griffith","🏴󠁧󠁢󠁷󠁬󠁳󠁿","M",0,0,1962],["Gareth Abraham","🏴󠁧󠁢󠁷󠁬󠁳󠁿","D",0,0,1969]]};

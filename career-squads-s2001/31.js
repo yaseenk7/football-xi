@@ -1,0 +1,1 @@
+window.FXI_SQ2001=window.FXI_SQ2001||{};FXI_SQ2001[31]={"0":[["Spyros Marangos","🇨🇾","M",0,0,1967],["Siniša Gogić","🇨🇾","F",0,0,1963]],"10":[["Triantafyllos Machairidis","🇨🇾","D",0,0,1973],["Triantafyllos Macheridis","🇨🇾","D",0,0,1973]]};
