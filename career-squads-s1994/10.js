@@ -1,0 +1,1 @@
+window.FXI_SQ1994=window.FXI_SQ1994||{};FXI_SQ1994[10]={"0":[["Wolfgang Feiersinger","🇦🇹","D",0,0,1965,72]],"2":[["Marcus Pürk","🇦🇹","M",0,0,1974,72]],"3":[["Thomas Flögel","🇦🇹","M",0,0,1971,72],["Christian Prosenik","🇦🇹","M",0,0,1968,72]],"5":[["Herwig Walker","🇦🇹","G",0,0,1972,72]]};

@@ -1,0 +1,1 @@
+window.FXI_SQ1994=window.FXI_SQ1994||{};FXI_SQ1994[46]={"2":[["Radhi Shenaishil","🇮🇶","D",0,0,1969]],"4":[["Ali Daei","🇮🇷","F",0,0,1969]],"7":[["Samir Kadhim","🇮🇶","D",0,0,1969],["Laith Hussein","🇮🇶","F",0,0,1968]],"8":[["Emile M'Bouh","🇨🇲","M",0,0,1966,74]]};

@@ -1,0 +1,1 @@
+window.FXI_SQ1994=window.FXI_SQ1994||{};FXI_SQ1994[25]={"0":[["János Hrutka","🇭🇺","D",0,0,1974,70]],"1":[["Michel Ndoumbé","🇨🇲","D",0,0,1971,74]],"6":[["Robert Warzycha","🇭🇺","F",0,0,1963,70]],"32":[["László Farkasházy","🇭🇺","M",0,0,1968,70]]};

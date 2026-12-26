@@ -1,0 +1,1 @@
+window.FXI_SQ1994=window.FXI_SQ1994||{};FXI_SQ1994[26]={"2":[["Ken O Doherty","🇮🇪","M",0,0,1963,74]],"6":[["Tommy Gaynor","🇮🇪","F",0,0,1963,74]],"7":[["Mike Small","🇮🇪","F",0,0,1962,74],["Lawrie Sanchez","🇮🇪","M",0,0,1959,74]],"12":[["Seamus Kelly","🇮🇪","G",0,0,1974,74]],"20":[["Dominic Foley","🇮🇪","F",0,0,1976,74]]};

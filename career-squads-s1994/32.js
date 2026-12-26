@@ -1,0 +1,1 @@
+window.FXI_SQ1994=window.FXI_SQ1994||{};FXI_SQ1994[32]={"1":[["Najwan Ghrayib","🇮🇱","D",0,0,1974,70],["Eyal Berkovic","🇮🇱","M",0,0,1972,70],["Haim Revivo","🇮🇱","M",0,69,1972]],"3":[["Igor Shkvyrin","🇺🇿","F",0,0,1963]],"4":[["Walid Badir","🇮🇱","M",0,0,1974,70]]};
