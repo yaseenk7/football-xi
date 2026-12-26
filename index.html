@@ -703,7 +703,10 @@
   .rkd.pos{color:#2f8f4e;}
   .rkd.neg{color:#c8463a;}
   .fcode{width:100%;font-family:ui-monospace,Menlo,monospace;font-size:12px;resize:vertical;word-break:break-all;margin:8px 0;}
-  .ferr{color:var(--danger);min-height:1em;}
+  .ferr{color:var(--danger);min-height:1em;font-weight:600;font-size:14px;}
+  .ferr-flash{animation:ferr-flash .5s ease;}
+  @keyframes ferr-flash{0%{opacity:0;transform:translateX(-6px);}40%{opacity:1;transform:translateX(5px);}100%{transform:none;}}
+  .text-field.field-bad,.text-field.field-bad:focus{border-color:var(--danger) !important;outline:2px solid var(--danger);outline-offset:0;box-shadow:0 0 0 3px rgba(214,48,49,.18);}
 
   /* ---------- Match Day record ---------- */
   .ranked-rules{display:flex;flex-wrap:wrap;gap:8px;}
@@ -4642,12 +4645,31 @@ function randHex(n){
   var a = new Uint8Array(n); crypto.getRandomValues(a);
   return Array.prototype.map.call(a, function(b){ return ("0"+b.toString(16)).slice(-2); }).join("").slice(0, n);
 }
-function authError(m){
+function authError(m, field){
   online.busy = false;
   TRK.ev("auth_fail", {why:String(m).slice(0, 60), mode:online.authMode || ""});
   var e = qs("#au-err"), b = qs("#au-go");
-  if(e) e.textContent = m;
+  qsa("#au-user, #au-pass").forEach(function(x){ x.classList.remove("field-bad"); });
+  var f = field ? qs(field==="pass" ? "#au-pass" : "#au-user") : null;
+  if(f){ f.classList.add("field-bad"); try{ f.focus(); }catch(err){} }
+  if(e){
+    e.textContent = "⚠️ "+m;
+    /* replay the flash, so pressing again with the same mistake still visibly answers */
+    e.classList.remove("ferr-flash"); void e.offsetWidth; e.classList.add("ferr-flash");
+  }
   if(b) b.disabled = false;
+}
+/* Say exactly what's wrong with the username box. */
+function authUserProblem(u, signup){
+  if(!u) return "Type your username first.";
+  if(u.indexOf("@")>=0) return "That's an email address. Use your username instead: the name you picked when you made your account.";
+  if(/\s/.test(u)) return "Usernames don't have spaces. Type it without the spaces.";
+  if(signup){
+    if(u.length<3) return "Your username needs at least 3 characters.";
+    if(u.length>20) return "Your username can be 20 characters at most.";
+    if(!USERNAME_RE.test(u)) return "Usernames can only use letters, numbers and _ .";
+  }
+  return "";
 }
 function renderAuth(root){
   var app = el('<div class="shell"></div>');
@@ -4661,11 +4683,11 @@ function renderAuth(root){
     '<div class="welcome-ball">⚽</div>'+
     '<h2>'+(su ? 'Create your account' : 'Log in')+'</h2>'+
     '<p class="section-note">'+(su ? 'Pick a username nobody else has. Friends add you by it, and it shows on the world leaderboard.' : 'Welcome back. Your squad, coins, record and rank load from your account.')+'</p>'+
-    '<input class="text-field" id="au-user" maxlength="20" autocomplete="username" placeholder="Username">'+
+    '<input class="text-field" id="au-user" maxlength="80" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Username">'+
     '<input class="text-field" id="au-pass" type="password" autocomplete="'+(su ? 'new-password' : 'current-password')+'" placeholder="Password'+(su ? ' (6+ characters)' : '')+'">'+
     (su ? '<p class="section-note" style="margin-top:8px;">3 to 20 letters, numbers or _ · no spaces</p>' : '')+
     '<p class="section-note ferr" id="au-err"></p>'+
-    '<div class="mres-actions"><button class="btn btn-primary" id="au-go" data-action="auth-submit">'+(su ? 'Create account' : 'Log in')+'</button></div>'+
+    '<div class="mres-actions"><button class="btn btn-primary btn-huge" id="au-go" data-action="auth-submit">'+(su ? 'Create account' : 'Log in')+'</button></div>'+
     '<p style="margin-top:14px;"><button class="link-btn" data-action="auth-toggle">'+(su ? 'Already have an account? Log in' : 'New here? Create an account')+'</button></p>'+
   '</div>'+
   '<div class="site-intro"><h3>What is Football XI?</h3>'+
@@ -4674,7 +4696,8 @@ function renderAuth(root){
   root.appendChild(app);
   var u = qs("#au-user", app), p = qs("#au-pass", app);
   if(online.authU) u.value = online.authU;
-  u.addEventListener("input", function(){ online.authU = u.value; });
+  u.addEventListener("input", function(){ online.authU = u.value; u.classList.remove("field-bad"); });
+  p.addEventListener("input", function(){ p.classList.remove("field-bad"); });
   p.addEventListener("keydown", function(e){ if(e.key==="Enter") authSubmit(); });
   setTimeout(function(){ (u.value ? p : u).focus(); }, 0);
 }
@@ -4682,16 +4705,16 @@ function authSubmit(){
   if(online.busy) return;
   var u = (qs("#au-user").value || "").trim(), pw = qs("#au-pass").value || "";
   var btn = qs("#au-go");
-  if(online.authMode==="signup"){
-    if(!USERNAME_RE.test(u)) return authError("Usernames are 3 to 20 letters, numbers or _ (no spaces).");
-    if(pw.length<6) return authError("Your password needs at least 6 characters.");
-  } else if(!u || !pw) return authError("Type your username and password.");
+  var su = online.authMode==="signup", up = authUserProblem(u, su);
+  if(up) return authError(up, "user");
+  if(!pw) return authError("Type your password.", "pass");
+  if(su && pw.length<6) return authError("Your password needs at least 6 characters.", "pass");
   online.busy = true; if(btn) btn.disabled = true;
   qs("#au-err").textContent = "";
   if(online.authMode==="signup"){
     sb.rpc("username_available", {u:u}).then(function(r){
       if(r.error) return authError("Couldn't reach the server. Check your connection and try again.");
-      if(!r.data) return authError("Someone already has that username. Try another one.");
+      if(!r.data) return authError("Someone already has that username. Try another one.", "user");
       var email = "p"+randHex(14)+"@"+(CFG.emailDomain || "players.footballxi.invalid");
       return sb.auth.signUp({email:email, password:pw, options:{data:{username:u}}}).then(function(r2){
         if(r2.error) return authError(/already|unique|duplicate|Database error/i.test(r2.error.message) ? "Someone already has that username. Try another one." : r2.error.message);
@@ -4703,9 +4726,9 @@ function authSubmit(){
   } else {
     sb.rpc("login_email", {u:u}).then(function(r){
       if(r.error) return authError("Couldn't reach the server. Check your connection and try again.");
-      if(!r.data) return authError("There's no player called "+u+".");
+      if(!r.data) return authError("There's no player called "+u+". Check the spelling, or create an account.", "user");
       return sb.auth.signInWithPassword({email:r.data, password:pw}).then(function(r2){
-        if(r2.error) return authError(/invalid/i.test(r2.error.message) ? "Wrong password." : r2.error.message);
+        if(r2.error) return authError(/invalid/i.test(r2.error.message) ? "Wrong password. Try again." : r2.error.message, /invalid/i.test(r2.error.message) ? "pass" : null);
         TRK.ev("login", {});
         afterSignIn(r2.data.user);
       });
