@@ -1,0 +1,1 @@
+window.FXI_SQ00=window.FXI_SQ00||{};FXI_SQ00[20]={"0":[["Ivan Dudić","🇷🇸","D",0,0,1977,78],["Goran Bunjevčević","🇷🇸","D",0,0,1973,78],["Milenko Ačimovič","🇸🇮","M",0,0,1977,72]],"2":[["Milorad Korać","🇷🇸","G",0,0,1969,78]]};

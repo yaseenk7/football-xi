@@ -1,0 +1,1 @@
+window.FXI_SQ00=window.FXI_SQ00||{};FXI_SQ00[24]={"4":[["Tibor Baranyai","🇭🇺","D",2,0,1978],["Pál Lakos","🇭🇺","D",3,0,1971],["Péter Horváth","🇭🇺","F",8,0,1968],["Zsolt Bárányos","🇭🇺","M",19,0,1975],["Mihály Tóth","🇭🇺","F",21,0,1969],["Lajos Szűcs","🇭🇺","G",25,0,1974],["György Sallai","🇭🇺","D",0,0,1981]]};

@@ -1,0 +1,1 @@
+window.FXI_SQ00=window.FXI_SQ00||{};FXI_SQ00[22]={"0":[["Maksim Shatskikh","🇺🇿","F",0,74,1978],["Serhiy Rebrov","🇺🇦","F",0,85,1974],["Valentin Belkevich","🇧🇾","M",0,80,1973],["Oleksandr Shovkovskyi","🇺🇦","G",0,81,1975],["Vladyslav Vashchuk","🇺🇦","D",0,79,1975],["Andriy Husin","🇺🇦","M",0,79,1972],["Kakha Kaladze","🇬🇪","D",0,81,1978]]};
