@@ -541,6 +541,8 @@
   .sv-target{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px dashed #ff4d4d;border-radius:50%;animation:svpulse .6s ease-in-out infinite alternate;}
   @keyframes svpulse{from{transform:scale(.85);}to{transform:scale(1.1);}}
   .car-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 16px;}
+  .car-tabs-busy{cursor:progress;}
+  .car-tabs-busy .formation-chip.active{opacity:.75;}
   .car-list{list-style:none;margin:8px 0 0;padding:0;}
   .car-list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);}
   .car-list li:last-child{border-bottom:none;}
@@ -751,6 +753,7 @@
   .mpitch{position:relative;background:#1d5a32;border-radius:0 0 var(--radius) var(--radius);overflow:hidden;box-shadow:var(--shadow);}
   .mpitch canvas{display:block;width:100%;aspect-ratio:113/76;}
   .mover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(3,9,5,.35);}
+  .btn-huge,.mres-actions .btn-huge{display:block;width:100%;flex:1 1 100%;padding:18px 20px;font-size:18px;box-shadow:var(--shadow);}
   .mover .btn-primary{padding:16px 34px;font-size:18px;box-shadow:0 10px 30px rgba(0,0,0,.4);}
   .mcontrols{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 18px;margin-top:16px;}
   .mfield{display:flex;flex-direction:column;gap:6px;min-width:0;}
@@ -3855,8 +3858,9 @@ function finishMatch(v){
     '<p class="mft num">'+sc[0]+' – '+sc[1]+'</p>'+
     mBarRows([["Possession",Math.round(st.poss[0]/P*100),Math.round(st.poss[1]/P*100),"%"],["Shots",st.sh[0],st.sh[1]],["On target",st.ot[0],st.ot[1]]], v.cols)+
     '<div class="mpotm"><small>Player of the match</small><b>'+esc(best.n || teams[best.k].players[best.i].n)+'</b> · '+esc(why)+'</div>'+(state.match && state.match.rankLine || '')+
-    '<div class="mres-actions">'+(state.match && state.match.career ? '<button class="btn btn-primary" data-action="career-home">Continue</button></div>' : '')+(state.match && state.match.career ? '<div class="hidden">' : '')+(state.match && state.match.online ? '<button class="btn btn-primary" data-action="online-rematch">Play them again</button>' : state.match && state.match.friend ? '<button class="btn btn-primary" data-action="match-rematch">Next match</button>' : '<button class="btn btn-primary" data-action="go-ranked">Draft your next XI</button>')+'<button class="btn" data-action="match-replay">Watch again</button>'+(state.match && state.match.friend ? '<button class="btn" data-action="go-friends">Friends</button>' : '<button class="btn" data-action="go-record">Rank &amp; record</button>')+'<button class="btn" data-action="match-copy">Copy result</button></div>';
+    '<div class="mres-actions">'+(state.match && state.match.career ? '<button class="btn btn-primary btn-huge" data-action="career-home">Back to your career ➜</button><button class="btn" data-action="match-copy">📋 Copy result</button></div>' : '')+(state.match && state.match.career ? '<div class="hidden">' : '')+(state.match && state.match.online ? '<button class="btn btn-primary" data-action="online-rematch">Play them again</button>' : state.match && state.match.friend ? '<button class="btn btn-primary" data-action="match-rematch">Next match</button>' : '<button class="btn btn-primary" data-action="go-ranked">Draft your next XI</button>')+'<button class="btn" data-action="match-replay">Watch again</button>'+(state.match && state.match.friend ? '<button class="btn" data-action="go-friends">Friends</button>' : '<button class="btn" data-action="go-record">Rank &amp; record</button>')+'<button class="btn" data-action="match-copy">Copy result</button></div>';
   box.classList.remove("hidden");
+  if(state.match && state.match.career){ try{ box.scrollIntoView({behavior:"smooth", block:"center"}); }catch(e){} }
 }
 function copyMatchResult(btn){
   var v = mv; if(!v) return;
@@ -7348,6 +7352,7 @@ function renderCareer(root){
     '<div class="car-tabs">'+tabs+'</div>'+body+siteFooterHTML()+careerNegHTML();
   root.appendChild(app);
   careerBindSearch(app);
+  careerWarmUp();
   var nof = qs("#neg-offer", app);
   if(nof){ nof.focus(); nof.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); careerNegOffer(nof.value); } }); }
 }
@@ -7879,6 +7884,33 @@ function careerMarketRows(){
       careerMarketButtons(p)+'</li>';
   }).join("")+'</ul>';
 }
+/* Career tabs: light up the tapped tab straight away, then build the tab on
+   the next frame, so a slow phone never looks like it ignored the tap (people
+   were tapping tabs again and again). A second tap while it's opening does nothing. */
+var _careerTabPending = null;
+function careerOpenTab(tab){
+  if(_careerTabPending===tab) return;
+  _careerTabPending = tab;
+  qsa('.car-tabs .formation-chip').forEach(function(b){ b.classList.toggle("active", b.getAttribute("data-tab")===tab); });
+  var tabsEl = qs('.car-tabs'); if(tabsEl) tabsEl.classList.add("car-tabs-busy");
+  requestAnimationFrame(function(){ setTimeout(function(){
+    _careerTabPending = null;
+    if(state.screen!=="career") return;
+    state.careerSel = null; state.careerTab = tab;
+    if(tab==="squad" && career && career.wkNews){ career.wkNews = null; saveCareer(); }
+    if(tab==="scouting" && career && career.scoutNews){ career.scoutNews = null; saveCareer(); }
+    render();
+  }, 0); });
+}
+/* Build the slow lookups (the world transfer market, every club's rating)
+   while the player is reading the overview, so those tabs open instantly. */
+var _careerWarmFor = null;
+function careerWarmUp(){
+  if(!career || _careerWarmFor===career) return;
+  _careerWarmFor = career;
+  var idle = window.requestIdleCallback || function(f){ return setTimeout(f, 1200); };
+  idle(function(){ try{ if(career && state.screen==="career"){ careerMarket(); var c = careerCountry(); (career.pyr || []).forEach(function(gs){ gs.forEach(function(g){ g.forEach(function(id){ careerOvr(id); }); }); }); } }catch(e){} });
+}
 function careerTransfersHTML(){
   var F = careerMF(), c = careerCountry();
   function sel(key, label, opts){
@@ -8103,7 +8135,7 @@ document.getElementById("app").addEventListener("click", function(e){
       render(); window.scrollTo(0, 0); break;
     case "career-pick-back": state.careerPick = null; render(); break;
     case "career-start": careerStart(+t.getAttribute("data-c"), +t.getAttribute("data-club")); break;
-    case "career-tab": if(t.tagName==="A") e.preventDefault(); state.careerSel = null; state.careerTab = t.getAttribute("data-tab"); if(state.careerTab==="squad" && career && career.wkNews){ career.wkNews = null; saveCareer(); } if(state.careerTab==="scouting" && career && career.scoutNews){ career.scoutNews = null; saveCareer(); } render(); break;
+    case "career-tab": if(t.tagName==="A") e.preventDefault(); careerOpenTab(t.getAttribute("data-tab")); break;
     case "career-play": if(!careerSimLeft()) careerPlayMatch(); break;
     case "career-sim": careerQuickSim(); break;
     case "career-next": careerNextSeason(); break;
