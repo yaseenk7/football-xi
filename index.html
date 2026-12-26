@@ -753,6 +753,14 @@
   .mpitch{position:relative;background:#1d5a32;border-radius:0 0 var(--radius) var(--radius);overflow:hidden;box-shadow:var(--shadow);}
   .mpitch canvas{display:block;width:100%;aspect-ratio:113/76;}
   .mover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(3,9,5,.35);}
+  .btn-sell{background:#f2b33d;color:#1d1400;border-color:#d99a1f;font-weight:700;}
+  .btn-sell:disabled{opacity:.5;}
+  .sell-list{list-style:none;margin:10px 0 0;padding:0;}
+  .sell-list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line, rgba(0,0,0,.08));}
+  .sell-list .sl-r{flex:0 0 30px;font-size:18px;text-align:center;}
+  .sell-list .sl-n{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;}
+  .sell-list .sl-n b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .sell-list .btn-sell{flex:0 0 auto;padding:9px 12px;white-space:nowrap;}
   .btn-huge,.mres-actions .btn-huge{display:block;width:100%;flex:1 1 100%;padding:18px 20px;font-size:18px;box-shadow:var(--shadow);}
   .mover .btn-primary{padding:16px 34px;font-size:18px;box-shadow:0 10px 30px rgba(0,0,0,.4);}
   .mcontrols{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 18px;margin-top:16px;}
@@ -7338,7 +7346,7 @@ function renderCareer(root){
   careerWkHome();
   careerForfeitIfLeft();
   var c = careerCountry(), club = careerClub(career.club), tab = state.careerTab || "overview";
-  var tabs = [["overview","Overview"],["table","Table"],["cups","Cups"],["squad","Squad"],["potential","Potential"],["coaches","Coaches"],["scouting","Scouting"],["transfers","Transfers"],["bank","CM Bank"],["leagues","Leagues"],["fixtures","Fixtures"],["history","History"]].map(function(t){
+  var tabs = [["overview","🏠 Overview"],["squad","👕 Squad & sell"],["transfers","🔁 Transfers"],["table","📊 Table"],["fixtures","📅 Fixtures"],["cups","🏆 Cups"],["potential","📈 Potential"],["coaches","🧑‍🏫 Coaches"],["scouting","🔍 Scouting"],["bank","🏦 CM Bank"],["leagues","🌍 Leagues"],["history","📜 History"]].map(function(t){
     return '<button class="formation-chip'+(t[0]===tab ? ' active' : '')+'" data-action="career-tab" data-tab="'+t[0]+'">'+t[1]+'</button>';
   }).join("");
   var body = tab==="table" ? careerTableHTML() : tab==="squad" ? careerSquadHTML() : tab==="potential" ? careerPotentialHTML() : tab==="coaches" ? careerCoachesHTML() : tab==="scouting" ? careerScoutingHTML() : tab==="transfers" ? careerTransfersHTML()
@@ -7764,7 +7772,7 @@ function careerSquadHTML(){
       }).join("")+'</div>'+
       '<p class="section-note" style="margin-top:8px;">Now tap or drag another player to swap him in, or tap him again to cancel.</p>'+
       '<div class="ucl-actions" style="justify-content:flex-start;">'+(sp!==slots[i].base ? '<button class="btn btn-ghost" data-action="career-slotpos" data-i="'+i+'" data-pos="'+slots[i].base+'">Back to '+slots[i].base+'</button>' : '')+
-      (selP && !selP.loan ? '<button class="btn btn-ghost" data-action="career-sell" data-key="'+esc(selP.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(selP.rating))+'</button>' : '')+
+      (selP && !selP.loan ? '<button class="btn btn-sell" data-action="career-sell" data-key="'+esc(selP.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(selP.rating))+'</button>' : '')+
       '<button class="btn" data-action="career-lu" data-loc="'+sel+'">Done</button></div></div>';
   } else if(sel && selP){
     panel = '<div class="car-hint">Now tap or drag <b>'+esc(selP.n)+'</b> onto a player on the pitch'+(sel[0]==="r" ? ' or a sub' : ', another sub, or the reserves')+' to swap them.</div>';
@@ -7779,7 +7787,7 @@ function careerSquadHTML(){
   function sellLoan(p){
     if(p.loan) return '<span class="car-loan">On loan from '+esc(p.loan.club)+' until '+careerSeasonLabel(p.loan.season)+'</span>';
     if(sel) return '';
-    return '<button class="btn btn-ghost" data-action="career-sell" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(p.rating))+'</button>'+
+    return '<button class="btn btn-sell" data-action="career-sell" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(p.rating))+'</button>'+
       (state.careerLoanOut===p.k ? [1, 2].map(function(y){ return '<button class="btn btn-primary" data-action="career-loan-out" data-key="'+esc(p.k)+'" data-y="'+y+'">'+y+' season'+(y===2 ? 's' : '')+' · +'+fmtMoney(careerLoanOutFee(p, y))+'</button>'; }).join("") :
       '<button class="btn btn-ghost" data-action="career-loan-out" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>Loan out</button>');
   }
@@ -7792,14 +7800,27 @@ function careerSquadHTML(){
   var lent = (career.loanedOut || []).map(function(x){ return '<li><b class="num car-r">'+x.p.rating+'</b><span class="grow"><b>'+x.p.nat+' '+esc(x.p.n)+'</b><br><span class="section-note">'+x.p.pos.join(" · ")+(careerAge(x.p) ? ' · age '+careerAge(x.p) : '')+' · '+careerPotTag(x.p)+' · back in '+careerSeasonLabel(x.season+1)+'</span></span><span class="car-loan">On loan</span></li>'; }).join("");
   return '<div class="card mcard"><h3>Formation</h3><div class="formation-grid">'+chips+'</div>'+
       '<p class="section-note" style="margin-top:8px;">Team overall: <b class="num">'+you.ovr+'</b> · squad '+career.squad.length+'/'+CAREER_SQUAD_MAX+' · squad value '+fmtMoney(worth)+'</p>'+
-      '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn" data-action="career-auto">Auto-pick best XI</button>'+((career.slotPos || []).some(Boolean) || (career.slotXY || []).some(Boolean) ? '<button class="btn btn-ghost" data-action="career-slotpos-reset">Reset positions</button>' : '')+'</div></div>'+
+      '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn btn-sell" data-action="career-sell-jump">💰 Sell players</button><button class="btn" data-action="career-auto">Auto-pick best XI</button>'+((career.slotPos || []).some(Boolean) || (career.slotXY || []).some(Boolean) ? '<button class="btn btn-ghost" data-action="career-slotpos-reset">Reset positions</button>' : '')+'</div></div>'+
     '<div class="card mcard"><h3>Starting XI</h3><p class="section-note">Drag a player onto another player to swap them, or drag him to an empty part of the pitch to move him there: he plays the position for that area. You can also tap two players to swap them. Tap a player to change the position he plays (make a CM a CDM, say). Red ratings mean he\'s out of position and loses a few points.</p>'+
       '<div class="car-pitch-wrap">'+pitch+'</div>'+panel+'</div>'+
     '<div class="card mcard"><h3>Substitutes <span class="section-note">('+subs.length+'/'+CAREER_SUBS+')</span></h3><p class="section-note">Your 9 subs. Drag by ⠿ or tap Move to swap them with a starter or a reserve.</p><ul class="car-list" data-drop="r">'+subRows+'</ul></div>'+
     '<div class="card mcard"><h3>Reserves</h3>'+(reserves ? '<ul class="car-list" data-drop="r">'+reserves+'</ul>' : '<p class="section-note" data-drop="r">No reserves. Drop a sub here to take him off the bench, or sign players in Transfers.</p>')+
       (lent ? '<h3 style="margin-top:14px;">Loaned out</h3><ul class="car-list">'+lent+'</ul>' : '')+
       '<p class="section-note">Loan out a sub or reserve and he plays every week at another club, so he grows like a starter, and comes back when the loan ends. Loans last 1 or 2 seasons. Players you loaned in go back to their club when the loan ends and can\'t be sold.</p>'+
-      '<p class="section-note">You can sell any player, starters too: the best player left takes a sold starter\'s place. You get 85% of a player\'s value when you sell him.'+(canSell ? '' : ' You need at least '+CAREER_SQUAD_MIN+' players, so you can\'t sell anyone right now.')+'</p></div>';
+      '</div>'+
+    careerSellCardHTML(canSell, inXI, onSub);
+}
+/* Every player in one list with a clear Sell button, starters included. */
+function careerSellCardHTML(canSell, inXI, onSub){
+  var list = career.squad.slice().sort(function(a, b){ return b.rating-a.rating; }).map(function(p){
+    var where = inXI[p.k] ? 'Starting XI' : onSub[p.k] ? 'Sub' : 'Reserve';
+    var btn = p.loan ? '<span class="car-loan">On loan: can\'t sell</span>' :
+      '<button class="btn btn-sell" data-action="career-sell" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>💰 Sell '+fmtMoney(careerSellValue(p.rating))+'</button>';
+    return '<li><b class="num sl-r">'+p.rating+'</b><span class="sl-n"><b>'+p.nat+' '+esc(p.n)+'</b><span class="section-note">'+p.pos[0]+' · '+where+(careerAge(p) ? ' · age '+careerAge(p) : '')+'</span></span>'+btn+'</li>';
+  }).join("");
+  return '<div class="card mcard" id="car-sell"><h3>💰 Sell players</h3>'+
+    '<p class="section-note">You get 85% of a player\'s value when you sell him. You can sell starters too: the best player left takes his place.'+(canSell ? '' : ' <b>You need at least '+CAREER_SQUAD_MIN+' players, so you can\'t sell anyone right now.</b>')+'</p>'+
+    '<ul class="sell-list">'+list+'</ul></div>';
 }
 /* Transfer search, FIFA-style: nothing is listed until you search for a
    name or set a filter (position, nationality, age, rating, price, where
@@ -8172,6 +8193,7 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-neg-accept": if(state.careerNeg && state.careerNeg.counter) careerNegSign(state.careerNeg.counter); break;
     case "career-neg-close": state.careerNeg = null; render(); break;
     case "career-sell": careerSell(t.getAttribute("data-key")); break;
+    case "career-sell-jump": var sc = document.getElementById("car-sell"); if(sc) sc.scrollIntoView({behavior:"smooth", block:"start"}); break;
     case "career-bank": careerExchange(t.getAttribute("data-n")); break;
     case "career-cup": state.careerCup = t.getAttribute("data-key"); state.careerTab = "cups"; render(); window.scrollTo(0, 0); break;
     case "career-mf-clear": state.careerMF = null; render(); break;
