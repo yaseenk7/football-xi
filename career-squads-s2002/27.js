@@ -1,0 +1,1 @@
+window.FXI_SQ2002=window.FXI_SQ2002||{};FXI_SQ2002[27]={"0":[["Lee Jarman","🏴󠁧󠁢󠁷󠁬󠁳󠁿","D",0,0,1977]],"1":[["Steve Anthrobus","🏴󠁧󠁢󠁷󠁬󠁳󠁿","F",0,0,1968]],"2":[["Jon Hallworth","🏴󠁧󠁢󠁷󠁬󠁳󠁿","G",0,0,1965],["Clayton Blackmore","🏴󠁧󠁢󠁷󠁬󠁳󠁿","D",0,0,1964]],"17":[["Jason Jones","🏴󠁧󠁢󠁷󠁬󠁳󠁿","G",0,0,1979],["Jason Wyn-Jones","🏴󠁧󠁢󠁷󠁬󠁳󠁿","G",0,0,1979]]};
