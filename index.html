@@ -12,6 +12,7 @@
   gtag('config', 'G-R1TZL53YBC');
 </script>
 <script src="consent.js" defer></script>
+<script>try{if(localStorage.getItem("fxi_noads")==="1")(window.adsbygoogle=window.adsbygoogle||[]).pauseAdRequests=1;}catch(e){}</script>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4836777661171694" crossorigin="anonymous"></script>
 </head><body>
 <meta charset="UTF-8">
@@ -618,6 +619,7 @@
   .neg-msg.you{background:rgba(46,160,67,.16);align-self:flex-end;border-bottom-right-radius:3px;}
   .neg-form{display:flex;gap:8px;margin-bottom:6px;} .neg-form .text-field{flex:1;}
   .car-eras{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:8px;}
+  .car-era-card.locked{background:repeating-linear-gradient(135deg,rgba(242,179,61,.10) 0 12px,transparent 12px 24px),var(--card,#fff);border:2px dashed #d99a1f;}
   .car-era-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px;border-radius:14px;border:1px solid var(--line, #ddd);background:var(--card, #fff);cursor:pointer;font:inherit;color:inherit;}
   .car-era-card:hover{border-color:#2f7d4f;}
   .car-era-card b{font-size:18px;}
@@ -756,6 +758,21 @@
   .mpitch{position:relative;background:#1d5a32;border-radius:0 0 var(--radius) var(--radius);overflow:hidden;box-shadow:var(--shadow);}
   .mpitch canvas{display:block;width:100%;aspect-ratio:113/76;}
   .mover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(3,9,5,.35);}
+  .iap-item{display:flex;align-items:center;gap:14px;}
+  .iap-item .iap-ic{font-size:34px;flex:0 0 auto;}
+  .iap-item .iap-txt{flex:1 1 auto;min-width:0;}
+  .iap-item .iap-txt h3{margin:0 0 4px;}
+  .iap-item > .btn,.iap-item > .shop-owned{flex:0 0 auto;min-width:96px;}
+  .iap-coins{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:10px;}
+  .iap-coin{border:1px solid var(--line,#ddd);border-radius:12px;padding:12px;text-align:center;display:flex;flex-direction:column;gap:6px;}
+  .iap-coin .iap-cn{font-size:22px;font-weight:800;}
+  .iap-flash{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:95;background:#1d7a3a;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:90vw;text-align:center;}
+  .iap-soon{display:flex;flex-direction:column;align-items:center;line-height:1.2;}
+  .iap-soon small{font-size:11px;font-weight:600;opacity:.75;}
+  .btn-skip{background:#2b3a67;color:#fff;border-color:#1c2747;}
+  .car-skipping{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;font-weight:800;}
+  body.noads ins.adsbygoogle,body.noads .google-auto-placed,body.noads .adsbygoogle{display:none!important;}
+  @media (max-width:520px){ .iap-item{flex-wrap:wrap;} .iap-item > .btn,.iap-item > .shop-owned{width:100%;} }
   .btn-sell{background:#f2b33d;color:#1d1400;border-color:#d99a1f;font-weight:700;}
   .btn-sell:disabled{opacity:.5;}
   .roles-card{margin-top:14px;}
@@ -2469,6 +2486,13 @@ function renderHome(root){
         '<p>Manage any club in 50 countries, from the top division to the bottom. Win promotion, earn prize money, sign players and win new trophies for CM Coins.</p>'+
         '<span class="mc-cta">'+(loadCareer() ? 'Continue your career →' : 'Start a career →')+'</span>'+
         '<span class="mc-stat">'+(function(){ var c = loadCareer(); return c ? esc(c.name)+' · season '+careerSeasonLabel(c.season, c.era || 0) : '5,000 clubs in 50 countries, top division to the bottom'; })()+'</span>'+
+      '</button>'+
+      '<button class="mode-card" data-action="go-store">'+
+        '<span class="mc-icon">🛒</span>'+
+        '<h3>Store</h3>'+
+        '<p>CM Coin packs, the Career Pass with every new career era, Skip season and No ads. The whole game stays free to play.</p>'+
+        '<span class="mc-cta">Open the Store →</span>'+
+        '<span class="mc-stat">'+(iapHas("career_pass") || iapHas("skip_season") || iapHas("no_ads") ? 'You own '+["career_pass","skip_season","no_ads"].filter(iapHas).map(function(k){ return IAP_ITEMS[k].name; }).join(', ') : 'From £0.79')+'</span>'+
       '</button>'+
       '<button class="mode-card" data-action="go-shop">'+
         '<span class="mc-icon">💰</span>'+
@@ -4663,6 +4687,8 @@ function afterSignIn(user){
       online.ready = true; online.busy = false;
       if(state.screen==="welcome") state.screen = "home";
       startOnlineLoops();
+      iapAdsOff(iapHas("no_ads"));
+      if(iapKey() && (Object.keys(iapEnt()).length || (lsGet(IAP_CREDIT_KEY) || []).length)) setTimeout(iapInit, 2500);
       render();
     });
   });
@@ -5254,6 +5280,9 @@ var CAREER_ERAS = {
   2006:{w:"FXI_WORLD06", src:"career-world-2006.js?v=3", sq:"FXI_SQ06", dir:"career-squads-2006/", sqv:2, base:2005, label:"2006", subs:3},
   1990:{w:"FXI_WORLD90", src:"career-world-1990.js?v=1", sq:"FXI_SQ90", dir:"career-squads-1990/", sqv:1, base:1988, label:"1990", subs:2}
 };
+/* Eras marked paid:true need the Career Pass (Store). 2026, 2006 and 1990 stay free. */
+function careerPaidEras(){ return Object.keys(CAREER_ERAS).filter(function(k){ return CAREER_ERAS[k].paid; }).map(Number); }
+function careerEraLocked(era){ var e = CAREER_ERAS[era]; return !!(e && e.paid && !iapHas("career_pass")); }
 function careerEraNow(){ return career ? (career.era || 0) : (state.careerEra || 0); }
 function careerEraInfo(era){ return CAREER_ERAS[era==null ? careerEraNow() : era] || CAREER_ERAS[0]; }
 /* a classic world (2006 or 1990) rather than today's */
@@ -7459,6 +7488,13 @@ function careerBindSearch(app){
 }
 
 /* New career, step one: today's world or the 2006-07 classic world. */
+function careerPassCardsHTML(){
+  var paid = careerPaidEras().sort(function(a, b){ return a-b; }), own = iapHas("career_pass");
+  if(!paid.length) return '<button class="car-era-card locked" data-action="go-store"><span class="ce-year">🔒 More eras</span><b>Career Pass</b><span class="section-note">More careers from 1990 to today are on the way, all in one Career Pass. See the Store.</span></button>';
+  return paid.map(function(y){ var e = CAREER_ERAS[y];
+    return '<button class="car-era-card'+(own ? '' : ' locked')+'" data-action="career-era" data-era="'+y+'"><span class="ce-year">'+(own ? '' : '🔒 ')+esc(e.year || e.label)+'</span><b>'+esc(e.label)+' career</b><span class="section-note">'+esc(e.blurb || '')+(own ? '' : ' Career Pass.')+'</span></button>';
+  }).join("");
+}
 function careerEraHTML(){
   var nSlots = careerIndex().slots.length;
   return '<div class="draft-head"><div class="draft-id"><h2>Career</h2><span class="formation-tag">Start a new career</span></div>'+
@@ -7467,6 +7503,7 @@ function careerEraHTML(){
       '<button class="car-era-card" data-action="career-era" data-era="0"><span class="ce-year">2026-27</span><b>This season</b><span class="section-note">Today\'s players and clubs in 50 countries, plus 39 wonderkids in youth academies.</span></button>'+
       '<button class="car-era-card classic" data-action="career-era" data-era="2006"><span class="ce-year">2006-07</span><b>2006 career</b><span class="section-note">Every country, club and squad as it was in 2006. The wonderkids are the young players of 2006 who went on to become great, from age 14, and they cost only €5K to €15K.</span></button>'+
       '<button class="car-era-card retro" data-action="career-era" data-era="1990"><span class="ce-year">1989-90</span><b>1990 career</b><span class="section-note">Maradona\'s Napoli, Van Basten\'s Milan, West Germany, the Soviet Union and Yugoslavia. The wonderkids are the young players of 1989 who went on to become great (Zidane, Figo, Del Piero, Giggs, Beckham…), from age 14, and they cost only €5K to €15K.</span></button>'+
+      careerPassCardsHTML()+
     '</div></div>';
 }
 /* Setup: country → division → group → club. */
@@ -7575,10 +7612,10 @@ function careerOverviewHTML(){
       main = '<div class="card mcard car-next"><h3>Matchday '+(career.round+1)+' · '+(fx.home ? 'home' : 'away')+'</h3>'+
         '<div class="car-vs"><span>'+careerCrestId(career.club, 40)+'<b>'+esc(you.name)+'</b><small class="num">'+you.ovr+' OVR</small></span><em>vs</em>'+
         '<span>'+careerCrestId(oid, 40)+'<b>'+esc(opp.name)+'</b><small class="num">'+opp.ovr+' OVR</small></span></div>'+
-        '<div class="ucl-actions">'+careerSimBtn('btn btn-primary', '▶ Play match', 'career-play')+careerSimBtn('btn', '⏩ Quick sim')+'</div>'+pay+'</div>';
+        '<div class="ucl-actions">'+careerSimBtn('btn btn-primary', '▶ Play match', 'career-play')+careerSimBtn('btn', '⏩ Quick sim')+careerSkipBtn()+'</div>'+pay+'</div>';
     } else {
       main = '<div class="card mcard car-next"><h3>Matchday '+(career.round+1)+' · rest week</h3><p class="section-note">No match for your club this week.</p>'+
-        '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-sim">⏩ Play the matchday</button>'+simAll+'</div></div>';
+        '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-sim">⏩ Play the matchday</button>'+simAll+careerSkipBtn()+'</div></div>';
     }
   }
   if(career.coachNews && !career.coachEvent) main = '<div class="car-hint">📋 '+esc(career.coachNews)+'</div>'+main;
@@ -8052,7 +8089,7 @@ function careerBankHTML(){
     return '<button class="car-pack'+(ok ? '' : ' off')+'" data-action="career-bank" data-n="'+p[0]+'"'+(ok ? '' : ' disabled')+'><span class="cp-money">'+fmtMoney(p[1])+'</span><span class="cp-cost">'+fmtCM(p[0])+'</span></button>';
   }).join("")+'</div>';
   return '<div class="card mcard"><h3>CM Bank: exchange CM Coins for club money</h3>'+
-    '<p class="section-note">You have '+fmtCM(careerCM())+' CM Coins (shared by all your careers) and '+moneyHTML(career.money)+'. Pick a pack: the bigger ones give you more money per coin.</p>'+packs+'</div>'+
+    '<p class="section-note">You have '+fmtCM(careerCM())+' CM Coins (shared by all your careers) and '+moneyHTML(career.money)+'. Pick a pack: the bigger ones give you more money per coin.</p>'+packs+'<div class="ucl-actions"><button class="btn btn-primary" data-action="go-store">🛒 Get more CM Coins</button></div></div>'+
     '<div class="card mcard"><h3>Trophies</h3><p class="section-note">Every league title is worth '+fmtCM(CAREER_LEAGUE_CM)+', the Champions League '+fmtCM(CAREER_CUP_CM.ucl)+'. You only earn CM Coins the first time you win each trophy, in any of your careers.</p>'+careerTrophyGridHTML()+'</div>';
 }
 /* Every division of your country: who's in it, and last season's champions. */
@@ -8112,6 +8149,199 @@ function careerHistoryHTML(){
   return '<div class="card mcard"><h3>Trophy cabinet</h3>'+trophies+'</div><div class="card mcard"><h3>Seasons</h3>'+seasons+'</div>';
 }
 
+/* ---------- Store: real-money purchases ----------
+   RevenueCat runs the purchases: Apple's in-app purchases in the iPhone app and
+   Stripe on the website, both tied to the player's Football XI account (their
+   Supabase user id), so anything bought on one works on the other.
+   Turned on by the two public RevenueCat keys in config.js; until they are there
+   the Store shows its prices with "Coming soon". */
+var IAP_ITEMS = {
+  career_pass:{id:"fxi_career_pass", ent:"career_pass", icon:"🗓️", name:"Career Pass", price:"£9.99",
+    desc:"Every new career era from 1990 to today. The 2026, 2006 and 1990 careers stay free for everyone."},
+  no_ads:{id:"fxi_no_ads", ent:"no_ads", icon:"🚫", name:"No ads", price:"£5.99",
+    desc:"Turns off every ad in Football XI for good, on the website and in the app."},
+  skip_season:{id:"fxi_skip_season", ent:"skip_season", icon:"⏭️", name:"Skip season", price:"£6.99",
+    desc:"A Skip to end of season button in every career: all your matches are played for you in a few seconds. Buy once, use it every season."}
+};
+var IAP_COINS = [[50,"fxi_cm_50","£0.79"],[175,"fxi_cm_175","£1.99"],[300,"fxi_cm_300","£2.99"],[500,"fxi_cm_500","£3.99"],
+  [1000,"fxi_cm_1000","£6.99"],[2500,"fxi_cm_2500","£15.99"],[8000,"fxi_cm_8000","£40.99"]];
+var IAP_ENT_KEY = "fxi_ent_v1", IAP_CREDIT_KEY = "eleven_iap_credited";
+var iap = {state:"", err:"", busy:"", pk:{}, price:{}, ent:null, sdk:null};
+function iapIsApp(){ return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); }
+function iapKey(){ var c = window.FXI_CONFIG || {}; return iapIsApp() ? (c.revenuecatIosKey || "") : (c.revenuecatWebKey || ""); }
+function iapOn(){ return !!(iapKey() && online.user); }
+function iapUid(){ return online.user ? online.user.id : ""; }
+/* What this account owns, as last confirmed by RevenueCat (kept on this device
+   so No ads works from the first second; RevenueCat stays the real record). */
+function iapEnt(){
+  if(iap.ent && iap.ent.uid===iapUid()) return iap.ent.e;
+  var c = lsGet(IAP_ENT_KEY);
+  return c && c.uid===iapUid() ? c.e : {};
+}
+function iapHas(k){ return !!iapEnt()[IAP_ITEMS[k].ent]; }
+function iapPrice(id, fallback){ return iap.price[id] || fallback; }
+function iapCoinsFor(id){ for(var i=0; i<IAP_COINS.length; i++) if(IAP_COINS[i][1]===id) return IAP_COINS[i][0]; return 0; }
+function iapAdsOff(on){
+  try{ if(on) localStorage.setItem("fxi_noads", "1"); else localStorage.removeItem("fxi_noads"); }catch(e){}
+  document.body.classList.toggle("noads", !!on);
+  if(on) (window.adsbygoogle = window.adsbygoogle || []).pauseAdRequests = 1;
+}
+/* Every purchase result comes through here: unlocks, and CM Coins for any coin
+   pack not yet paid out (each store transaction is paid out once, and the list
+   is saved with the account so a new phone doesn't pay it again). */
+function iapApply(ci){
+  if(!ci) return;
+  var act = (ci.entitlements && ci.entitlements.active) || {}, e = {};
+  Object.keys(act).forEach(function(k){ e[k] = true; });
+  iap.ent = {uid:iapUid(), e:e};
+  lsSet(IAP_ENT_KEY, iap.ent);
+  iapAdsOff(!!e.no_ads);
+  var done = lsGet(IAP_CREDIT_KEY) || [], got = 0;
+  (ci.nonSubscriptionTransactions || []).forEach(function(t){
+    var n = iapCoinsFor(t.productIdentifier), tid = t.transactionIdentifier || t.storeTransactionId;
+    if(!n || !tid || done.indexOf(tid)!==-1) return;
+    done.push(tid); careerAddCM(n); got += n;
+  });
+  if(got){ lsSet(IAP_CREDIT_KEY, done); if(typeof pushSave==="function") pushSave(); iapFlash("+"+got.toLocaleString()+" CM Coins added. Thank you!"); }
+}
+function iapFlash(msg){
+  var d = document.createElement("div"); d.className = "iap-flash"; d.textContent = msg;
+  document.body.appendChild(d); setTimeout(function(){ d.remove(); }, 3600);
+}
+function iapLoadWebSdk(){
+  if(window.Purchases && window.Purchases.Purchases) return Promise.resolve(window.Purchases.Purchases);
+  return new Promise(function(ok, bad){
+    var s = document.createElement("script"); s.src = "vendor/purchases.umd.js?v=1.84.2";
+    s.onload = function(){ window.Purchases && window.Purchases.Purchases ? ok(window.Purchases.Purchases) : bad(new Error("sdk")); };
+    s.onerror = function(){ bad(new Error("sdk")); };
+    document.head.appendChild(s);
+  });
+}
+/* Connects to the store for this account and loads prices and what's owned. */
+function iapInit(){
+  if(!iapOn()) return Promise.resolve(false);
+  if(iap.state==="ready" && iap.uid===iapUid()) return Promise.resolve(true);
+  if(iap.loading) return iap.loading;
+  iap.state = "loading"; iap.err = "";
+  var uid = iapUid(), P;
+  var p = iapIsApp()
+    ? (function(){
+        P = Capacitor.Plugins.Purchases;
+        if(!P) return Promise.reject(new Error("plugin"));
+        var go = iap.sdk ? P.logIn({appUserID:uid}) : P.configure({apiKey:iapKey(), appUserID:uid});
+        iap.sdk = P;
+        return go.then(function(){ return P.getOfferings(); }).then(function(o){
+          iapPackages(o, function(pk){ return pk.product.identifier; }, function(pk){ return pk.product.priceString; });
+          return P.getCustomerInfo();
+        }).then(function(r){ iapApply(r.customerInfo); });
+      })()
+    : iapLoadWebSdk().then(function(Purchases){
+        var inst = Purchases.isConfigured() ? Purchases.getSharedInstance() : Purchases.configure({apiKey:iapKey(), appUserId:uid});
+        iap.sdk = inst;
+        return (inst.getAppUserId && inst.getAppUserId()!==uid ? inst.changeUser(uid) : Promise.resolve()).then(function(){ return inst.getOfferings(); });
+      }).then(function(o){
+        iapPackages(o, function(pk){ return (pk.webBillingProduct || pk.rcBillingProduct || pk.product).identifier; },
+          function(pk){ var pr = pk.webBillingProduct || pk.rcBillingProduct || pk.product; return pr.currentPrice ? pr.currentPrice.formattedPrice : ""; });
+        return iap.sdk.getCustomerInfo();
+      }).then(iapApply);
+  iap.loading = p.then(function(){ iap.state = "ready"; iap.uid = uid; iap.loading = null; if(state.screen==="store") render(); return true; },
+    function(e){ iap.state = "error"; iap.err = "The store didn't load. Check your internet and try again."; iap.loading = null; if(state.screen==="store") render(); return false; });
+  return iap.loading;
+}
+function iapPackages(o, idOf, priceOf){
+  iap.pk = {}; iap.price = {};
+  var all = (o && o.all) || {};
+  Object.keys(all).forEach(function(k){
+    (all[k].availablePackages || []).forEach(function(pk){ var id = idOf(pk); if(id){ iap.pk[id] = pk; iap.price[id] = priceOf(pk) || iap.price[id]; } });
+  });
+}
+function iapBuy(id){
+  if(iap.busy) return;
+  if(!iapOn()){ iapFlash("The Store opens very soon!"); return; }
+  iapInit().then(function(ok){
+    var pk = iap.pk[id];
+    if(!ok || !pk){ iapFlash("This isn't on sale yet. Try again soon."); return; }
+    iap.busy = id; render();
+    var buy = iapIsApp() ? iap.sdk.purchasePackage({aPackage:pk}) : iap.sdk.purchase({rcPackage:pk});
+    return buy.then(function(r){
+      iap.busy = ""; iapApply(r.customerInfo);
+      if(!iapCoinsFor(id)) iapFlash("Unlocked. Thank you!");
+      try{ TRK.ev("purchase", {item:id}); }catch(_e){}
+      render();
+    }, function(e){
+      iap.busy = "";
+      var cancelled = e && (e.userCancelled || e.code==="1" || e.code===1 || e.errorCode===1 || /cancel/i.test(e.message || ""));
+      if(!cancelled) iapFlash("The purchase didn't go through. You haven't been charged.");
+      render();
+    });
+  });
+}
+function iapRestore(){
+  if(!iapOn() || iap.busy) return;
+  iap.busy = "restore"; render();
+  iapInit().then(function(ok){
+    if(!ok){ iap.busy = ""; render(); return; }
+    var r = iapIsApp() ? iap.sdk.restorePurchases().then(function(x){ return x.customerInfo; }) : iap.sdk.getCustomerInfo();
+    return r.then(function(ci){ iap.busy = ""; iapApply(ci); iapFlash("Your purchases are back."); render(); },
+      function(){ iap.busy = ""; iapFlash("Couldn't restore right now. Try again soon."); render(); });
+  });
+}
+function iapBtn(id, price, owned, soon){
+  if(owned) return '<div class="shop-owned">✓ Yours</div>';
+  if(soon) return '<button class="btn iap-soon" disabled>'+esc(price)+'<small>Coming soon</small></button>';
+  var busy = iap.busy===id;
+  return '<button class="btn btn-primary iap-buy" data-action="iap-buy" data-id="'+id+'"'+(iap.busy ? ' disabled' : '')+'>'+(busy ? 'Opening…' : esc(iapPrice(id, price)))+'</button>';
+}
+function renderStore(root){
+  var app = el('<div class="shell"></div>');
+  var on = iapOn();
+  if(on && !iap.state) iapInit();
+  var passSoon = !careerPaidEras().length;
+  var items = ["career_pass","skip_season","no_ads"].map(function(k){
+    var it = IAP_ITEMS[k], soon = !on || (k==="career_pass" && passSoon);
+    return '<div class="card mcard iap-item"><div class="iap-ic">'+it.icon+'</div><div class="iap-txt"><h3>'+esc(it.name)+'</h3><p class="section-note">'+esc(it.desc)+
+      (k==="career_pass" && passSoon ? ' <b>The first new eras are on the way.</b>' : '')+'</p></div>'+iapBtn(it.id, it.price, iapHas(k), soon)+'</div>';
+  }).join("");
+  var coins = '<div class="iap-coins">'+IAP_COINS.map(function(c){
+    return '<div class="iap-coin"><div class="iap-cn">'+fmtCM(c[0])+'</div><div class="section-note">CM Coins</div>'+iapBtn(c[1], c[2], false, !on)+'</div>';
+  }).join("")+'</div>';
+  app.innerHTML = topbarHTML()+
+    '<div class="draft-head"><div class="draft-id"><h2>🛒 Store</h2></div></div>'+
+    '<div class="ucl-intro"><p>Everything here is optional: the whole game is free to play. Purchases are saved to your account, so they work on the website and in the iPhone app.</p></div>'+
+    (iap.state==="loading" ? '<p class="section-note">Loading prices…</p>' : '')+
+    (iap.state==="error" ? '<p class="section-note ferr">'+esc(iap.err)+' <button class="btn" data-action="iap-retry">Try again</button></p>' : '')+
+    items+
+    '<div class="card mcard"><h3>CM Coins</h3><p class="section-note">You have '+fmtCM(careerCM())+'. CM Coins are shared by all your careers: swap them for club money in the CM Bank.</p>'+coins+'</div>'+
+    '<div class="mres-actions">'+(on ? '<button class="btn" data-action="iap-restore"'+(iap.busy ? ' disabled' : '')+'>'+(iap.busy==="restore" ? 'Restoring…' : 'Restore purchases')+'</button>' : '')+
+      '<button class="btn" data-action="go-home">🏠 Home</button></div>'+
+    '<p class="section-note">'+(iapIsApp() ? 'Payment is taken by your Apple account.' : 'Payment is taken securely by Stripe. Football XI never sees your card.')+' Ask a parent before you buy anything.</p>'+
+    siteFooterHTML();
+  root.appendChild(app);
+}
+/* ---------- Skip season (Store) ---------- */
+function careerSkipBtn(){
+  if(!career || career.seasonOver) return '';
+  return '<button class="btn btn-skip" data-action="career-skip">⏭️ Skip to end of season'+(iapHas("skip_season") ? '' : ' 🔒')+'</button>';
+}
+function careerSkipSeason(){
+  if(!career || career.seasonOver || state.careerSkipping) return;
+  state.careerSkipping = true;
+  var ov = document.createElement("div"); ov.className = "car-skipping"; ov.textContent = "⏭️ Skipping the season…"; document.body.appendChild(ov);
+  function stop(){ state.careerSkipping = false; ov.remove(); }
+  (function step(){
+    if(!career || !state.careerSkipping){ stop(); return; }
+    for(var n=0; n<6 && !career.seasonOver && !career.coachEvent; n++){
+      var ev = careerNextEvent();
+      if(ev && !careerSquadsReady(careerRefParts(ev.opp).ci)){ setTimeout(step, 150); return; }
+      careerStep();
+    }
+    if(!career.seasonOver && !career.coachEvent){ setTimeout(step, 0); return; }
+    stop(); career.simUntil = 0; state.careerTab = "overview";
+    saveCareer(); render(); window.scrollTo(0, 0);
+    if(career.coachEvent) iapFlash("Skip paused: your coach needs an answer. Answer him, then tap Skip again.");
+  })();
+}
+
 function render(){
   var _t0 = performance.now();
   try{ renderInner(); } finally { trkRender(_lastTrackedScreen, performance.now()-_t0); }
@@ -8130,6 +8360,7 @@ function renderInner(){
   else if(state.screen==="mysquad") renderMySquad(root);
   else if(state.screen==="ucl") renderUCL(root);
   else if(state.screen==="shop") renderShop(root);
+  else if(state.screen==="store") renderStore(root);
   else if(state.screen==="career") renderCareer(root);
   else if(state.screen==="match") renderMatch(root);
   else if(state.screen==="record") renderRecord(root);
@@ -8221,6 +8452,13 @@ document.getElementById("app").addEventListener("click", function(e){
     case "squad-cancel-pick": state.squadPickingSlotIdx=null; render(); break;
     case "reset-collection": resetCollection(); break;
     case "go-shop": state.screen="shop"; render(); break;
+    case "go-store": state.screen="store"; render(); window.scrollTo(0, 0); break;
+    case "iap-buy": iapBuy(t.getAttribute("data-id")); break;
+    case "iap-restore": iapRestore(); break;
+    case "iap-retry": iap.state = ""; render(); break;
+    case "career-skip":
+      if(!iapHas("skip_season")){ state.screen = "store"; render(); window.scrollTo(0, 0); break; }
+      askConfirm("Skip to the end of the season? All your remaining matches and cup ties are played for you.", careerSkipSeason); break;
     case "go-career": career = loadCareer(); state.careerMenu = false; state.careerNew = false; state.screen="career"; render(); break;
     case "career-open": careerOpen(t.getAttribute("data-id")); break;
     case "career-cev": careerCoachEventChoose(t.getAttribute("data-c")); break;
@@ -8228,7 +8466,8 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-delete": careerDelete(t.getAttribute("data-id")); break;
     case "career-new": if(careerIndex().slots.length<CAREER_SLOTS){ career = null; state.careerNew = true; state.careerMenu = false; state.careerPick = null; state.careerEra = null; state.careerEraPicked = false; _careerMarket = null; _careerTeamCache = {}; render(); } break;
     case "career-era-back": state.careerEraPicked = false; state.careerPick = null; render(); break;
-    case "career-era": state.careerEra = +t.getAttribute("data-era") || 0; state.careerEraPicked = true; state.careerPick = null; state.careerClubQuery = ""; _careerMarket = null; _careerTeamCache = {}; render(); break;
+    case "career-era": if(careerEraLocked(+t.getAttribute("data-era") || 0)){ state.screen = "store"; render(); window.scrollTo(0, 0); break; }
+      state.careerEra = +t.getAttribute("data-era") || 0; state.careerEraPicked = true; state.careerPick = null; state.careerClubQuery = ""; _careerMarket = null; _careerTeamCache = {}; render(); break;
     case "career-menu": career = null; state.careerMenu = true; state.careerNew = false; render(); break;
     case "career-home": state.screen="career"; state.careerTab="overview"; render(); break;
     case "career-pick":
