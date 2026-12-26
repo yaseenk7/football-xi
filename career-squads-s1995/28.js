@@ -1,0 +1,1 @@
+window.FXI_SQ1995=window.FXI_SQ1995||{};FXI_SQ1995[28]={"0":[["Peter Kennedy","🇬🇧","D",0,0,1973],["Iain Ferguson","🇬🇧","F",0,0,1962]],"5":[["Martin Hayes","🇬🇧","M",0,0,1966]],"7":[["Paul Gray","🇬🇧","F",0,0,1970]]};

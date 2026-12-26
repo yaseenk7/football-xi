@@ -1,0 +1,1 @@
+window.FXI_SQ1995=window.FXI_SQ1995||{};FXI_SQ1995[16]={"1":[["Grzegorz Szamotulski","🇵🇱","G",0,0,1976,71]],"6":[["Waldemar Kryger","🇵🇱","D",0,0,1968,71],["Jacek Dembiński","🇵🇱","F",0,0,1969,71],["Piotr Reiss","🇵🇱","F",0,0,1972,71]],"8":[["Jerzy Dudek","🇵🇱","G",0,70,1973]],"10":[["Sławomir Wojciechowski","🇵🇱","M",0,0,1973,71]],"11":[["Tomasz Hajto","🇵🇱","D",0,0,1972,71]]};
