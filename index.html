@@ -8007,10 +8007,34 @@ function renderInner(){
 }
 
 careerDragInit();
+/* Leaving a screen whose work isn't saved: ask first. Returns the question,
+   or "" when it's safe to leave. */
+var _leaveOk = false;
+function unsavedLeaveMessage(){
+  if(state.screen==="draft" && state.draftedCount>0) return "Leave your draft? Your picks so far won't be saved.";
+  if(state.screen==="complete" && state.draftRanked && !state.draftUsed) return "Leave this XI? You haven't played your ranked match with it yet, and it won't be saved.";
+  if(state.screen==="match" && mv && mv.playing) return "Leave this match? It's still being played and the result won't count.";
+  return "";
+}
+function isLeaveAction(action, t){
+  if((action==="go-match" || action==="enter-ucl") && t.getAttribute("data-source")==="draft") return false; // uses this XI: not leaving it
+  return action==="change-name" || action==="enter-ucl" || /^go-/.test(action);
+}
+window.addEventListener("beforeunload", function(e){
+  if(unsavedLeaveMessage()){ e.preventDefault(); e.returnValue = ""; }
+});
 document.getElementById("app").addEventListener("click", function(e){
   var t = e.target.closest("[data-action]");
   if(!t) return;
   var action = t.getAttribute("data-action");
+  if(!_leaveOk && isLeaveAction(action, t)){
+    var leaveMsg = unsavedLeaveMessage();
+    if(leaveMsg){
+      e.preventDefault();
+      askConfirm(leaveMsg, function(){ _leaveOk = true; try{ t.click(); } finally { _leaveOk = false; } });
+      return;
+    }
+  }
   switch(action){
     case "formation": selectFormation(t.getAttribute("data-key")); break;
     case "pool": selectPool(t.getAttribute("data-key")); break;
