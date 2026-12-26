@@ -1,0 +1,1 @@
+window.FXI_SQ1990=window.FXI_SQ1990||{};FXI_SQ1990[37]={"4":[["Jorginho Putinatti","🇯🇵","M",0,0,1959,61]],"6":[["Naoto Otake","🇯🇵","D",0,0,1968,61]],"7":[["Mitsunori Yoshida","🇯🇵","M",0,0,1962,61],["Masashi Nakayama","🇯🇵","F",0,65,1967]]};
