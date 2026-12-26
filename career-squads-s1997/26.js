@@ -1,0 +1,1 @@
+window.FXI_SQ1997=window.FXI_SQ1997||{};FXI_SQ1997[26]={"0":[["Tommy Gaynor","🇮🇪","F",0,0,1963,74]],"5":[["Iain Ferguson","🇮🇪","F",0,0,1962,74]],"8":[["Owen Morrison","🇮🇪","F",0,0,1981,74],["Mike Small","🇮🇪","F",0,0,1962,74]],"9":[["Seamus Kelly","🇮🇪","G",0,0,1974,74]],"10":[["Michael Reddy","🇮🇪","F",0,0,1980,74]],"17":[["Ian Butterworth","🇮🇪","D",0,0,1964,74]]};

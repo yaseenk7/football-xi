@@ -1,0 +1,1 @@
+window.FXI_SQ1997=window.FXI_SQ1997||{};FXI_SQ1997[32]={"1":[["Igor Shkvyrin","🇺🇿","F",0,0,1963]],"2":[["Najwan Ghrayib","🇮🇱","D",0,0,1974,70]],"4":[["Walid Badir","🇮🇱","M",0,0,1974,70]],"14":[["Yossi Benayoun","🇮🇱","M",0,0,1980,70]]};

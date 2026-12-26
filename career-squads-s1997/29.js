@@ -1,0 +1,1 @@
+window.FXI_SQ1997=window.FXI_SQ1997||{};FXI_SQ1997[29]={"0":[["Marlon Harewood","🇫🇮","F",0,0,1979]],"3":[["Mikael Forssell","🇫🇮","F",0,0,1981]],"5":[["Peter Enckelman","🇫🇮","G",0,0,1977]],"7":[["Zeddy Saileti","🇿🇲","F",0,0,1969]]};

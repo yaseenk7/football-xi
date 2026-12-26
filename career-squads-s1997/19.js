@@ -1,0 +1,1 @@
+window.FXI_SQ1997=window.FXI_SQ1997||{};FXI_SQ1997[19]={"1":[["Perica Ognjenović","🇷🇸","F",0,0,1977,78],["Zoran Jovičić","🇷🇸","F",0,0,1973,78],["Zoran Njeguš","🇷🇸","D",0,0,1973,78],["Bratislav Živković","🇷🇸","D",0,0,1970,78]],"2":[["Ivica Kralj","🇷🇸","G",0,0,1973,78],["Mladen Krstajić","🇷🇸","D",0,66,1974]],"3":[["Vidak Bratić","🇷🇸","D",0,0,1976,78]]};

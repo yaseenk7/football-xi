@@ -1,0 +1,1 @@
+window.FXI_SQ1997=window.FXI_SQ1997||{};FXI_SQ1997[46]={"0":[["Radhi Shenaishil","🇮🇶","D",0,0,1969]],"3":[["Osama Hussain","🇰🇼","D",0,0,1970],["Abdullah Wabran","🇰🇼","M",0,0,1971],["Sami Al-Lanqawi","🇰🇼","D",0,0,1972]],"6":[["Samir Kadhim","🇮🇶","D",0,0,1969],["Laith Hussein","🇮🇶","F",0,0,1968]],"7":[["Tenant Chilumba","🇿🇲","M",0,0,1972],["Harrison Chongo","🇿🇲","D",0,0,1969]]};

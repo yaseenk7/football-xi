@@ -1,0 +1,1 @@
+window.FXI_SQ1997=window.FXI_SQ1997||{};FXI_SQ1997[23]={"0":[["Andriy Shevchenko","🇺🇦","F",0,84,1976],["Serhiy Rebrov","🇺🇦","F",0,81,1974],["Valentin Belkevich","🇧🇾","M",0,76,1973],["Oleksandr Shovkovskyi","🇺🇦","G",0,77,1975],["Vladyslav Vashchuk","🇺🇦","D",0,75,1975],["Andriy Husin","🇺🇦","M",0,75,1972]],"4":[["Yordan Petkov","🇺🇦","D",0,0,1976,75]]};
