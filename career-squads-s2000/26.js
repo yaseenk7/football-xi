@@ -1,0 +1,1 @@
+window.FXI_SQ2000=window.FXI_SQ2000||{};FXI_SQ2000[26]={"0":[["Avery John","🇹🇹","D",0,0,1975]],"4":[["Seamus Kelly","🇮🇪","G",0,0,1974,74]],"10":[["Neil Fitzhenry","🇮🇪","D",0,0,1978,74]],"11":[["Carlos Rocha","🇮🇪","F",0,0,1974,74],["Paul McAreavey","🇮🇪","M",0,0,1980,74]]};

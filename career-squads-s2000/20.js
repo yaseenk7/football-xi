@@ -1,0 +1,1 @@
+window.FXI_SQ2000=window.FXI_SQ2000||{};FXI_SQ2000[20]={"0":[["Zoran Pavlovič","🇸🇮","M",0,0,1976,72],["Tomislav Butina","🇭🇷","G",0,0,1974,79]],"2":[["Stipe Pletikosa","🇭🇷","G",0,0,1979,79]],"3":[["Ivica Olić","🇭🇷","F",0,0,1979,79],["Vladimir Vasilj","🇭🇷","G",0,0,1975,79]],"14":[["Eduardo","🇭🇷","F",0,0,1983,79],["Eduardo da Silva","🇭🇷","F",0,63,1983]]};

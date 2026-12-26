@@ -1,0 +1,1 @@
+window.FXI_SQ2000=window.FXI_SQ2000||{};FXI_SQ2000[44]={"2":[["James Debbah","🇱🇷","F",0,0,1969]],"3":[["Seydou Traoré","🇧🇫","M",0,0,1970],["Rachid Benmahmoud","🇲🇦","M",0,0,1971],["Abdul Kader Keïta","🇨🇮","M",0,0,1981]],"6":[["Khodadad Azizi","🇮🇷","F",0,0,1971]],"9":[["David Nakhid","🇹🇹","M",0,0,1964]],"11":[["Hossam Ghaly","🇦🇪","M",0,62,1981]]};
