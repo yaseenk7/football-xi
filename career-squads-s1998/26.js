@@ -1,0 +1,1 @@
+window.FXI_SQ1998=window.FXI_SQ1998||{};FXI_SQ1998[26]={"0":[["Keith Doyle","🇮🇪","D",0,0,1979,74]],"2":[["Richie Baker","🇮🇪","M",0,0,1980,74]],"16":[["Michael Reddy","🇮🇪","F",0,0,1980,74],["Tommy Gaynor","🇮🇪","F",0,0,1963,74]]};

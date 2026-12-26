@@ -1,0 +1,1 @@
+window.FXI_SQ1998=window.FXI_SQ1998||{};FXI_SQ1998[16]={"2":[["Grzegorz Szamotulski","🇵🇱","G",0,0,1976,72]],"3":[["Sekou Oumar Dramé","🇬🇳","D",0,0,1973]],"8":[["Jacek Chańko","🇵🇱","D",0,0,1974,72]],"10":[["Eddy Dombraye","🇵🇱","F",0,0,1979,72]]};
