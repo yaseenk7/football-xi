@@ -54,6 +54,10 @@ def build():
             shutil.copytree(src, dst)
         else:
             shutil.copy2(src, dst)
+    # the website's Stripe store code: the app buys through Apple instead
+    for junk in ["purchases.umd.js", "purchases-LICENSE"]:
+        if os.path.exists(os.path.join(WWW, "vendor", junk)):
+            os.remove(os.path.join(WWW, "vendor", junk))
     for name in ["index.html", "about.html", "privacy.html"]:
         p = os.path.join(WWW, name)
         text = clean_html(open(p, encoding="utf-8").read(), name)
@@ -79,6 +83,28 @@ def vendor():
         shutil.rmtree(link)
     shutil.copytree(src, link, ignore=shutil.ignore_patterns("*.podspec", "scripts", "package.json"))
     print("Capacitor iOS code copied into", link)
+    # the RevenueCat purchases plugin (Store): copy it next to Capacitor too, point
+    # it at that copy, and drop its test target (its tests aren't shipped on npm)
+    spm = os.path.join(HERE, "ios", "App", "CapApp-SPM")
+    rc_src = os.path.join(HERE, "node_modules", "@revenuecat", "purchases-capacitor")
+    rc_dst = os.path.join(spm, "symlinks", "revenuecat-purchases-capacitor")
+    if os.path.isdir(rc_src):
+        if os.path.islink(rc_dst) or os.path.isfile(rc_dst):
+            os.remove(rc_dst)
+        elif os.path.isdir(rc_dst):
+            shutil.rmtree(rc_dst)
+        os.makedirs(rc_dst)
+        shutil.copytree(os.path.join(rc_src, "ios"), os.path.join(rc_dst, "ios"))
+        shutil.copy2(os.path.join(rc_src, "LICENSE"), rc_dst)
+        pkg = open(os.path.join(rc_src, "Package.swift"), encoding="utf-8").read()
+        pkg = must_sub(r'path: "[^"]*symlinks/capacitor-ios"', 'path: "../capacitor-ios"', pkg, "plugin Package.swift", 1)
+        pkg = must_sub(r",\s*\.testTarget\(.*?path: \"ios/Tests/[^\"]*\"\)", "", pkg, "plugin Package.swift", 1)
+        open(os.path.join(rc_dst, "Package.swift"), "w", encoding="utf-8").write(pkg)
+        app_pkg = os.path.join(spm, "Package.swift")
+        text = open(app_pkg, encoding="utf-8").read()
+        text = must_sub(r'path: "[^"]*node_modules/@revenuecat/purchases-capacitor"', 'path: "symlinks/revenuecat-purchases-capacitor"', text, "Package.swift", 1)
+        open(app_pkg, "w", encoding="utf-8").write(text)
+        print("RevenueCat plugin copied into", rc_dst)
 
 
 if __name__ == "__main__":

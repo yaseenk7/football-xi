@@ -1,4 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset=utf8><title>Football XI</title><meta name=viewport content="width=device-width,initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}</style>
+<script>try{if(localStorage.getItem("fxi_noads")==="1")(window.adsbygoogle=window.adsbygoogle||[]).pauseAdRequests=1;}catch(e){}</script>
 <style id="fxi-app">body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}#fxi-toast .toast{bottom:calc(18px + env(safe-area-inset-bottom));}</style></head><body>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -527,6 +528,8 @@
   .sv-target{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px dashed #ff4d4d;border-radius:50%;animation:svpulse .6s ease-in-out infinite alternate;}
   @keyframes svpulse{from{transform:scale(.85);}to{transform:scale(1.1);}}
   .car-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 16px;}
+  .car-tabs-busy{cursor:progress;}
+  .car-tabs-busy .formation-chip.active{opacity:.75;}
   .car-list{list-style:none;margin:8px 0 0;padding:0;}
   .car-list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);}
   .car-list li:last-child{border-bottom:none;}
@@ -602,6 +605,7 @@
   .neg-msg.you{background:rgba(46,160,67,.16);align-self:flex-end;border-bottom-right-radius:3px;}
   .neg-form{display:flex;gap:8px;margin-bottom:6px;} .neg-form .text-field{flex:1;}
   .car-eras{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:8px;}
+  .car-era-card.locked{background:repeating-linear-gradient(135deg,rgba(242,179,61,.10) 0 12px,transparent 12px 24px),var(--card,#fff);border:2px dashed #d99a1f;}
   .car-era-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px;border-radius:14px;border:1px solid var(--line, #ddd);background:var(--card, #fff);cursor:pointer;font:inherit;color:inherit;}
   .car-era-card:hover{border-color:#2f7d4f;}
   .car-era-card b{font-size:18px;}
@@ -687,7 +691,10 @@
   .rkd.pos{color:#2f8f4e;}
   .rkd.neg{color:#c8463a;}
   .fcode{width:100%;font-family:ui-monospace,Menlo,monospace;font-size:12px;resize:vertical;word-break:break-all;margin:8px 0;}
-  .ferr{color:var(--danger);min-height:1em;}
+  .ferr{color:var(--danger);min-height:1em;font-weight:600;font-size:14px;}
+  .ferr-flash{animation:ferr-flash .5s ease;}
+  @keyframes ferr-flash{0%{opacity:0;transform:translateX(-6px);}40%{opacity:1;transform:translateX(5px);}100%{transform:none;}}
+  .text-field.field-bad,.text-field.field-bad:focus{border-color:var(--danger) !important;outline:2px solid var(--danger);outline-offset:0;box-shadow:0 0 0 3px rgba(214,48,49,.18);}
 
   /* ---------- Match Day record ---------- */
   .ranked-rules{display:flex;flex-wrap:wrap;gap:8px;}
@@ -737,6 +744,37 @@
   .mpitch{position:relative;background:#1d5a32;border-radius:0 0 var(--radius) var(--radius);overflow:hidden;box-shadow:var(--shadow);}
   .mpitch canvas{display:block;width:100%;aspect-ratio:113/76;}
   .mover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(3,9,5,.35);}
+  .iap-item{display:flex;align-items:center;gap:14px;}
+  .iap-item .iap-ic{font-size:34px;flex:0 0 auto;}
+  .iap-item .iap-txt{flex:1 1 auto;min-width:0;}
+  .iap-item .iap-txt h3{margin:0 0 4px;}
+  .iap-item > .btn,.iap-item > .shop-owned{flex:0 0 auto;min-width:96px;}
+  .iap-coins{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:10px;}
+  .iap-coin{border:1px solid var(--line,#ddd);border-radius:12px;padding:12px;text-align:center;display:flex;flex-direction:column;gap:6px;}
+  .iap-coin .iap-cn{font-size:22px;font-weight:800;}
+  .iap-flash{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:95;background:#1d7a3a;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:90vw;text-align:center;}
+  .iap-soon{display:flex;flex-direction:column;align-items:center;line-height:1.2;}
+  .iap-soon small{font-size:11px;font-weight:600;opacity:.75;}
+  .btn-skip{background:#2b3a67;color:#fff;border-color:#1c2747;}
+  .car-skipping{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;font-weight:800;}
+  body.noads ins.adsbygoogle,body.noads .google-auto-placed,body.noads .adsbygoogle{display:none!important;}
+  @media (max-width:520px){ .iap-item{flex-wrap:wrap;} .iap-item > .btn,.iap-item > .shop-owned{width:100%;} }
+  .btn-sell{background:#f2b33d;color:#1d1400;border-color:#d99a1f;font-weight:700;}
+  .btn-sell:disabled{opacity:.5;}
+  .roles-card{margin-top:14px;}
+  .roles-list{list-style:none;margin:10px 0 0;padding:0;}
+  .roles-list li{padding:10px 0;border-top:1px solid var(--line, rgba(0,0,0,.08));}
+  .rl-top{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+  .rl-chips{display:flex;flex-wrap:wrap;gap:6px;}
+  .rl-chips .formation-chip{padding:6px 10px;font-size:12.5px;}
+  .rl-d{margin-top:4px;}
+  .sell-list{list-style:none;margin:10px 0 0;padding:0;}
+  .sell-list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line, rgba(0,0,0,.08));}
+  .sell-list .sl-r{flex:0 0 30px;font-size:18px;text-align:center;}
+  .sell-list .sl-n{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;}
+  .sell-list .sl-n b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .sell-list .btn-sell{flex:0 0 auto;padding:9px 12px;white-space:nowrap;}
+  .btn-huge,.mres-actions .btn-huge{display:block;width:100%;flex:1 1 100%;padding:18px 20px;font-size:18px;box-shadow:var(--shadow);}
   .mover .btn-primary{padding:16px 34px;font-size:18px;box-shadow:0 10px 30px rgba(0,0,0,.4);}
   .mcontrols{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 18px;margin-top:16px;}
   .mfield{display:flex;flex-direction:column;gap:6px;min-width:0;}
@@ -1594,52 +1632,52 @@ var CLUBS = [
     C("Mykhailo Mudryk","🇺🇦",["LW"],75,"Chelsea","CHE","#034694")
   ]},
   {club:"Manchester United", crest:"MUN", color:"#da020e", players:[
-    C("André Onana","🇨🇲",["GK"],81,"Manchester United","MUN","#da020e"),
+    C("André Onana","🇨🇲",["GK"],78,"Manchester United","MUN","#da020e"),
     C("Noussair Mazraoui","🇲🇦",["RB"],79,"Manchester United","MUN","#da020e"),
-    C("Lisandro Martínez","🇦🇷",["CB"],82,"Manchester United","MUN","#da020e"),
-    C("Matthijs de Ligt","🇳🇱",["CB"],83,"Manchester United","MUN","#da020e"),
-    C("Luke Shaw","🇬🇧",["LB"],80,"Manchester United","MUN","#da020e"),
-    C("Manuel Ugarte","🇺🇾",["CDM"],79,"Manchester United","MUN","#da020e"),
-    C("Casemiro","🇧🇷",["CDM","CM"],82,"Manchester United","MUN","#da020e"),
-    C("Bruno Fernandes","🇵🇹",["CAM","CM"],88,"Manchester United","MUN","#da020e"),
-    C("Kobbie Mainoo","🇬🇧",["CM","CAM"],81,"Manchester United","MUN","#da020e"),
-    C("Alejandro Garnacho","🇦🇷",["LW","RW"],80,"Manchester United","MUN","#da020e"),
-    C("Rasmus Højlund","🇩🇰",["ST"],78,"Manchester United","MUN","#da020e"),
-    C("Joshua Zirkzee","🇳🇱",["ST","CAM"],77,"Manchester United","MUN","#da020e"),
-    C("Amad Diallo","🇨🇮",["RW"],78,"Manchester United","MUN","#da020e"),
-    C("Diogo Dalot","🇵🇹",["RB","LB"],79,"Manchester United","MUN","#da020e"),
-    C("Harry Maguire","🇬🇧",["CB"],76,"Manchester United","MUN","#da020e")
+    C("Lisandro Martínez","🇦🇷",["CB"],80,"Manchester United","MUN","#da020e"),
+    C("Matthijs de Ligt","🇳🇱",["CB"],81,"Manchester United","MUN","#da020e"),
+    C("Luke Shaw","🇬🇧",["LB"],78,"Manchester United","MUN","#da020e"),
+    C("Manuel Ugarte","🇺🇾",["CDM"],77,"Manchester United","MUN","#da020e"),
+    C("Casemiro","🇧🇷",["CDM","CM"],80,"Manchester United","MUN","#da020e"),
+    C("Bruno Fernandes","🇵🇹",["CAM","CM"],85,"Manchester United","MUN","#da020e"),
+    C("Kobbie Mainoo","🇬🇧",["CM","CAM"],78,"Manchester United","MUN","#da020e"),
+    C("Alejandro Garnacho","🇦🇷",["LW","RW"],79,"Manchester United","MUN","#da020e"),
+    C("Rasmus Højlund","🇩🇰",["ST"],79,"Manchester United","MUN","#da020e"),
+    C("Joshua Zirkzee","🇳🇱",["ST","CAM"],75,"Manchester United","MUN","#da020e"),
+    C("Amad Diallo","🇨🇮",["RW"],80,"Manchester United","MUN","#da020e"),
+    C("Diogo Dalot","🇵🇹",["RB","LB"],78,"Manchester United","MUN","#da020e"),
+    C("Harry Maguire","🇬🇧",["CB"],77,"Manchester United","MUN","#da020e")
   ]},
   {club:"Tottenham Hotspur", crest:"THFC", color:"#132257", players:[
-    C("Guglielmo Vicario","🇮🇹",["GK"],82,"Tottenham Hotspur","THFC","#132257"),
-    C("Pedro Porro","🇪🇸",["RB"],82,"Tottenham Hotspur","THFC","#132257"),
+    C("Guglielmo Vicario","🇮🇹",["GK"],81,"Tottenham Hotspur","THFC","#132257"),
+    C("Pedro Porro","🇪🇸",["RB"],81,"Tottenham Hotspur","THFC","#132257"),
     C("Cristian Romero","🇦🇷",["CB"],85,"Tottenham Hotspur","THFC","#132257"),
-    C("Micky van de Ven","🇳🇱",["CB"],83,"Tottenham Hotspur","THFC","#132257"),
-    C("Destiny Udogie","🇮🇹",["LB"],80,"Tottenham Hotspur","THFC","#132257"),
-    C("Yves Bissouma","🇲🇱",["CDM"],79,"Tottenham Hotspur","THFC","#132257"),
-    C("Rodrigo Bentancur","🇺🇾",["CM","CDM"],81,"Tottenham Hotspur","THFC","#132257"),
-    C("James Maddison","🇬🇧",["CAM","CM"],84,"Tottenham Hotspur","THFC","#132257"),
-    C("Dejan Kulusevski","🇸🇪",["RW","CAM"],83,"Tottenham Hotspur","THFC","#132257"),
-    C("Son Heung-min","🇰🇷",["LW","ST"],85,"Tottenham Hotspur","THFC","#132257"),
-    C("Dominic Solanke","🇬🇧",["ST"],80,"Tottenham Hotspur","THFC","#132257"),
+    C("Micky van de Ven","🇳🇱",["CB"],84,"Tottenham Hotspur","THFC","#132257"),
+    C("Destiny Udogie","🇮🇹",["LB"],79,"Tottenham Hotspur","THFC","#132257"),
+    C("Yves Bissouma","🇲🇱",["CDM"],77,"Tottenham Hotspur","THFC","#132257"),
+    C("Rodrigo Bentancur","🇺🇾",["CM","CDM"],79,"Tottenham Hotspur","THFC","#132257"),
+    C("James Maddison","🇬🇧",["CAM","CM"],81,"Tottenham Hotspur","THFC","#132257"),
+    C("Dejan Kulusevski","🇸🇪",["RW","CAM"],80,"Tottenham Hotspur","THFC","#132257"),
+    C("Son Heung-min","🇰🇷",["LW","ST"],83,"Tottenham Hotspur","THFC","#132257"),
+    C("Dominic Solanke","🇬🇧",["ST"],78,"Tottenham Hotspur","THFC","#132257"),
     C("Brennan Johnson","🇬🇧",["RW","LW"],78,"Tottenham Hotspur","THFC","#132257"),
-    C("Archie Gray","🇬🇧",["CM","RB"],75,"Tottenham Hotspur","THFC","#132257"),
-    C("Richarlison","🇧🇷",["ST","LW"],77,"Tottenham Hotspur","THFC","#132257")
+    C("Archie Gray","🇬🇧",["CM","RB"],77,"Tottenham Hotspur","THFC","#132257"),
+    C("Richarlison","🇧🇷",["ST","LW"],76,"Tottenham Hotspur","THFC","#132257")
   ]},
   {club:"Newcastle United", crest:"NUFC", color:"#1b1b1b", players:[
-    C("Nick Pope","🇬🇧",["GK"],83,"Newcastle United","NUFC","#1b1b1b"),
-    C("Kieran Trippier","🇬🇧",["RB"],81,"Newcastle United","NUFC","#1b1b1b"),
-    C("Fabian Schär","🇨🇭",["CB"],80,"Newcastle United","NUFC","#1b1b1b"),
-    C("Sven Botman","🇳🇱",["CB"],81,"Newcastle United","NUFC","#1b1b1b"),
-    C("Dan Burn","🇬🇧",["LB","CB"],77,"Newcastle United","NUFC","#1b1b1b"),
+    C("Nick Pope","🇬🇧",["GK"],81,"Newcastle United","NUFC","#1b1b1b"),
+    C("Kieran Trippier","🇬🇧",["RB"],78,"Newcastle United","NUFC","#1b1b1b"),
+    C("Fabian Schär","🇨🇭",["CB"],79,"Newcastle United","NUFC","#1b1b1b"),
+    C("Sven Botman","🇳🇱",["CB"],80,"Newcastle United","NUFC","#1b1b1b"),
+    C("Dan Burn","🇬🇧",["LB","CB"],79,"Newcastle United","NUFC","#1b1b1b"),
     C("Bruno Guimarães","🇧🇷",["CDM","CM"],86,"Newcastle United","NUFC","#1b1b1b"),
-    C("Sandro Tonali","🇮🇹",["CM","CDM"],83,"Newcastle United","NUFC","#1b1b1b"),
-    C("Joelinton","🇧🇷",["CM","ST"],79,"Newcastle United","NUFC","#1b1b1b"),
+    C("Sandro Tonali","🇮🇹",["CM","CDM"],84,"Newcastle United","NUFC","#1b1b1b"),
+    C("Joelinton","🇧🇷",["CM","ST"],80,"Newcastle United","NUFC","#1b1b1b"),
     C("Anthony Gordon","🇬🇧",["LW","RW"],82,"Newcastle United","NUFC","#1b1b1b"),
     C("Alexander Isak","🇸🇪",["ST"],88,"Newcastle United","NUFC","#1b1b1b"),
-    C("Harvey Barnes","🇬🇧",["LW"],78,"Newcastle United","NUFC","#1b1b1b"),
-    C("Jacob Murphy","🇬🇧",["RW"],76,"Newcastle United","NUFC","#1b1b1b"),
-    C("Lewis Hall","🇬🇧",["LB"],76,"Newcastle United","NUFC","#1b1b1b")
+    C("Harvey Barnes","🇬🇧",["LW"],79,"Newcastle United","NUFC","#1b1b1b"),
+    C("Jacob Murphy","🇬🇧",["RW"],78,"Newcastle United","NUFC","#1b1b1b"),
+    C("Lewis Hall","🇬🇧",["LB"],80,"Newcastle United","NUFC","#1b1b1b")
   ]},
   {club:"Atlético Madrid", crest:"ATM", color:"#cb3524", players:[
     C("Jan Oblak","🇸🇮",["GK"],86,"Atlético Madrid","ATM","#cb3524"),
@@ -1658,12 +1696,12 @@ var CLUBS = [
   ]},
   {club:"Athletic Bilbao", crest:"ATH", color:"#ee2523", players:[
     C("Unai Simón","🇪🇸",["GK"],83,"Athletic Bilbao","ATH","#ee2523"),
-    C("Óscar de Marcos","🇪🇸",["RB"],77,"Athletic Bilbao","ATH","#ee2523"),
+    C("Óscar de Marcos","🇪🇸",["RB"],73,"Athletic Bilbao","ATH","#ee2523"),
     C("Dani Vivian","🇪🇸",["CB"],80,"Athletic Bilbao","ATH","#ee2523"),
     C("Aitor Paredes","🇪🇸",["CB"],73,"Athletic Bilbao","ATH","#ee2523"),
     C("Yuri Berchiche","🇪🇸",["LB"],76,"Athletic Bilbao","ATH","#ee2523"),
-    C("Mikel Vesga","🇪🇸",["CDM"],76,"Athletic Bilbao","ATH","#ee2523"),
-    C("Ander Herrera","🇪🇸",["CM"],78,"Athletic Bilbao","ATH","#ee2523"),
+    C("Mikel Vesga","🇪🇸",["CDM"],75,"Athletic Bilbao","ATH","#ee2523"),
+    C("Ander Herrera","🇪🇸",["CM"],74,"Athletic Bilbao","ATH","#ee2523"),
     C("Oihan Sancet","🇪🇸",["CAM","CM"],82,"Athletic Bilbao","ATH","#ee2523"),
     C("Nico Williams","🇪🇸",["LW","RW"],86,"Athletic Bilbao","ATH","#ee2523"),
     C("Iñaki Williams","🇬🇭",["ST","RW"],82,"Athletic Bilbao","ATH","#ee2523"),
@@ -1671,19 +1709,19 @@ var CLUBS = [
     C("Álex Berenguer","🇪🇸",["RW","LW"],77,"Athletic Bilbao","ATH","#ee2523")
   ]},
   {club:"Juventus", crest:"JUV", color:"#1a1a1a", players:[
-    C("Michele Di Gregorio","🇮🇹",["GK"],79,"Juventus","JUV","#1a1a1a"),
-    C("Pierre Kalulu","🇫🇷",["RB","CB"],78,"Juventus","JUV","#1a1a1a"),
-    C("Gleison Bremer","🇧🇷",["CB"],84,"Juventus","JUV","#1a1a1a"),
-    C("Federico Gatti","🇮🇹",["CB"],78,"Juventus","JUV","#1a1a1a"),
-    C("Andrea Cambiaso","🇮🇹",["LB","RB"],81,"Juventus","JUV","#1a1a1a"),
+    C("Michele Di Gregorio","🇮🇹",["GK"],80,"Juventus","JUV","#1a1a1a"),
+    C("Pierre Kalulu","🇫🇷",["RB","CB"],80,"Juventus","JUV","#1a1a1a"),
+    C("Gleison Bremer","🇧🇷",["CB"],83,"Juventus","JUV","#1a1a1a"),
+    C("Federico Gatti","🇮🇹",["CB"],77,"Juventus","JUV","#1a1a1a"),
+    C("Andrea Cambiaso","🇮🇹",["LB","RB"],80,"Juventus","JUV","#1a1a1a"),
     C("Manuel Locatelli","🇮🇹",["CDM","CM"],81,"Juventus","JUV","#1a1a1a"),
-    C("Teun Koopmeiners","🇳🇱",["CM","CAM"],83,"Juventus","JUV","#1a1a1a"),
-    C("Weston McKennie","🇺🇸",["CM","RM"],78,"Juventus","JUV","#1a1a1a"),
-    C("Kenan Yıldız","🇹🇷",["CAM","LW"],82,"Juventus","JUV","#1a1a1a"),
-    C("Dušan Vlahović","🇷🇸",["ST"],83,"Juventus","JUV","#1a1a1a"),
-    C("Francisco Conceição","🇵🇹",["RW"],78,"Juventus","JUV","#1a1a1a"),
-    C("Khéphren Thuram","🇫🇷",["CDM","CM"],79,"Juventus","JUV","#1a1a1a"),
-    C("Nicolás González","🇦🇷",["LW","RW"],78,"Juventus","JUV","#1a1a1a")
+    C("Teun Koopmeiners","🇳🇱",["CM","CAM"],79,"Juventus","JUV","#1a1a1a"),
+    C("Weston McKennie","🇺🇸",["CM","RM"],79,"Juventus","JUV","#1a1a1a"),
+    C("Kenan Yıldız","🇹🇷",["CAM","LW"],85,"Juventus","JUV","#1a1a1a"),
+    C("Dušan Vlahović","🇷🇸",["ST"],80,"Juventus","JUV","#1a1a1a"),
+    C("Francisco Conceição","🇵🇹",["RW"],80,"Juventus","JUV","#1a1a1a"),
+    C("Khéphren Thuram","🇫🇷",["CDM","CM"],80,"Juventus","JUV","#1a1a1a"),
+    C("Nicolás González","🇦🇷",["LW","RW"],77,"Juventus","JUV","#1a1a1a")
   ]},
   {club:"AC Milan", crest:"MIL", color:"#c8102e", players:[
     C("Mike Maignan","🇫🇷",["GK"],86,"AC Milan","MIL","#c8102e"),
@@ -1701,17 +1739,17 @@ var CLUBS = [
     C("Yunus Musah","🇺🇸",["CM","RB"],75,"AC Milan","MIL","#c8102e")
   ]},
   {club:"Napoli", crest:"NAP", color:"#12a0d7", players:[
-    C("Alex Meret","🇮🇹",["GK"],81,"Napoli","NAP","#12a0d7"),
-    C("Giovanni Di Lorenzo","🇮🇹",["RB"],84,"Napoli","NAP","#12a0d7"),
-    C("Amir Rrahmani","🇽🇰",["CB"],79,"Napoli","NAP","#12a0d7"),
-    C("Juan Jesus","🇧🇷",["CB"],76,"Napoli","NAP","#12a0d7"),
-    C("Mathías Olivera","🇺🇾",["LB"],78,"Napoli","NAP","#12a0d7"),
-    C("Stanislav Lobotka","🇸🇰",["CDM"],84,"Napoli","NAP","#12a0d7"),
-    C("Scott McTominay","🇬🇧",["CM","CDM"],85,"Napoli","NAP","#12a0d7"),
-    C("Billy Gilmour","🇬🇧",["CM"],77,"Napoli","NAP","#12a0d7"),
-    C("Matteo Politano","🇮🇹",["RW"],80,"Napoli","NAP","#12a0d7"),
-    C("David Neres","🇧🇷",["LW","RW"],81,"Napoli","NAP","#12a0d7"),
-    C("Romelu Lukaku","🇧🇪",["ST"],83,"Napoli","NAP","#12a0d7"),
+    C("Alex Meret","🇮🇹",["GK"],80,"Napoli","NAP","#12a0d7"),
+    C("Giovanni Di Lorenzo","🇮🇹",["RB"],82,"Napoli","NAP","#12a0d7"),
+    C("Amir Rrahmani","🇽🇰",["CB"],80,"Napoli","NAP","#12a0d7"),
+    C("Juan Jesus","🇧🇷",["CB"],74,"Napoli","NAP","#12a0d7"),
+    C("Mathías Olivera","🇺🇾",["LB"],79,"Napoli","NAP","#12a0d7"),
+    C("Stanislav Lobotka","🇸🇰",["CDM"],83,"Napoli","NAP","#12a0d7"),
+    C("Scott McTominay","🇬🇧",["CM","CDM"],86,"Napoli","NAP","#12a0d7"),
+    C("Billy Gilmour","🇬🇧",["CM"],78,"Napoli","NAP","#12a0d7"),
+    C("Matteo Politano","🇮🇹",["RW"],79,"Napoli","NAP","#12a0d7"),
+    C("David Neres","🇧🇷",["LW","RW"],80,"Napoli","NAP","#12a0d7"),
+    C("Romelu Lukaku","🇧🇪",["ST"],79,"Napoli","NAP","#12a0d7"),
     C("Khvicha Kvaratskhelia","🇬🇪",["LW","RW"],87,"Napoli","NAP","#12a0d7")
   ]},
   {club:"Borussia Dortmund", crest:"BVB", color:"#fde100", players:[
@@ -1749,7 +1787,7 @@ var CLUBS = [
     C("Vanderson","🇧🇷",["RB"],79,"AS Monaco","ASM","#c40233"),
     C("Thilo Kehrer","🇩🇪",["CB"],77,"AS Monaco","ASM","#c40233"),
     C("Mohammed Salisu","🇬🇭",["CB"],78,"AS Monaco","ASM","#c40233"),
-    C("Caio Henrique","🇧🇷",["LB"],80,"AS Monaco","ASM","#c40233"),
+    C("Caio Henrique","🇧🇷",["LB"],78,"AS Monaco","ASM","#c40233"),
     C("Denis Zakaria","🇨🇭",["CDM","CM"],79,"AS Monaco","ASM","#c40233"),
     C("Lamine Camara","🇸🇳",["CM","CDM"],78,"AS Monaco","ASM","#c40233"),
     C("Takumi Minamino","🇯🇵",["CAM","RW"],78,"AS Monaco","ASM","#c40233"),
@@ -1760,30 +1798,30 @@ var CLUBS = [
     C("George Ilenikhena","🇫🇷",["ST"],74,"AS Monaco","ASM","#c40233")
   ]},
   {club:"Porto", crest:"FCP", color:"#003876", players:[
-    C("Diogo Costa","🇵🇹",["GK"],85,"Porto","FCP","#003876"),
-    C("Pepe","🇵🇹",["CB"],78,"Porto","FCP","#003876"),
+    C("Diogo Costa","🇵🇹",["GK"],84,"Porto","FCP","#003876"),
+    C("Pepe","🇵🇹",["CB"],72,"Porto","FCP","#003876"),
     C("Zaidu Sanusi","🇳🇬",["LB"],76,"Porto","FCP","#003876"),
-    C("Francisco Moura","🇵🇹",["RB"],73,"Porto","FCP","#003876"),
-    C("Alan Varela","🇦🇷",["CDM"],79,"Porto","FCP","#003876"),
-    C("Pepê","🇧🇷",["RW","LW"],79,"Porto","FCP","#003876"),
-    C("Samu Aghehowa","🇪🇸",["ST"],79,"Porto","FCP","#003876"),
+    C("Francisco Moura","🇵🇹",["RB"],78,"Porto","FCP","#003876"),
+    C("Alan Varela","🇦🇷",["CDM"],80,"Porto","FCP","#003876"),
+    C("Pepê","🇧🇷",["RW","LW"],78,"Porto","FCP","#003876"),
+    C("Samu Aghehowa","🇪🇸",["ST"],81,"Porto","FCP","#003876"),
     C("Rodrigo Mora","🇵🇹",["CAM","RW"],77,"Porto","FCP","#003876"),
-    C("Víctor Froholdt","🇩🇰",["CDM"],74,"Porto","FCP","#003876"),
-    C("Wendell","🇧🇷",["LB"],76,"Porto","FCP","#003876")
+    C("Víctor Froholdt","🇩🇰",["CDM"],80,"Porto","FCP","#003876"),
+    C("Wendell","🇧🇷",["LB"],75,"Porto","FCP","#003876")
   ]},
   {club:"Ajax", crest:"AFC", color:"#d2122e", players:[
-    C("Remko Pasveer","🇳🇱",["GK"],76,"Ajax","AFC","#d2122e"),
+    C("Remko Pasveer","🇳🇱",["GK"],73,"Ajax","AFC","#d2122e"),
     C("Devyne Rensch","🇳🇱",["RB"],76,"Ajax","AFC","#d2122e"),
     C("Jorrel Hato","🇳🇱",["CB","LB"],80,"Ajax","AFC","#d2122e"),
-    C("Josip Šutalo","🇭🇷",["CB"],77,"Ajax","AFC","#d2122e"),
-    C("Youri Baas","🇳🇱",["CB"],74,"Ajax","AFC","#d2122e"),
+    C("Josip Šutalo","🇭🇷",["CB"],76,"Ajax","AFC","#d2122e"),
+    C("Youri Baas","🇳🇱",["CB"],77,"Ajax","AFC","#d2122e"),
     C("Kenneth Taylor","🇳🇱",["CM","CDM"],77,"Ajax","AFC","#d2122e"),
     C("Branco van den Boomen","🇳🇱",["CM"],75,"Ajax","AFC","#d2122e"),
-    C("Steven Berghuis","🇳🇱",["RW","CAM"],78,"Ajax","AFC","#d2122e"),
-    C("Brian Brobbey","🇳🇱",["ST"],79,"Ajax","AFC","#d2122e"),
-    C("Wout Weghorst","🇳🇱",["ST"],77,"Ajax","AFC","#d2122e"),
-    C("Bertrand Traoré","🇧🇫",["RW","LW"],76,"Ajax","AFC","#d2122e"),
-    C("Mika Godts","🇧🇪",["LW"],74,"Ajax","AFC","#d2122e")
+    C("Steven Berghuis","🇳🇱",["RW","CAM"],76,"Ajax","AFC","#d2122e"),
+    C("Brian Brobbey","🇳🇱",["ST"],76,"Ajax","AFC","#d2122e"),
+    C("Wout Weghorst","🇳🇱",["ST"],75,"Ajax","AFC","#d2122e"),
+    C("Bertrand Traoré","🇧🇫",["RW","LW"],75,"Ajax","AFC","#d2122e"),
+    C("Mika Godts","🇧🇪",["LW"],78,"Ajax","AFC","#d2122e")
   ]}
 ];
 
@@ -1793,35 +1831,35 @@ var CLUBS = [
    signings in, departures out). Each one replaces the older roster of the same
    club, and any player who has moved is taken out of his old club. */
 var CURRENT_CLUBS = [
-  {club:"Arsenal", crest:"ARS", color:"#ef0107", league:"Premier League", aka:["Arsenal"], players:[["David Raya","🇪🇸",["GK"],88],["Kepa Arrizabalaga","🇪🇸",["GK"],79],["William Saliba","🇫🇷",["CB"],89],["Bukayo Saka","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["RW"],89],["Gabriel Magalhães","🇧🇷",["CB"],88],["Declan Rice","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM", "CDM"],88],["Martin Ødegaard","🇳🇴",["CAM", "CM"],87],["Viktor Gyökeres","🇸🇪",["ST"],86],["Martín Zubimendi","🇪🇸",["CDM", "CM"],86],["Bruno Guimarães","🇧🇷",["CM", "CDM"],86],["Eberechi Eze","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CAM", "LW"],84],["Jurriën Timber","🇳🇱",["RB", "CB"],83],["Mikel Merino","🇪🇸",["CM", "ST"],83],["Kai Havertz","🇩🇪",["ST", "CAM"],83],["Ben White","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["RB", "CB"],82],["Ezri Konsa","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB", "RB"],82],["Piero Hincapié","🇪🇨",["CB", "LB"],81],["Riccardo Calafiori","🇮🇹",["LB", "CB"],81],["Noni Madueke","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["RW", "LW"],80],["Christos Tzolis","🇬🇷",["LW", "RW"],79]]},
-  {club:"Manchester City", crest:"MCI", color:"#6cabdd", league:"Premier League", aka:["Manchester City", "Man City"], players:[["Gianluigi Donnarumma","🇮🇹",["GK"],88],["Gerónimo Rulli","🇦🇷",["GK"],80],["Erling Haaland","🇳🇴",["ST"],91],["Rúben Dias","🇵🇹",["CB"],87],["Phil Foden","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CAM", "RW", "LW"],86],["Joško Gvardiol","🇭🇷",["CB", "LB"],85],["Marc Guéhi","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB"],84],["Rayan Cherki","🇫🇷",["CAM", "RW"],84],["Enzo Fernández","🇦🇷",["CM", "CAM"],84],["Elliot Anderson","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM", "CDM"],83],["Jérémy Doku","🇧🇪",["LW", "RW"],83],["Antoine Semenyo","🇬🇭",["RW", "LW", "ST"],83],["Omar Marmoush","🇪🇬",["ST", "LW"],83],["Mateo Kovačić","🇭🇷",["CM"],82],["Rayan Aït-Nouri","🇩🇿",["LB"],82],["Iliman Ndiaye","🇸🇳",["LW", "ST"],80],["Matheus Nunes","🇵🇹",["RB", "CM"],80],["Jack Grealish","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["LW"],80],["Nico O'Reilly","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["LB", "CM"],79],["Rico Lewis","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["RB", "CM"],79]]},
-  {club:"Brighton", crest:"BHA", color:"#0057b8", league:"Premier League", aka:["Brighton", "Brighton & Hove Albion"], players:[["Bart Verbruggen","🇳🇱",["GK"],81],["Jason Steele","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["GK"],72],["Kaoru Mitoma","🇯🇵",["LW"],82],["Georginio Rutter","🇫🇷",["ST", "CAM"],80],["Ferdi Kadıoğlu","🇹🇷",["LB", "RB"],80],["Yankuba Minteh","🇬🇲",["RW"],79],["Pascal Groß","🇩🇪",["CM", "CDM"],79],["Diego Gómez","🇵🇾",["CM", "CAM"],79],["Maxim De Cuyper","🇧🇪",["LB"],79],["Matt O'Riley","🇩🇰",["CM", "CAM"],79],["Lewis Dunk","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB"],78],["Yasin Ayari","🇸🇪",["CM"],78],["Mats Wieffer","🇳🇱",["RB", "CDM"],78],["Pascal Struijk","🇳🇱",["CB", "LB"],77],["Jack Hinshelwood","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM", "RB"],77],["Luka Vušković","🇭🇷",["CB"],77],["Jaouen Hadjam","🇩🇿",["LB"],76],["Stefanos Tzimas","🇬🇷",["ST"],76],["Olivier Boscagli","🇫🇷",["CB"],76],["Evan Ferguson","🇮🇪",["ST"],76]]},
-  {club:"Liverpool", crest:"LIV", color:"#c8102e", league:"Premier League", aka:["Liverpool"], players:[["Alisson Becker","🇧🇷",["GK"],88],["Giorgi Mamardashvili","🇬🇪",["GK"],82],["Florian Wirtz","🇩🇪",["CAM", "LW"],89],["Virgil van Dijk","🇳🇱",["CB"],88],["Alexander Isak","🇸🇪",["ST"],88],["Alexis Mac Allister","🇦🇷",["CM", "CDM"],86],["Ryan Gravenberch","🇳🇱",["CDM", "CM"],86],["Dominik Szoboszlai","🇭🇺",["CM", "CAM", "RB"],85],["Hugo Ekitike","🇫🇷",["ST"],85],["Cody Gakpo","🇳🇱",["LW", "ST"],84],["Bradley Barcola","🇫🇷",["LW", "RW"],84],["Jeremie Frimpong","🇳🇱",["RB", "RM"],82],["Milos Kerkez","🇭🇺",["LB"],81],["Conor Bradley","🇬🇧",["RB"],79],["Federico Chiesa","🇮🇹",["RW", "LW"],78],["Giovanni Leoni","🇮🇹",["CB"],78],["Harvey Elliott","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CAM", "RW"],78],["Joe Gomez","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB", "RB"],77],["Jérémy Jacquet","🇫🇷",["CB"],77],["Wataru Endo","🇯🇵",["CDM"],75]]},
-  {club:"Brentford", crest:"BRE", color:"#e30613", league:"Premier League", aka:["Brentford"], players:[["Caoimhín Kelleher","🇮🇪",["GK"],81],["Hákon Valdimarsson","🇮🇸",["GK"],73],["Igor Thiago","🇧🇷",["ST"],82],["Nathan Collins","🇮🇪",["CB"],80],["Sepp van den Berg","🇳🇱",["CB"],79],["Kevin Schade","🇩🇪",["LW", "ST"],79],["Dango Ouattara","🇧🇫",["RW", "LW"],79],["Mikkel Damsgaard","🇩🇰",["CAM", "CM"],79],["Yehor Yarmolyuk","🇺🇦",["CM", "CDM"],77],["Mathias Jensen","🇩🇰",["CM"],77],["Mamadou Sangaré","🇲🇱",["CDM"],77],["Kristoffer Ajer","🇳🇴",["CB", "RB"],77],["El Hadji Malick Diouf","🇸🇳",["LB"],77],["Michael Kayode","🇮🇹",["RB"],77],["Aaron Hickey","🏴󠁧󠁢󠁳󠁣󠁴󠁿",["RB", "LB"],76],["Fábio Carvalho","🇵🇹",["CAM"],76],["Antoni Milambo","🇳🇱",["CAM", "CM"],76],["Jaidon Anthony","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["LW"],76],["Keane Lewis-Potter","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["LB", "LM"],76],["Vitaly Janelt","🇩🇪",["CDM", "CM"],76]]},
+  {club:"Arsenal", crest:"ARS", color:"#ef0107", league:"Premier League", aka:["Arsenal"], players:[["David Raya","🇪🇸",["GK"],88],["Kepa Arrizabalaga","🇪🇸",["GK"],78],["William Saliba","🇫🇷",["CB"],88],["Bukayo Saka","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["RW"],88],["Gabriel Magalhães","🇧🇷",["CB"],88],["Declan Rice","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM", "CDM"],88],["Martin Ødegaard","🇳🇴",["CAM", "CM"],85],["Viktor Gyökeres","🇸🇪",["ST"],84],["Martín Zubimendi","🇪🇸",["CDM", "CM"],86],["Bruno Guimarães","🇧🇷",["CM", "CDM"],86],["Eberechi Eze","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CAM", "LW"],84],["Jurriën Timber","🇳🇱",["RB", "CB"],84],["Mikel Merino","🇪🇸",["CM", "ST"],83],["Kai Havertz","🇩🇪",["ST", "CAM"],81],["Ben White","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["RB", "CB"],80],["Ezri Konsa","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB", "RB"],82],["Piero Hincapié","🇪🇨",["CB", "LB"],81],["Riccardo Calafiori","🇮🇹",["LB", "CB"],82],["Noni Madueke","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["RW", "LW"],80],["Christos Tzolis","🇬🇷",["LW", "RW"],83]]},
+  {club:"Manchester City", crest:"MCI", color:"#6cabdd", league:"Premier League", aka:["Manchester City", "Man City"], players:[["Gianluigi Donnarumma","🇮🇹",["GK"],88],["Gerónimo Rulli","🇦🇷",["GK"],80],["Erling Haaland","🇳🇴",["ST"],91],["Rúben Dias","🇵🇹",["CB"],85],["Phil Foden","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CAM", "RW", "LW"],84],["Joško Gvardiol","🇭🇷",["CB", "LB"],85],["Marc Guéhi","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB"],84],["Rayan Cherki","🇫🇷",["CAM", "RW"],85],["Enzo Fernández","🇦🇷",["CM", "CAM"],85],["Elliot Anderson","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM", "CDM"],84],["Jérémy Doku","🇧🇪",["LW", "RW"],84],["Antoine Semenyo","🇬🇭",["RW", "LW", "ST"],84],["Omar Marmoush","🇪🇬",["ST", "LW"],81],["Mateo Kovačić","🇭🇷",["CM"],80],["Rayan Aït-Nouri","🇩🇿",["LB"],80],["Iliman Ndiaye","🇸🇳",["LW", "ST"],80],["Matheus Nunes","🇵🇹",["RB", "CM"],79],["Jack Grealish","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["LW"],80],["Nico O'Reilly","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["LB", "CM"],81],["Rico Lewis","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["RB", "CM"],79]]},
+  {club:"Brighton", crest:"BHA", color:"#0057b8", league:"Premier League", aka:["Brighton", "Brighton & Hove Albion"], players:[["Bart Verbruggen","🇳🇱",["GK"],81],["Jason Steele","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["GK"],72],["Kaoru Mitoma","🇯🇵",["LW"],81],["Georginio Rutter","🇫🇷",["ST", "CAM"],79],["Ferdi Kadıoğlu","🇹🇷",["LB", "RB"],80],["Yankuba Minteh","🇬🇲",["RW"],80],["Pascal Groß","🇩🇪",["CM", "CDM"],78],["Diego Gómez","🇵🇾",["CM", "CAM"],79],["Maxim De Cuyper","🇧🇪",["LB"],79],["Matt O'Riley","🇩🇰",["CM", "CAM"],79],["Lewis Dunk","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB"],78],["Yasin Ayari","🇸🇪",["CM"],78],["Mats Wieffer","🇳🇱",["RB", "CDM"],78],["Pascal Struijk","🇳🇱",["CB", "LB"],77],["Jack Hinshelwood","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM", "RB"],77],["Luka Vušković","🇭🇷",["CB"],77],["Jaouen Hadjam","🇩🇿",["LB"],76],["Stefanos Tzimas","🇬🇷",["ST"],76],["Olivier Boscagli","🇫🇷",["CB"],76],["Evan Ferguson","🇮🇪",["ST"],76]]},
+  {club:"Liverpool", crest:"LIV", color:"#c8102e", league:"Premier League", aka:["Liverpool"], players:[["Alisson Becker","🇧🇷",["GK"],87],["Giorgi Mamardashvili","🇬🇪",["GK"],80],["Florian Wirtz","🇩🇪",["CAM", "LW"],86],["Virgil van Dijk","🇳🇱",["CB"],87],["Alexander Isak","🇸🇪",["ST"],85],["Alexis Mac Allister","🇦🇷",["CM", "CDM"],84],["Ryan Gravenberch","🇳🇱",["CDM", "CM"],86],["Dominik Szoboszlai","🇭🇺",["CM", "CAM", "RB"],87],["Hugo Ekitike","🇫🇷",["ST"],84],["Cody Gakpo","🇳🇱",["LW", "ST"],83],["Bradley Barcola","🇫🇷",["LW", "RW"],84],["Jeremie Frimpong","🇳🇱",["RB", "RM"],80],["Milos Kerkez","🇭🇺",["LB"],79],["Conor Bradley","🇬🇧",["RB"],80],["Federico Chiesa","🇮🇹",["RW", "LW"],76],["Giovanni Leoni","🇮🇹",["CB"],77],["Harvey Elliott","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CAM", "RW"],77],["Joe Gomez","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB", "RB"],77],["Jérémy Jacquet","🇫🇷",["CB"],77],["Wataru Endo","🇯🇵",["CDM"],75]]},
+  {club:"Brentford", crest:"BRE", color:"#e30613", league:"Premier League", aka:["Brentford"], players:[["Caoimhín Kelleher","🇮🇪",["GK"],81],["Hákon Valdimarsson","🇮🇸",["GK"],73],["Igor Thiago","🇧🇷",["ST"],83],["Nathan Collins","🇮🇪",["CB"],80],["Sepp van den Berg","🇳🇱",["CB"],79],["Kevin Schade","🇩🇪",["LW", "ST"],79],["Dango Ouattara","🇧🇫",["RW", "LW"],79],["Mikkel Damsgaard","🇩🇰",["CAM", "CM"],79],["Yehor Yarmolyuk","🇺🇦",["CM", "CDM"],77],["Mathias Jensen","🇩🇰",["CM"],77],["Mamadou Sangaré","🇲🇱",["CDM"],77],["Kristoffer Ajer","🇳🇴",["CB", "RB"],77],["El Hadji Malick Diouf","🇸🇳",["LB"],77],["Michael Kayode","🇮🇹",["RB"],77],["Aaron Hickey","🏴󠁧󠁢󠁳󠁣󠁴󠁿",["RB", "LB"],76],["Fábio Carvalho","🇵🇹",["CAM"],76],["Antoni Milambo","🇳🇱",["CAM", "CM"],76],["Jaidon Anthony","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["LW"],76],["Keane Lewis-Potter","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["LB", "LM"],76],["Vitaly Janelt","🇩🇪",["CDM", "CM"],76]]},
   {club:"Leeds United", crest:"LEE", color:"#ffcd00", league:"Premier League", aka:["Leeds United", "Leeds"], players:[["James Trafford","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["GK"],80],["Michael Zetterer","🇩🇪",["GK"],74],["Harry Wilson","🏴󠁧󠁢󠁷󠁬󠁳󠁿",["RW", "CAM"],79],["Anton Stach","🇩🇪",["CM", "CDM"],79],["Ethan Ampadu","🏴󠁧󠁢󠁷󠁬󠁳󠁿",["CDM", "CB"],78],["Joe Rodon","🏴󠁧󠁢󠁷󠁬󠁳󠁿",["CB"],78],["Jaka Bijol","🇸🇮",["CB"],78],["Ao Tanaka","🇯🇵",["CM"],78],["Jayden Bogle","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["RB"],77],["Gabriel Gudmundsson","🇸🇪",["LB"],77],["Daniel James","🏴󠁧󠁢󠁷󠁬󠁳󠁿",["RW", "LW"],77],["Dominic Calvert-Lewin","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["ST"],77],["Brenden Aaronson","🇺🇸",["CAM", "RW"],77],["Noah Okafor","🇨🇭",["LW", "ST"],77],["Tarik Muharemović","🇧🇦",["CB", "LB"],76],["Sean Longstaff","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM"],76],["James Justin","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["RB", "LB"],76],["Nico Elvedi","🇨🇭",["CB"],76],["Ilia Gruev","🇧🇬",["CDM"],75],["Lukas Nmecha","🇩🇪",["ST"],74]]},
-  {club:"Chelsea", crest:"CHE", color:"#034694", league:"Premier League", aka:["Chelsea"], players:[["Emiliano Martínez","🇦🇷",["GK"],84],["Mike Penders","🇧🇪",["GK"],74],["Cole Palmer","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CAM", "RW"],88],["Moisés Caicedo","🇪🇨",["CDM", "CM"],88],["Morgan Rogers","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CAM", "LW"],84],["Reece James","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["RB", "CDM"],84],["Levi Colwill","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB", "LB"],83],["Pedro Neto","🇵🇹",["RW", "LW"],83],["João Pedro","🇧🇷",["ST", "CAM"],83],["Estêvão","🇧🇷",["RW"],83],["Wesley Fofana","🇫🇷",["CB"],80],["Maxence Lacroix","🇫🇷",["CB"],80],["Jamie Gittens","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["LW"],80],["Jorrel Hato","🇳🇱",["LB", "CB"],80],["Malo Gusto","🇫🇷",["RB"],80],["Roméo Lavia","🇧🇪",["CDM"],80],["Geovany Quenda","🇵🇹",["RW", "RB"],78],["Marco Palestra","🇮🇹",["RB"],77],["Valentín Barco","🇦🇷",["LB", "CM"],76],["Jordan Henderson","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM"],76]]},
-  {club:"Barcelona", crest:"BAR", color:"#a50044", league:"La Liga", aka:["Barcelona", "FC Barcelona"], players:[["Joan Garcia","🇪🇸",["GK"],85],["Wojciech Szczęsny","🇵🇱",["GK"],80],["Lamine Yamal","🇪🇸",["RW"],91],["Pedri","🇪🇸",["CM", "CAM"],90],["Raphinha","🇧🇷",["LW", "RW"],88],["Rodri","🇪🇸",["CDM"],88],["Pau Cubarsí","🇪🇸",["CB"],86],["Frenkie de Jong","🇳🇱",["CM", "CDM"],86],["Jules Koundé","🇫🇷",["RB", "CB"],85],["Anthony Gordon","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["LW", "ST"],84],["Dani Olmo","🇪🇸",["CAM", "LW"],84],["Alejandro Balde","🇪🇸",["LB"],83],["Gavi","🇪🇸",["CM"],83],["Fermín López","🇪🇸",["CAM", "CM"],83],["Karim Adeyemi","🇩🇪",["LW", "RW", "ST"],82],["João Cancelo","🇵🇹",["RB", "LB"],81],["Eric Garcia","🇪🇸",["CB", "RB"],80],["Gabriel Jesus","🇧🇷",["ST"],79],["Andreas Christensen","🇩🇰",["CB", "CDM"],79],["Gerard Martín","🇪🇸",["LB", "CB"],78]]},
-  {club:"Real Madrid", crest:"RMA", color:"#ffffff", league:"La Liga", aka:["Real Madrid"], players:[["Thibaut Courtois","🇧🇪",["GK"],89],["Andriy Lunin","🇺🇦",["GK"],79],["Kylian Mbappé","🇫🇷",["ST", "LW"],91],["Jude Bellingham","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CAM", "CM"],89],["Vinícius Júnior","🇧🇷",["LW"],89],["Federico Valverde","🇺🇾",["CM", "RW"],88],["Trent Alexander-Arnold","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["RB"],85],["Aurélien Tchouaméni","🇫🇷",["CDM", "CB"],85],["Arda Güler","🇹🇷",["CAM", "RW"],85],["Ibrahima Konaté","🇫🇷",["CB"],85],["Bernardo Silva","🇵🇹",["CAM", "RW", "CM"],85],["Éder Militão","🇧🇷",["CB"],84],["Dean Huijsen","🇪🇸",["CB"],84],["Rodrygo","🇧🇷",["RW", "LW"],84],["Marc Cucurella","🇪🇸",["LB"],84],["Eduardo Camavinga","🇫🇷",["CM", "CDM"],83],["Antonio Rüdiger","🇩🇪",["CB"],83],["Álvaro Carreras","🇪🇸",["LB"],82],["Denzel Dumfries","🇳🇱",["RB"],82],["Brahim Díaz","🇲🇦",["CAM", "RW"],80]]},
-  {club:"Atlético Madrid", crest:"ATM", color:"#cb3524", league:"La Liga", aka:["Atlético Madrid", "Atletico Madrid"], players:[["Jan Oblak","🇸🇮",["GK"],86],["Juan Musso","🇦🇷",["GK"],77],["Julián Alvarez","🇦🇷",["ST"],88],["Cristian Romero","🇦🇷",["CB"],85],["Álex Baena","🇪🇸",["CAM", "LW"],84],["Ademola Lookman","🇳🇬",["LW", "RW"],84],["Alejandro Grimaldo","🇪🇸",["LB", "LM"],84],["Pablo Barrios","🇪🇸",["CM"],83],["Morten Hjulmand","🇩🇰",["CDM"],83],["Alexander Sørloth","🇳🇴",["ST"],82],["Marcos Llorente","🇪🇸",["RB", "CM"],82],["Dávid Hancko","🇸🇰",["CB", "LB"],82],["Lee Kang-in","🇰🇷",["CAM", "RW"],81],["Giuliano Simeone","🇦🇷",["RW", "RM"],80],["Robin Le Normand","🇪🇸",["CB"],80],["Johnny Cardoso","🇺🇸",["CDM"],79],["Koke","🇪🇸",["CM"],79],["Marc Pubill","🇪🇸",["RB", "CB"],77],["Obed Vargas","🇲🇽",["CDM"],74],["Rodrigo Mendoza","🇪🇸",["CM"],74]]},
-  {club:"Real Betis", crest:"BET", color:"#00954c", league:"La Liga", aka:["Real Betis", "Betis"], players:[["Álvaro Valles","🇪🇸",["GK"],78],["Isco","🇪🇸",["CAM"],82],["Antony","🇧🇷",["RW"],81],["Abde Ezzalzouli","🇲🇦",["LW"],81],["Pablo Fornals","🇪🇸",["CM", "CAM"],80],["Cucho Hernández","🇨🇴",["ST"],80],["Giovanni Lo Celso","🇦🇷",["CAM", "CM"],80],["Álvaro Fidalgo","🇲🇽",["CM"],79],["Dani Ceballos","🇪🇸",["CM"],79],["Diego Llorente","🇪🇸",["CB"],78],["Natan","🇧🇷",["CB"],78],["Rodrigo Riquelme","🇪🇸",["LW", "LM"],78],["Marc Roca","🇪🇸",["CDM"],78],["Fran García","🇪🇸",["LB"],77],["Valentín Gómez","🇦🇷",["CB"],77],["Nelson Deossa","🇨🇴",["CM"],77],["Troy Parrott","🇮🇪",["ST"],77],["Héctor Bellerín","🇪🇸",["RB"],76],["Junior Firpo","🇩🇴",["LB"],75]]},
+  {club:"Chelsea", crest:"CHE", color:"#034694", league:"Premier League", aka:["Chelsea"], players:[["Emiliano Martínez","🇦🇷",["GK"],83],["Mike Penders","🇧🇪",["GK"],74],["Cole Palmer","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CAM", "RW"],86],["Moisés Caicedo","🇪🇨",["CDM", "CM"],88],["Morgan Rogers","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CAM", "LW"],83],["Reece James","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["RB", "CDM"],83],["Levi Colwill","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB", "LB"],83],["Pedro Neto","🇵🇹",["RW", "LW"],82],["João Pedro","🇧🇷",["ST", "CAM"],84],["Estêvão","🇧🇷",["RW"],84],["Wesley Fofana","🇫🇷",["CB"],79],["Maxence Lacroix","🇫🇷",["CB"],80],["Jamie Gittens","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["LW"],78],["Jorrel Hato","🇳🇱",["LB", "CB"],79],["Malo Gusto","🇫🇷",["RB"],80],["Roméo Lavia","🇧🇪",["CDM"],78],["Geovany Quenda","🇵🇹",["RW", "RB"],78],["Marco Palestra","🇮🇹",["RB"],78],["Valentín Barco","🇦🇷",["LB", "CM"],76],["Jordan Henderson","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM"],76]]},
+  {club:"Barcelona", crest:"BAR", color:"#a50044", league:"La Liga", aka:["Barcelona", "FC Barcelona"], players:[["Joan Garcia","🇪🇸",["GK"],85],["Wojciech Szczęsny","🇵🇱",["GK"],79],["Lamine Yamal","🇪🇸",["RW"],91],["Pedri","🇪🇸",["CM", "CAM"],90],["Raphinha","🇧🇷",["LW", "RW"],87],["Rodri","🇪🇸",["CDM"],86],["Pau Cubarsí","🇪🇸",["CB"],85],["Frenkie de Jong","🇳🇱",["CM", "CDM"],85],["Jules Koundé","🇫🇷",["RB", "CB"],84],["Anthony Gordon","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["LW", "ST"],83],["Dani Olmo","🇪🇸",["CAM", "LW"],82],["Alejandro Balde","🇪🇸",["LB"],82],["Gavi","🇪🇸",["CM"],81],["Fermín López","🇪🇸",["CAM", "CM"],84],["Karim Adeyemi","🇩🇪",["LW", "RW", "ST"],82],["João Cancelo","🇵🇹",["RB", "LB"],79],["Eric Garcia","🇪🇸",["CB", "RB"],81],["Gabriel Jesus","🇧🇷",["ST"],77],["Andreas Christensen","🇩🇰",["CB", "CDM"],78],["Gerard Martín","🇪🇸",["LB", "CB"],78]]},
+  {club:"Real Madrid", crest:"RMA", color:"#ffffff", league:"La Liga", aka:["Real Madrid"], players:[["Thibaut Courtois","🇧🇪",["GK"],88],["Andriy Lunin","🇺🇦",["GK"],79],["Kylian Mbappé","🇫🇷",["ST", "LW"],91],["Jude Bellingham","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CAM", "CM"],87],["Vinícius Júnior","🇧🇷",["LW"],87],["Federico Valverde","🇺🇾",["CM", "RW"],87],["Trent Alexander-Arnold","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["RB"],83],["Aurélien Tchouaméni","🇫🇷",["CDM", "CB"],85],["Arda Güler","🇹🇷",["CAM", "RW"],86],["Ibrahima Konaté","🇫🇷",["CB"],84],["Bernardo Silva","🇵🇹",["CAM", "RW", "CM"],83],["Éder Militão","🇧🇷",["CB"],82],["Dean Huijsen","🇪🇸",["CB"],83],["Rodrygo","🇧🇷",["RW", "LW"],81],["Marc Cucurella","🇪🇸",["LB"],83],["Eduardo Camavinga","🇫🇷",["CM", "CDM"],81],["Antonio Rüdiger","🇩🇪",["CB"],81],["Álvaro Carreras","🇪🇸",["LB"],83],["Denzel Dumfries","🇳🇱",["RB"],81],["Brahim Díaz","🇲🇦",["CAM", "RW"],79]]},
+  {club:"Atlético Madrid", crest:"ATM", color:"#cb3524", league:"La Liga", aka:["Atlético Madrid", "Atletico Madrid"], players:[["Jan Oblak","🇸🇮",["GK"],85],["Juan Musso","🇦🇷",["GK"],77],["Julián Alvarez","🇦🇷",["ST"],86],["Cristian Romero","🇦🇷",["CB"],84],["Álex Baena","🇪🇸",["CAM", "LW"],83],["Ademola Lookman","🇳🇬",["LW", "RW"],82],["Alejandro Grimaldo","🇪🇸",["LB", "LM"],83],["Pablo Barrios","🇪🇸",["CM"],82],["Morten Hjulmand","🇩🇰",["CDM"],83],["Alexander Sørloth","🇳🇴",["ST"],80],["Marcos Llorente","🇪🇸",["RB", "CM"],80],["Dávid Hancko","🇸🇰",["CB", "LB"],81],["Lee Kang-in","🇰🇷",["CAM", "RW"],81],["Giuliano Simeone","🇦🇷",["RW", "RM"],81],["Robin Le Normand","🇪🇸",["CB"],79],["Johnny Cardoso","🇺🇸",["CDM"],79],["Koke","🇪🇸",["CM"],77],["Marc Pubill","🇪🇸",["RB", "CB"],77],["Obed Vargas","🇲🇽",["CDM"],74],["Rodrigo Mendoza","🇪🇸",["CM"],75]]},
+  {club:"Real Betis", crest:"BET", color:"#00954c", league:"La Liga", aka:["Real Betis", "Betis"], players:[["Álvaro Valles","🇪🇸",["GK"],78],["Isco","🇪🇸",["CAM"],81],["Antony","🇧🇷",["RW"],82],["Abde Ezzalzouli","🇲🇦",["LW"],81],["Pablo Fornals","🇪🇸",["CM", "CAM"],79],["Cucho Hernández","🇨🇴",["ST"],81],["Giovanni Lo Celso","🇦🇷",["CAM", "CM"],80],["Álvaro Fidalgo","🇲🇽",["CM"],79],["Dani Ceballos","🇪🇸",["CM"],79],["Diego Llorente","🇪🇸",["CB"],78],["Natan","🇧🇷",["CB"],78],["Rodrigo Riquelme","🇪🇸",["LW", "LM"],78],["Marc Roca","🇪🇸",["CDM"],78],["Fran García","🇪🇸",["LB"],77],["Valentín Gómez","🇦🇷",["CB"],77],["Nelson Deossa","🇨🇴",["CM"],77],["Troy Parrott","🇮🇪",["ST"],77],["Héctor Bellerín","🇪🇸",["RB"],76],["Junior Firpo","🇩🇴",["LB"],75]]},
   {club:"Sevilla", crest:"SEV", color:"#d4001f", league:"La Liga", aka:["Sevilla"], players:[["Fran González","🇪🇸",["GK"],70],["Rafa Romero","🇪🇸",["GK"],66],["Rubén Vargas","🇨🇭",["LW", "RW"],78],["Chidera Ejuke","🇳🇬",["RW", "LW"],78],["Lucien Agoumé","🇫🇷",["CDM"],77],["Alfon González","🇪🇸",["LW"],76],["Peque Fernández","🇪🇸",["CAM", "LW"],76],["Fábio Cardoso","🇵🇹",["CB"],76],["Isaac Romero","🇪🇸",["ST"],76],["Gabriel Suazo","🇨🇱",["LB"],76],["José Ángel Carmona","🇪🇸",["RB"],76],["Marcão","🇧🇷",["CB"],76],["Kike Salas","🇪🇸",["CB"],75],["Juan Iglesias","🇪🇸",["RB"],74],["Jon Guridi","🇪🇸",["CM"],74],["Giorgi Kochorashvili","🇬🇪",["CM"],73],["Arouna Sangante","🇸🇳",["CB"],73],["Manu Bueno","🇪🇸",["CM"],72],["Julio Díaz","🇪🇸",["CB"],70],["Andrés Castrín","🇪🇸",["CB"],70]]},
-  {club:"Real Sociedad", crest:"RSO", color:"#0067b1", league:"La Liga", aka:["Real Sociedad"], players:[["Álex Remiro","🇪🇸",["GK"],82],["Unai Marrero","🇪🇸",["GK"],70],["Mikel Oyarzabal","🇪🇸",["ST", "LW"],83],["Takefusa Kubo","🇯🇵",["RW"],83],["Igor Zubeldia","🇪🇸",["CB"],79],["Ander Barrenetxea","🇪🇸",["LW"],79],["Gonçalo Guedes","🇵🇹",["RW", "LW"],79],["Carlos Soler","🇪🇸",["CM"],79],["Yangel Herrera","🇻🇪",["CM", "CDM"],79],["Orri Óskarsson","🇮🇸",["ST"],78],["Luka Sučić","🇭🇷",["CM", "CAM"],78],["Jon Aramburu","🇻🇪",["RB"],77],["Beñat Turrientes","🇪🇸",["CM"],77],["Jon Pacheco","🇪🇸",["CB"],77],["Sergio Gómez","🇪🇸",["LB", "CM"],77],["Arsen Zakharyan","🇷🇺",["CAM"],77],["Aihen Muñoz","🇪🇸",["LB"],76],["Jon Martín","🇪🇸",["CB"],76],["Jon Gorrotxategi","🇪🇸",["CDM"],75],["Pablo Marín","🇪🇸",["CM"],75]]},
-  {club:"Athletic Club", crest:"ATH", color:"#ee2523", league:"La Liga", aka:["Athletic Club", "Athletic Bilbao"], players:[["Unai Simón","🇪🇸",["GK"],84],["Álex Padilla","🇲🇽",["GK"],72],["Nico Williams","🇪🇸",["LW"],85],["Oihan Sancet","🇪🇸",["CAM", "CM"],82],["Dani Vivian","🇪🇸",["CB"],81],["Iñaki Williams","🇬🇭",["RW", "ST"],80],["Aymeric Laporte","🇪🇸",["CB"],80],["Aitor Paredes","🇪🇸",["CB"],78],["Álex Berenguer","🇪🇸",["LW", "RW"],78],["Gorka Guruzeta","🇪🇸",["ST"],78],["Iñigo Ruiz de Galarreta","🇪🇸",["CM", "CDM"],78],["Mikel Jauregizar","🇪🇸",["CDM", "CM"],78],["Jesús Areso","🇪🇸",["RB"],77],["Yuri Berchiche","🇪🇸",["LB"],77],["Yeray Álvarez","🇪🇸",["CB"],76],["Beñat Prados","🇪🇸",["CDM", "CM"],76],["Robert Navarro","🇪🇸",["LW", "RW"],76],["Maroan Sannadi","🇲🇦",["ST"],75],["Álvaro Djaló","🇬🇼",["RW"],75],["Alejandro Rego","🇪🇸",["CM"],73]]},
-  {club:"Borussia Dortmund", crest:"BVB", color:"#fde100", league:"Bundesliga", aka:["Borussia Dortmund", "Dortmund"], players:[["Gregor Kobel","🇨🇭",["GK"],86],["Alexander Meyer","🇩🇪",["GK"],72],["Nico Schlotterbeck","🇩🇪",["CB"],85],["Serhou Guirassy","🇬🇳",["ST"],85],["Felix Nmecha","🇩🇪",["CM"],81],["Waldemar Anton","🇩🇪",["CB"],80],["Jobe Bellingham","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM", "CAM"],80],["Maximilian Beier","🇩🇪",["ST", "RW"],80],["Marcel Sabitzer","🇦🇹",["CM"],79],["Daniel Svensson","🇸🇪",["LB"],79],["Joey Veerman","🇳🇱",["CM"],79],["Julian Ryerson","🇳🇴",["RB"],79],["Ramy Bensebaini","🇩🇿",["LB", "CB"],77],["Fábio Silva","🇵🇹",["ST"],77],["Emre Can","🇩🇪",["CDM", "CB"],77],["Carney Chukwuemeka","🇦🇹",["CM", "CAM"],76],["Konstantinos Karetsas","🇬🇷",["CAM", "RW"],76],["Giannis Konstantelias","🇬🇷",["CAM"],76],["Joane Gadou","🇫🇷",["CB"],74],["Justin Lerma","🇪🇨",["CM"],72]]},
-  {club:"Bayer Leverkusen", crest:"B04", color:"#e32221", league:"Bundesliga", aka:["Bayer Leverkusen", "Leverkusen"], players:[["Mark Flekken","🇳🇱",["GK"],80],["Janis Blaswich","🇩🇪",["GK"],74],["Patrik Schick","🇨🇿",["ST"],82],["Edmond Tapsoba","🇧🇫",["CB"],81],["Aleix García","🇪🇸",["CM", "CDM"],81],["Miguel Gutiérrez","🇪🇸",["LB"],80],["Malik Tillman","🇺🇸",["CAM", "RW"],80],["Moussa Diaby","🇫🇷",["RW"],80],["Victor Boniface","🇳🇬",["ST"],80],["Facundo Medina","🇦🇷",["CB", "LB"],79],["Jarell Quansah","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB"],79],["Loïc Badé","🇫🇷",["CB"],79],["Robert Andrich","🇩🇪",["CDM", "CM"],79],["Eliesse Ben Seghir","🇲🇦",["CAM", "LW"],79],["Equi Fernández","🇦🇷",["CDM", "CM"],78],["Martin Terrier","🇫🇷",["LW", "ST"],78],["Jonas Hofmann","🇩🇪",["CAM", "RW"],77],["Ibrahim Maza","🇩🇿",["CAM", "CM"],77],["Lucas Vázquez","🇪🇸",["RB", "RW"],76],["Nathan Tella","🇳🇬",["RW", "LW"],76]]},
+  {club:"Real Sociedad", crest:"RSO", color:"#0067b1", league:"La Liga", aka:["Real Sociedad"], players:[["Álex Remiro","🇪🇸",["GK"],82],["Unai Marrero","🇪🇸",["GK"],70],["Mikel Oyarzabal","🇪🇸",["ST", "LW"],82],["Takefusa Kubo","🇯🇵",["RW"],82],["Igor Zubeldia","🇪🇸",["CB"],79],["Ander Barrenetxea","🇪🇸",["LW"],79],["Gonçalo Guedes","🇵🇹",["RW", "LW"],79],["Carlos Soler","🇪🇸",["CM"],79],["Yangel Herrera","🇻🇪",["CM", "CDM"],79],["Orri Óskarsson","🇮🇸",["ST"],78],["Luka Sučić","🇭🇷",["CM", "CAM"],78],["Jon Aramburu","🇻🇪",["RB"],77],["Beñat Turrientes","🇪🇸",["CM"],77],["Jon Pacheco","🇪🇸",["CB"],77],["Sergio Gómez","🇪🇸",["LB", "CM"],77],["Arsen Zakharyan","🇷🇺",["CAM"],77],["Aihen Muñoz","🇪🇸",["LB"],76],["Jon Martín","🇪🇸",["CB"],76],["Jon Gorrotxategi","🇪🇸",["CDM"],75],["Pablo Marín","🇪🇸",["CM"],75]]},
+  {club:"Athletic Club", crest:"ATH", color:"#ee2523", league:"La Liga", aka:["Athletic Club", "Athletic Bilbao"], players:[["Unai Simón","🇪🇸",["GK"],84],["Álex Padilla","🇲🇽",["GK"],72],["Nico Williams","🇪🇸",["LW"],83],["Oihan Sancet","🇪🇸",["CAM", "CM"],82],["Dani Vivian","🇪🇸",["CB"],81],["Iñaki Williams","🇬🇭",["RW", "ST"],80],["Aymeric Laporte","🇪🇸",["CB"],80],["Aitor Paredes","🇪🇸",["CB"],78],["Álex Berenguer","🇪🇸",["LW", "RW"],78],["Gorka Guruzeta","🇪🇸",["ST"],78],["Iñigo Ruiz de Galarreta","🇪🇸",["CM", "CDM"],78],["Mikel Jauregizar","🇪🇸",["CDM", "CM"],78],["Jesús Areso","🇪🇸",["RB"],77],["Yuri Berchiche","🇪🇸",["LB"],77],["Yeray Álvarez","🇪🇸",["CB"],76],["Beñat Prados","🇪🇸",["CDM", "CM"],76],["Robert Navarro","🇪🇸",["LW", "RW"],76],["Maroan Sannadi","🇲🇦",["ST"],75],["Álvaro Djaló","🇬🇼",["RW"],75],["Alejandro Rego","🇪🇸",["CM"],73]]},
+  {club:"Borussia Dortmund", crest:"BVB", color:"#fde100", league:"Bundesliga", aka:["Borussia Dortmund", "Dortmund"], players:[["Gregor Kobel","🇨🇭",["GK"],86],["Alexander Meyer","🇩🇪",["GK"],72],["Nico Schlotterbeck","🇩🇪",["CB"],86],["Serhou Guirassy","🇬🇳",["ST"],84],["Felix Nmecha","🇩🇪",["CM"],81],["Waldemar Anton","🇩🇪",["CB"],80],["Jobe Bellingham","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM", "CAM"],80],["Maximilian Beier","🇩🇪",["ST", "RW"],80],["Marcel Sabitzer","🇦🇹",["CM"],79],["Daniel Svensson","🇸🇪",["LB"],79],["Joey Veerman","🇳🇱",["CM"],79],["Julian Ryerson","🇳🇴",["RB"],79],["Ramy Bensebaini","🇩🇿",["LB", "CB"],77],["Fábio Silva","🇵🇹",["ST"],77],["Emre Can","🇩🇪",["CDM", "CB"],77],["Carney Chukwuemeka","🇦🇹",["CM", "CAM"],76],["Konstantinos Karetsas","🇬🇷",["CAM", "RW"],76],["Giannis Konstantelias","🇬🇷",["CAM"],76],["Joane Gadou","🇫🇷",["CB"],74],["Justin Lerma","🇪🇨",["CM"],72]]},
+  {club:"Bayer Leverkusen", crest:"B04", color:"#e32221", league:"Bundesliga", aka:["Bayer Leverkusen", "Leverkusen"], players:[["Mark Flekken","🇳🇱",["GK"],80],["Janis Blaswich","🇩🇪",["GK"],74],["Patrik Schick","🇨🇿",["ST"],83],["Edmond Tapsoba","🇧🇫",["CB"],81],["Aleix García","🇪🇸",["CM", "CDM"],81],["Miguel Gutiérrez","🇪🇸",["LB"],80],["Malik Tillman","🇺🇸",["CAM", "RW"],81],["Moussa Diaby","🇫🇷",["RW"],80],["Victor Boniface","🇳🇬",["ST"],80],["Facundo Medina","🇦🇷",["CB", "LB"],79],["Jarell Quansah","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB"],79],["Loïc Badé","🇫🇷",["CB"],79],["Robert Andrich","🇩🇪",["CDM", "CM"],79],["Eliesse Ben Seghir","🇲🇦",["CAM", "LW"],79],["Equi Fernández","🇦🇷",["CDM", "CM"],78],["Martin Terrier","🇫🇷",["LW", "ST"],78],["Jonas Hofmann","🇩🇪",["CAM", "RW"],77],["Ibrahim Maza","🇩🇿",["CAM", "CM"],77],["Lucas Vázquez","🇪🇸",["RB", "RW"],76],["Nathan Tella","🇳🇬",["RW", "LW"],76]]},
   {club:"SC Freiburg", crest:"SCF", color:"#1d1d1b", league:"Bundesliga", aka:["SC Freiburg", "Freiburg"], players:[["Mio Backhaus","🇩🇪",["GK"],74],["Florian Müller","🇩🇪",["GK"],74],["Matthias Ginter","🇩🇪",["CB"],79],["Vincenzo Grifo","🇮🇹",["LW", "CAM"],79],["Philipp Lienhart","🇦🇹",["CB"],78],["Yuito Suzuki","🇯🇵",["CAM", "LW"],78],["Maximilian Eggestein","🇩🇪",["CM", "CDM"],77],["Niklas Beste","🇩🇪",["LW", "LM"],77],["Patrick Osterhage","🇩🇪",["CM"],76],["Lucas Höler","🇩🇪",["ST"],76],["Lukas Kübler","🇩🇪",["RB"],76],["Christian Günter","🇩🇪",["LB"],76],["Philipp Treu","🇩🇪",["RB"],75],["Igor Matanović","🇭🇷",["ST"],75],["Derry Scherhant","🇩🇪",["RW", "ST"],74],["Yannik Engelhardt","🇩🇪",["CDM"],74],["Max Rosenfelder","🇩🇪",["CB"],74],["Anthony Jung","🇩🇪",["LB", "CB"],73],["Cyriaque Irié","🇧🇫",["RW"],73],["Jordy Makengo","🇨🇩",["LB"],73]]},
-  {club:"Bayern Munich", crest:"FCB", color:"#dc052d", league:"Bundesliga", aka:["Bayern Munich", "Bayern"], players:[["Manuel Neuer","🇩🇪",["GK"],85],["Jonas Urbig","🇩🇪",["GK"],78],["Harry Kane","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["ST"],90],["Jamal Musiala","🇩🇪",["CAM", "LW"],89],["Joshua Kimmich","🇩🇪",["CDM", "CM", "RB"],88],["Michael Olise","🇫🇷",["RW"],88],["Luis Díaz","🇨🇴",["LW"],87],["Dayot Upamecano","🇫🇷",["CB"],85],["Jonathan Tah","🇩🇪",["CB"],84],["Aleksandar Pavlović","🇩🇪",["CDM", "CM"],84],["Kim Min-jae","🇰🇷",["CB"],83],["Alphonso Davies","🇨🇦",["LB"],82],["Konrad Laimer","🇦🇹",["RB", "CM"],82],["Serge Gnabry","🇩🇪",["RW", "LW"],81],["Hiroki Itō","🇯🇵",["CB", "LB"],80],["Ismael Saibari","🇲🇦",["CAM", "RW"],80],["Josip Stanišić","🇭🇷",["RB", "CB"],80],["Tom Bischof","🇩🇪",["CM", "LB"],79],["Nathaniel Brown","🇩🇪",["LB"],79],["Lennart Karl","🇩🇪",["RW", "CAM"],78]]},
+  {club:"Bayern Munich", crest:"FCB", color:"#dc052d", league:"Bundesliga", aka:["Bayern Munich", "Bayern"], players:[["Manuel Neuer","🇩🇪",["GK"],84],["Jonas Urbig","🇩🇪",["GK"],79],["Harry Kane","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["ST"],91],["Jamal Musiala","🇩🇪",["CAM", "LW"],87],["Joshua Kimmich","🇩🇪",["CDM", "CM", "RB"],87],["Michael Olise","🇫🇷",["RW"],89],["Luis Díaz","🇨🇴",["LW"],86],["Dayot Upamecano","🇫🇷",["CB"],85],["Jonathan Tah","🇩🇪",["CB"],84],["Aleksandar Pavlović","🇩🇪",["CDM", "CM"],85],["Kim Min-jae","🇰🇷",["CB"],81],["Alphonso Davies","🇨🇦",["LB"],80],["Konrad Laimer","🇦🇹",["RB", "CM"],82],["Serge Gnabry","🇩🇪",["RW", "LW"],81],["Hiroki Itō","🇯🇵",["CB", "LB"],79],["Ismael Saibari","🇲🇦",["CAM", "RW"],80],["Josip Stanišić","🇭🇷",["RB", "CB"],80],["Tom Bischof","🇩🇪",["CM", "LB"],80],["Nathaniel Brown","🇩🇪",["LB"],79],["Lennart Karl","🇩🇪",["RW", "CAM"],81]]},
   {club:"RB Leipzig", crest:"RBL", color:"#dd0741", league:"Bundesliga", aka:["RB Leipzig", "Leipzig"], players:[["Maarten Vandevoordt","🇧🇪",["GK"],78],["Ørjan Nyland","🇳🇴",["GK"],74],["Antonio Nusa","🇳🇴",["LW"],81],["David Raum","🇩🇪",["LB"],81],["Castello Lukeba","🇫🇷",["CB"],81],["Johan Bakayoko","🇧🇪",["RW"],80],["Christoph Baumgartner","🇦🇹",["CAM", "CM"],80],["Willi Orbán","🇭🇺",["CB"],79],["Assan Ouédraogo","🇩🇪",["CM", "CAM"],78],["Nicolas Seiwald","🇦🇹",["CDM", "CM"],78],["Maxime Estève","🇫🇷",["CB"],77],["Ezechiel Banzuzi","🇨🇩",["CM", "CDM"],77],["Ridle Baku","🇩🇪",["RB"],77],["Rocco Reitz","🇩🇪",["CM"],77],["Benjamin Henrichs","🇩🇪",["RB", "LB"],77],["Lukas Klostermann","🇩🇪",["CB", "RB"],76],["Rômulo","🇧🇷",["ST"],76],["Marc Guiu","🇪🇸",["ST"],75],["Andrija Maksimović","🇷🇸",["CAM"],74],["Max Finkgräfe","🇩🇪",["LB"],73]]},
-  {club:"Lazio", crest:"LAZ", color:"#87d8f7", league:"Serie A", aka:["Lazio"], players:[["Christos Mandas","🇬🇷",["GK"],78],["Edoardo Motta","🇮🇹",["GK"],72],["Nicolò Rovella","🇮🇹",["CDM", "CM"],81],["Mattia Zaccagni","🇮🇹",["LW"],81],["Gustav Isaksen","🇩🇰",["RW"],79],["Danilho Doekhi","🇳🇱",["CB"],78],["Nuno Tavares","🇵🇹",["LB"],78],["Kenneth Taylor","🇳🇱",["CM"],78],["Fisayo Dele-Bashiru","🇳🇬",["CM"],77],["Andrea Pinamonti","🇮🇹",["ST"],77],["Diogo Leite","🇵🇹",["CB"],76],["Tijjani Noslin","🇳🇱",["ST", "RW"],76],["Matteo Cancellieri","🇮🇹",["RW"],76],["Alfonso Pedraza","🇪🇸",["LB"],76],["Danilo Cataldi","🇮🇹",["CDM"],76],["Adam Marušić","🇲🇪",["RB", "LB"],76],["Luca Pellegrini","🇮🇹",["LB"],75],["Manuel Lazzari","🇮🇹",["RB"],75],["Reda Belahyane","🇲🇦",["CM"],74],["Oliver Provstgaard","🇩🇰",["CB"],74]]},
-  {club:"Inter Milan", crest:"INT", color:"#0068a8", league:"Serie A", aka:["Inter Milan", "Inter"], players:[["Ivan Provedel","🇮🇹",["GK"],80],["Josep Martínez","🇪🇸",["GK"],79],["Lautaro Martínez","🇦🇷",["ST"],88],["Nicolò Barella","🇮🇹",["CM"],87],["Alessandro Bastoni","🇮🇹",["CB"],87],["Marcus Thuram","🇫🇷",["ST"],85],["Hakan Çalhanoğlu","🇹🇷",["CDM", "CM"],84],["Federico Dimarco","🇮🇹",["LB", "LM"],84],["Manuel Akanji","🇨🇭",["CB"],83],["Benjamin Pavard","🇫🇷",["CB", "RB"],81],["Yann Bisseck","🇩🇪",["CB"],81],["John Stones","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB"],80],["Piotr Zieliński","🇵🇱",["CM"],80],["Curtis Jones","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM"],80],["Petar Sučić","🇭🇷",["CM"],79],["Luis Henrique","🇧🇷",["RM", "RW"],79],["Henrikh Mkhitaryan","🇦🇲",["CM", "CAM"],79],["Carlos Augusto","🇧🇷",["LB", "CB"],79],["Ange-Yoan Bonny","🇨🇮",["ST"],77],["Andy Diouf","🇫🇷",["CM"],77]]},
-  {club:"AC Milan", crest:"MIL", color:"#fb090b", league:"Serie A", aka:["AC Milan", "Milan"], players:[["Mike Maignan","🇫🇷",["GK"],87],["Pietro Terracciano","🇮🇹",["GK"],72],["Christian Pulisic","🇺🇸",["RW", "CAM"],84],["Adrien Rabiot","🇫🇷",["CM"],83],["Luka Modrić","🇭🇷",["CM"],83],["Strahinja Pavlović","🇷🇸",["CB"],81],["Gonçalo Ramos","🇵🇹",["ST"],80],["Fikayo Tomori","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB"],80],["Mario Gila","🇪🇸",["CB"],80],["Ardon Jashari","🇨🇭",["CDM", "CM"],79],["Alexis Saelemaekers","🇧🇪",["RW", "RB"],79],["Pervis Estupiñán","🇪🇨",["LB"],78],["Koni De Winter","🇧🇪",["CB"],78],["Ruben Loftus-Cheek","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM", "CAM"],78],["Matteo Gabbia","🇮🇹",["CB"],78],["Samuel Chukwueze","🇳🇬",["RW"],77],["Yunus Musah","🇺🇸",["CM", "RW"],77],["Davide Bartesaghi","🇮🇹",["LB"],75],["Francesco Camarda","🇮🇹",["ST"],74],["Warren Bondo","🇨🇩",["CDM"],74]]},
-  {club:"Roma", crest:"ROM", color:"#8e1f2f", league:"Serie A", aka:["Roma", "AS Roma"], players:[["Mile Svilar","🇷🇸",["GK"],85],["Devis Vásquez","🇨🇴",["GK"],74],["Manu Koné","🇫🇷",["CM"],82],["Evan Ndicka","🇨🇮",["CB"],81],["Matías Soulé","🇦🇷",["RW", "CAM"],81],["Donyell Malen","🇳🇱",["RW", "ST"],80],["Paulo Dybala","🇦🇷",["CAM", "RW"],80],["Gianluca Mancini","🇮🇹",["CB"],80],["Wesley","🇧🇷",["RB", "LB"],79],["Bryan Cristante","🇮🇹",["CDM", "CM"],78],["Lorenzo Pellegrini","🇮🇹",["CAM", "CM"],78],["Santiago Castro","🇦🇷",["ST"],78],["Marten de Roon","🇳🇱",["CDM"],78],["Nahuel Molina","🇦🇷",["RB"],78],["Rodrigo Mora","🇵🇹",["CAM", "RW"],78],["Konstantinos Koulierakis","🇬🇷",["CB"],77],["Mario Hermoso","🇪🇸",["CB"],77],["Devyne Rensch","🇳🇱",["RB"],76],["Niccolò Pisilli","🇮🇹",["CM"],76],["Daniele Ghilardi","🇮🇹",["CB"],76]]},
-  {club:"Como", crest:"COM", color:"#1a3b8e", league:"Serie A", aka:["Como"], players:[["Jean Butez","🇫🇷",["GK"],79],["Mauro Vigorito","🇮🇹",["GK"],70],["Nico Paz","🇦🇷",["CAM"],84],["Máximo Perrone","🇦🇷",["CDM", "CM"],80],["Martin Baturina","🇭🇷",["CAM", "CM"],80],["Trevoh Chalobah","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB"],80],["Lucas Da Cunha","🇫🇷",["CM", "CAM"],79],["Maxence Caqueret","🇫🇷",["CM"],79],["Assane Diao","🇸🇳",["LW", "RW"],79],["Jesús Rodríguez","🇪🇸",["RW", "LW"],79],["Álex Valle","🇪🇸",["LB"],78],["Anastasios Douvikas","🇬🇷",["ST"],78],["Jacobo Ramón","🇪🇸",["CB"],77],["Marc-Oliver Kempf","🇩🇪",["CB"],76],["Luis Milla","🇪🇸",["CM"],76],["Alberto Dossena","🇮🇹",["CB"],75],["Ivan Smolčić","🇭🇷",["RB"],75],["Jayden Addai","🇳🇱",["RW"],75],["Edoardo Goldaniga","🇮🇹",["CB"],73],["Zebedee Kennedy","🇸🇪",["ST"],70]]},
-  {club:"Paris Saint-Germain", crest:"PSG", color:"#004170", league:"Ligue 1", aka:["Paris Saint-Germain", "PSG"], players:[["Lucas Chevalier","🇫🇷",["GK"],83],["Matvey Safonov","🇷🇺",["GK"],79],["Ousmane Dembélé","🇫🇷",["RW", "ST"],90],["Vitinha","🇵🇹",["CM", "CDM"],89],["Khvicha Kvaratskhelia","🇬🇪",["LW"],88],["Achraf Hakimi","🇲🇦",["RB"],87],["Nuno Mendes","🇵🇹",["LB"],87],["João Neves","🇵🇹",["CM", "CDM"],87],["Désiré Doué","🇫🇷",["RW", "LW", "CAM"],86],["Marquinhos","🇧🇷",["CB"],85],["Willian Pacho","🇪🇨",["CB"],85],["Fabián Ruiz","🇪🇸",["CM"],83],["Warren Zaïre-Emery","🇫🇷",["CM", "RB"],82],["Illia Zabarnyi","🇺🇦",["CB"],81],["Ferran Torres","🇪🇸",["ST", "LW"],81],["Maghnes Akliouche","🇫🇷",["CAM", "RW"],80],["Lucas Hernandez","🇫🇷",["CB", "LB"],80],["Lucas Beraldo","🇧🇷",["CB", "LB"],77],["Lucas Digne","🇫🇷",["LB"],77],["Senny Mayulu","🇫🇷",["CM", "CAM"],77]]},
-  {club:"Marseille", crest:"OM", color:"#2faee0", league:"Ligue 1", aka:["Marseille", "Olympique de Marseille"], players:[["Jeffrey de Lange","🇳🇱",["GK"],74],["Jelle Van Neck","🇧🇪",["GK"],66],["Amine Gouiri","🇩🇿",["ST", "LW"],81],["Pierre-Emile Højbjerg","🇩🇰",["CDM", "CM"],81],["Igor Paixão","🇧🇷",["LW"],80],["Nayef Aguerd","🇲🇦",["CB"],80],["Angel Gomes","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM", "CAM"],79],["Geoffrey Kondogbia","🇨🇫",["CDM"],78],["Timothy Weah","🇺🇸",["RW", "RB"],78],["Amine Harit","🇲🇦",["CAM", "LW"],78],["Derek Cornelius","🇨🇦",["CB"],77],["CJ Egan-Riley","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB", "RB"],76],["Himad Abdelli","🇩🇿",["CM"],76],["Emerson Palmieri","🇮🇹",["LB"],76],["Neal Maupay","🇫🇷",["ST"],75],["Ulisses Garcia","🇨🇭",["LB"],75],["Bamo Meïté","🇨🇮",["CB"],73],["Faris Moumbagna","🇨🇲",["ST"],73],["Tochukwu Nnadi","🇳🇬",["CDM"],72]]},
+  {club:"Lazio", crest:"LAZ", color:"#87d8f7", league:"Serie A", aka:["Lazio"], players:[["Christos Mandas","🇬🇷",["GK"],78],["Edoardo Motta","🇮🇹",["GK"],72],["Nicolò Rovella","🇮🇹",["CDM", "CM"],81],["Mattia Zaccagni","🇮🇹",["LW"],80],["Gustav Isaksen","🇩🇰",["RW"],79],["Danilho Doekhi","🇳🇱",["CB"],78],["Nuno Tavares","🇵🇹",["LB"],78],["Kenneth Taylor","🇳🇱",["CM"],78],["Fisayo Dele-Bashiru","🇳🇬",["CM"],77],["Andrea Pinamonti","🇮🇹",["ST"],77],["Diogo Leite","🇵🇹",["CB"],76],["Tijjani Noslin","🇳🇱",["ST", "RW"],76],["Matteo Cancellieri","🇮🇹",["RW"],76],["Alfonso Pedraza","🇪🇸",["LB"],76],["Danilo Cataldi","🇮🇹",["CDM"],76],["Adam Marušić","🇲🇪",["RB", "LB"],76],["Luca Pellegrini","🇮🇹",["LB"],75],["Manuel Lazzari","🇮🇹",["RB"],75],["Reda Belahyane","🇲🇦",["CM"],74],["Oliver Provstgaard","🇩🇰",["CB"],74]]},
+  {club:"Inter Milan", crest:"INT", color:"#0068a8", league:"Serie A", aka:["Inter Milan", "Inter"], players:[["Ivan Provedel","🇮🇹",["GK"],80],["Josep Martínez","🇪🇸",["GK"],79],["Lautaro Martínez","🇦🇷",["ST"],87],["Nicolò Barella","🇮🇹",["CM"],86],["Alessandro Bastoni","🇮🇹",["CB"],86],["Marcus Thuram","🇫🇷",["ST"],84],["Hakan Çalhanoğlu","🇹🇷",["CDM", "CM"],83],["Federico Dimarco","🇮🇹",["LB", "LM"],85],["Manuel Akanji","🇨🇭",["CB"],84],["Benjamin Pavard","🇫🇷",["CB", "RB"],80],["Yann Bisseck","🇩🇪",["CB"],80],["John Stones","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB"],79],["Piotr Zieliński","🇵🇱",["CM"],79],["Curtis Jones","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM"],79],["Petar Sučić","🇭🇷",["CM"],80],["Luis Henrique","🇧🇷",["RM", "RW"],79],["Henrikh Mkhitaryan","🇦🇲",["CM", "CAM"],78],["Carlos Augusto","🇧🇷",["LB", "CB"],78],["Ange-Yoan Bonny","🇨🇮",["ST"],78],["Andy Diouf","🇫🇷",["CM"],76]]},
+  {club:"AC Milan", crest:"MIL", color:"#fb090b", league:"Serie A", aka:["AC Milan", "Milan"], players:[["Mike Maignan","🇫🇷",["GK"],86],["Pietro Terracciano","🇮🇹",["GK"],72],["Christian Pulisic","🇺🇸",["RW", "CAM"],84],["Adrien Rabiot","🇫🇷",["CM"],83],["Luka Modrić","🇭🇷",["CM"],82],["Strahinja Pavlović","🇷🇸",["CB"],81],["Gonçalo Ramos","🇵🇹",["ST"],78],["Fikayo Tomori","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB"],79],["Mario Gila","🇪🇸",["CB"],80],["Ardon Jashari","🇨🇭",["CDM", "CM"],79],["Alexis Saelemaekers","🇧🇪",["RW", "RB"],79],["Pervis Estupiñán","🇪🇨",["LB"],78],["Koni De Winter","🇧🇪",["CB"],78],["Ruben Loftus-Cheek","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM", "CAM"],76],["Matteo Gabbia","🇮🇹",["CB"],77],["Samuel Chukwueze","🇳🇬",["RW"],77],["Yunus Musah","🇺🇸",["CM", "RW"],77],["Davide Bartesaghi","🇮🇹",["LB"],77],["Francesco Camarda","🇮🇹",["ST"],74],["Warren Bondo","🇨🇩",["CDM"],74]]},
+  {club:"Roma", crest:"ROM", color:"#8e1f2f", league:"Serie A", aka:["Roma", "AS Roma"], players:[["Mile Svilar","🇷🇸",["GK"],85],["Devis Vásquez","🇨🇴",["GK"],74],["Manu Koné","🇫🇷",["CM"],83],["Evan Ndicka","🇨🇮",["CB"],81],["Matías Soulé","🇦🇷",["RW", "CAM"],82],["Donyell Malen","🇳🇱",["RW", "ST"],81],["Paulo Dybala","🇦🇷",["CAM", "RW"],78],["Gianluca Mancini","🇮🇹",["CB"],79],["Wesley","🇧🇷",["RB", "LB"],80],["Bryan Cristante","🇮🇹",["CDM", "CM"],77],["Lorenzo Pellegrini","🇮🇹",["CAM", "CM"],76],["Santiago Castro","🇦🇷",["ST"],78],["Marten de Roon","🇳🇱",["CDM"],77],["Nahuel Molina","🇦🇷",["RB"],77],["Rodrigo Mora","🇵🇹",["CAM", "RW"],78],["Konstantinos Koulierakis","🇬🇷",["CB"],77],["Mario Hermoso","🇪🇸",["CB"],76],["Devyne Rensch","🇳🇱",["RB"],76],["Niccolò Pisilli","🇮🇹",["CM"],76],["Daniele Ghilardi","🇮🇹",["CB"],76]]},
+  {club:"Como", crest:"COM", color:"#1a3b8e", league:"Serie A", aka:["Como"], players:[["Jean Butez","🇫🇷",["GK"],80],["Mauro Vigorito","🇮🇹",["GK"],70],["Nico Paz","🇦🇷",["CAM"],85],["Máximo Perrone","🇦🇷",["CDM", "CM"],81],["Martin Baturina","🇭🇷",["CAM", "CM"],80],["Trevoh Chalobah","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB"],79],["Lucas Da Cunha","🇫🇷",["CM", "CAM"],80],["Maxence Caqueret","🇫🇷",["CM"],79],["Assane Diao","🇸🇳",["LW", "RW"],80],["Jesús Rodríguez","🇪🇸",["RW", "LW"],80],["Álex Valle","🇪🇸",["LB"],78],["Anastasios Douvikas","🇬🇷",["ST"],79],["Jacobo Ramón","🇪🇸",["CB"],78],["Marc-Oliver Kempf","🇩🇪",["CB"],76],["Luis Milla","🇪🇸",["CM"],76],["Alberto Dossena","🇮🇹",["CB"],75],["Ivan Smolčić","🇭🇷",["RB"],75],["Jayden Addai","🇳🇱",["RW"],75],["Edoardo Goldaniga","🇮🇹",["CB"],73],["Zebedee Kennedy","🇸🇪",["ST"],70]]},
+  {club:"Paris Saint-Germain", crest:"PSG", color:"#004170", league:"Ligue 1", aka:["Paris Saint-Germain", "PSG"], players:[["Lucas Chevalier","🇫🇷",["GK"],82],["Matvey Safonov","🇷🇺",["GK"],81],["Ousmane Dembélé","🇫🇷",["RW", "ST"],88],["Vitinha","🇵🇹",["CM", "CDM"],89],["Khvicha Kvaratskhelia","🇬🇪",["LW"],87],["Achraf Hakimi","🇲🇦",["RB"],86],["Nuno Mendes","🇵🇹",["LB"],87],["João Neves","🇵🇹",["CM", "CDM"],86],["Désiré Doué","🇫🇷",["RW", "LW", "CAM"],85],["Marquinhos","🇧🇷",["CB"],84],["Willian Pacho","🇪🇨",["CB"],85],["Fabián Ruiz","🇪🇸",["CM"],82],["Warren Zaïre-Emery","🇫🇷",["CM", "RB"],82],["Illia Zabarnyi","🇺🇦",["CB"],81],["Ferran Torres","🇪🇸",["ST", "LW"],81],["Maghnes Akliouche","🇫🇷",["CAM", "RW"],80],["Lucas Hernandez","🇫🇷",["CB", "LB"],79],["Lucas Beraldo","🇧🇷",["CB", "LB"],77],["Lucas Digne","🇫🇷",["LB"],77],["Senny Mayulu","🇫🇷",["CM", "CAM"],78]]},
+  {club:"Marseille", crest:"OM", color:"#2faee0", league:"Ligue 1", aka:["Marseille", "Olympique de Marseille"], players:[["Jeffrey de Lange","🇳🇱",["GK"],74],["Jelle Van Neck","🇧🇪",["GK"],66],["Amine Gouiri","🇩🇿",["ST", "LW"],82],["Pierre-Emile Højbjerg","🇩🇰",["CDM", "CM"],81],["Igor Paixão","🇧🇷",["LW"],81],["Nayef Aguerd","🇲🇦",["CB"],80],["Angel Gomes","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CM", "CAM"],79],["Geoffrey Kondogbia","🇨🇫",["CDM"],78],["Timothy Weah","🇺🇸",["RW", "RB"],78],["Amine Harit","🇲🇦",["CAM", "LW"],78],["Derek Cornelius","🇨🇦",["CB"],77],["CJ Egan-Riley","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB", "RB"],76],["Himad Abdelli","🇩🇿",["CM"],76],["Emerson Palmieri","🇮🇹",["LB"],76],["Neal Maupay","🇫🇷",["ST"],75],["Ulisses Garcia","🇨🇭",["LB"],75],["Bamo Meïté","🇨🇮",["CB"],73],["Faris Moumbagna","🇨🇲",["ST"],73],["Tochukwu Nnadi","🇳🇬",["CDM"],72]]},
   {club:"Paris FC", crest:"PFC", color:"#1b2a4a", league:"Ligue 1", aka:["Paris FC"], players:[["Kevin Trapp","🇩🇪",["GK"],80],["Obed Nkambadio","🇫🇷",["GK"],72],["Ilan Kebbal","🇩🇿",["CAM", "LW"],79],["Moses Simon","🇳🇬",["LW"],78],["Maxime Lopez","🇫🇷",["CM"],77],["Otávio","🇧🇷",["CB"],76],["Lassine Sinayoko","🇲🇱",["ST"],76],["Pierre Lees-Melou","🇫🇷",["CDM", "CM"],76],["Jean-Philippe Krasso","🇨🇮",["ST"],75],["Luca Koleosho","🇮🇹",["RW", "LW"],75],["Diego Coppola","🇮🇹",["CB"],75],["Jonathan Ikoné","🇫🇷",["RW"],75],["Moustapha Mbow","🇸🇳",["CB"],74],["Hamari Traoré","🇲🇱",["RB"],74],["Thibault De Smet","🇧🇪",["LB"],74],["Pablo Pagis","🇫🇷",["LW"],73],["Emmanuel Mbemba","🇫🇷",["CB"],72],["Vincent Marchetti","🇫🇷",["CM"],72],["Patrick Zabi","🇨🇮",["CDM"],72],["Adama Camara","🇲🇱",["CM"],72]]},
-  {club:"Lyon", crest:"OL", color:"#1a3d8f", league:"Ligue 1", aka:["Lyon", "Olympique Lyonnais"], players:[["Dominik Greif","🇸🇰",["GK"],78],["Rémy Descamps","🇫🇷",["GK"],72],["Corentin Tolisso","🇫🇷",["CM", "CAM"],79],["Pavel Šulc","🇨🇿",["CAM", "ST"],79],["Moussa Niakhaté","🇸🇳",["CB"],79],["Nicolás Tagliafico","🇦🇷",["LB"],78],["Tanner Tessmann","🇺🇸",["CDM", "CM"],77],["Ernest Nuamah","🇬🇭",["RW"],77],["Clinton Mata","🇦🇴",["CB", "RB"],77],["Tyler Morton","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CDM", "CM"],77],["Keito Nakamura","🇯🇵",["LW"],76],["Abner","🇧🇷",["LB"],76],["Ruben Kluivert","🇳🇱",["CB", "LB"],75],["Mads Bidstrup","🇩🇰",["CM"],74],["Julien Duranville","🇧🇪",["RW"],73],["Felix Bacher","🇦🇹",["CB"],72],["Noah Nartey","🇩🇰",["CM"],72],["Khalis Merah","🇫🇷",["CM"],70]]},
-  {club:"AS Monaco", crest:"ASM", color:"#c40233", league:"Ligue 1", aka:["AS Monaco", "Monaco"], players:[["Lukas Hradecky","🇫🇮",["GK"],81],["Philipp Köhn","🇨🇭",["GK"],77],["Vanderson","🇧🇷",["RB"],80],["Denis Zakaria","🇨🇭",["CDM", "CB"],80],["Aleksandr Golovin","🇷🇺",["CAM", "LW"],80],["Lamine Camara","🇸🇳",["CM", "CDM"],79],["Folarin Balogun","🇺🇸",["ST"],79],["Mika Biereth","🇩🇰",["ST"],78],["Takumi Minamino","🇯🇵",["CAM", "RW"],78],["Mohammed Salisu","🇬🇭",["CB"],78],["Jordan Teze","🇳🇱",["CB", "RB"],77],["Matthis Abline","🇫🇷",["ST", "LW"],77],["Ansu Fati","🇪🇸",["LW"],77],["Christian Mawissa","🇫🇷",["CB"],76],["Eric Dier","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB", "CDM"],76],["Mamadou Coulibaly","🇫🇷",["CM"],73],["Flávio Nazinho","🇵🇹",["LB"],72],["Paris Brunner","🇩🇪",["LW"],72]]}
+  {club:"Lyon", crest:"OL", color:"#1a3d8f", league:"Ligue 1", aka:["Lyon", "Olympique Lyonnais"], players:[["Dominik Greif","🇸🇰",["GK"],78],["Rémy Descamps","🇫🇷",["GK"],72],["Corentin Tolisso","🇫🇷",["CM", "CAM"],80],["Pavel Šulc","🇨🇿",["CAM", "ST"],81],["Moussa Niakhaté","🇸🇳",["CB"],79],["Nicolás Tagliafico","🇦🇷",["LB"],78],["Tanner Tessmann","🇺🇸",["CDM", "CM"],77],["Ernest Nuamah","🇬🇭",["RW"],77],["Clinton Mata","🇦🇴",["CB", "RB"],77],["Tyler Morton","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CDM", "CM"],77],["Keito Nakamura","🇯🇵",["LW"],76],["Abner","🇧🇷",["LB"],76],["Ruben Kluivert","🇳🇱",["CB", "LB"],75],["Mads Bidstrup","🇩🇰",["CM"],74],["Julien Duranville","🇧🇪",["RW"],73],["Felix Bacher","🇦🇹",["CB"],72],["Noah Nartey","🇩🇰",["CM"],72],["Khalis Merah","🇫🇷",["CM"],70]]},
+  {club:"AS Monaco", crest:"ASM", color:"#c40233", league:"Ligue 1", aka:["AS Monaco", "Monaco"], players:[["Lukas Hradecky","🇫🇮",["GK"],81],["Philipp Köhn","🇨🇭",["GK"],77],["Vanderson","🇧🇷",["RB"],80],["Denis Zakaria","🇨🇭",["CDM", "CB"],80],["Aleksandr Golovin","🇷🇺",["CAM", "LW"],79],["Lamine Camara","🇸🇳",["CM", "CDM"],79],["Folarin Balogun","🇺🇸",["ST"],79],["Mika Biereth","🇩🇰",["ST"],78],["Takumi Minamino","🇯🇵",["CAM", "RW"],78],["Mohammed Salisu","🇬🇭",["CB"],78],["Jordan Teze","🇳🇱",["CB", "RB"],77],["Matthis Abline","🇫🇷",["ST", "LW"],77],["Ansu Fati","🇪🇸",["LW"],78],["Christian Mawissa","🇫🇷",["CB"],76],["Eric Dier","🏴󠁧󠁢󠁥󠁮󠁧󠁿",["CB", "CDM"],76],["Mamadou Coulibaly","🇫🇷",["CM"],73],["Flávio Nazinho","🇵🇹",["LB"],72],["Paris Brunner","🇩🇪",["LW"],72]]}
 ];
 (function applyCurrentClubs(){
   var moved = {};
@@ -1872,11 +1910,11 @@ function saveCollection(collection){
 function loadMySquad(){
   try{
     var raw = window.localStorage.getItem(SQUAD_KEY);
-    return raw ? JSON.parse(raw) : {formation:"4-3-3", assignments:{}};
+    return raw ? JSON.parse(raw) : {formation:"4-3-3", assignments:{}, roles:{}};
   }catch(e){ return {formation:"4-3-3", assignments:{}}; }
 }
 function saveMySquad(sq){
-  try{ window.localStorage.setItem(SQUAD_KEY, JSON.stringify({formation:sq.formation, assignments:sq.assignments})); }catch(e){}
+  try{ window.localStorage.setItem(SQUAD_KEY, JSON.stringify({formation:sq.formation, assignments:sq.assignments, roles:sq.roles || {}})); }catch(e){}
 }
 function loadCoins(){
   try{
@@ -2033,7 +2071,7 @@ var state = {
   var rawSquad = loadMySquad();
   var migrated = migrateCollection(rawCollection, rawSquad.assignments);
   state.collection = migrated.collection;
-  state.mySquad = {formation: rawSquad.formation || "4-3-3", assignments: migrated.assignments};
+  state.mySquad = {formation: rawSquad.formation || "4-3-3", assignments: migrated.assignments, roles: rawSquad.roles || {}};
   saveCollection(state.collection);
   saveMySquad(state.mySquad);
   state.coins = loadCoins();
@@ -2434,6 +2472,13 @@ function renderHome(root){
         '<p>Manage any club in 50 countries, from the top division to the bottom. Win promotion, earn prize money, sign players and win new trophies for CM Coins.</p>'+
         '<span class="mc-cta">'+(loadCareer() ? 'Continue your career →' : 'Start a career →')+'</span>'+
         '<span class="mc-stat">'+(function(){ var c = loadCareer(); return c ? esc(c.name)+' · season '+careerSeasonLabel(c.season, c.era || 0) : '5,000 clubs in 50 countries, top division to the bottom'; })()+'</span>'+
+      '</button>'+
+      '<button class="mode-card" data-action="go-store">'+
+        '<span class="mc-icon">🛒</span>'+
+        '<h3>Store</h3>'+
+        '<p>CM Coin packs, the Career Pass with every new career era, Skip season and No ads. The whole game stays free to play.</p>'+
+        '<span class="mc-cta">Open the Store →</span>'+
+        '<span class="mc-stat">'+(iapHas("career_pass") || iapHas("skip_season") || iapHas("no_ads") ? 'You own '+["career_pass","skip_season","no_ads"].filter(iapHas).map(function(k){ return IAP_ITEMS[k].name; }).join(', ') : 'From £0.79')+'</span>'+
       '</button>'+
       '<button class="mode-card" data-action="go-shop">'+
         '<span class="mc-icon">💰</span>'+
@@ -3259,7 +3304,7 @@ function mySquadFilled(){
     var uid = state.mySquad.assignments[idx];
     if(!uid) return;
     var card = state.collection.filter(function(c){ return c.uid===uid; })[0];
-    if(card) out.push({slot:s, card:card});
+    if(card) out.push({slot:s, card:card, idx:idx});
   });
   return out;
 }
@@ -3321,6 +3366,8 @@ function renderMySquad(root){
       '<div class="pitch-card"><div id="squad-pitch-mount"></div></div>'+
     '</div>';
 
+  var rf = FORMATIONS[state.mySquad.formation], rn = rf.slots.map(function(s, i){ var uid = state.mySquad.assignments[i], c = uid ? state.collection.filter(function(x){ return x.uid===uid; })[0] : null; return c ? c.n : null; });
+  if(rn.some(Boolean)) app.appendChild(el(rolesHTML("mysquad", rf.slots, rn, state.mySquad.roles || {})));
   root.appendChild(app);
   renderSquadPitch(qs("#squad-pitch-mount", app));
   renderSquadControl(qs("#squad-control-mount", app));
@@ -3392,6 +3439,44 @@ function mRel(k,x){ return k===0 ? x : 105-x; }
 function slotPitch(p){ return [Math.max(3.5, 4.5+(90-p.y)*0.7), p.x*0.68]; }
 function newMatchSeed(){ return (Math.random()*1e9)|0; }
 
+/* ---------- player roles (tactics) ----------
+   Each position has a few roles. A role moves strength between attack,
+   midfield and defence (so it's a real choice, never free points), and some
+   roles make a player more or less likely to be the one who shoots.
+   [key, name, what it does, {att,mid,def,gk} shift, shooting weight] */
+var ROLE_FB = [["fb","Full-back","Defends first and overlaps now and then.",{}],["wb","Wing-back","Bombs forward down the wing: more attack, more space behind him.",{att:2,def:-2},1.1],["dfb","Defensive full-back","Stays back: a solid defence, little attack.",{def:2,att:-2},0.7]];
+var ROLE_WM = [["wm","Wide midfielder","Works up and down the wing.",{}],["wgm","Winger","Stays wide to cross: more attack, less defending.",{att:2,def:-2},1.2],["dwm","Defensive midfielder","Tucks in to protect: better defence, less attack.",{def:2,att:-2},0.7]];
+var ROLE_W = [["w","Winger","Beats his man and crosses.",{}],["if","Inside forward","Cuts inside to shoot: scores more, less width.",{att:2,mid:-2},1.6],["dw","Defensive winger","Tracks back: better defence, less attack.",{def:2,att:-2},0.7]];
+var ROLES = {
+  GK:[["gk","Goalkeeper","Stays on his line and stops shots.",{}],["sk","Sweeper keeper","Rushes out to sweep behind the defence: a stronger back line, a bit weaker at saving shots.",{def:2,gk:-2}]],
+  CB:[["cd","Centre-back","Holds his position.",{}],["stp","Stopper","Steps out to win the ball early: a tougher defence, less help building play.",{def:2,mid:-2}],["bpd","Ball-playing defender","Passes out from the back: better build-up, a little weaker defending.",{mid:2,def:-2}]],
+  LB:ROLE_FB, RB:ROLE_FB,
+  CDM:[["anc","Anchor","Sits in front of the defence and shields it.",{}],["bw","Ball-winner","Hunts the ball: a stronger defence, less creativity.",{def:2,mid:-2}],["reg","Regista","Runs the game from deep: more creativity, less protection.",{mid:2,def:-2}]],
+  CM:[["b2b","Box-to-box","Does a bit of everything.",{}],["dlp","Deep-lying playmaker","Sits deep and passes: a better midfield, less attacking.",{mid:2,att:-2},0.7],["mez","Mezzala","Drifts forward into attack: more goals from midfield, less defending.",{att:2,def:-2},1.5]],
+  CAM:[["am","Playmaker","Creates chances for others.",{}],["ss","Shadow striker","Runs into the box: scores more, creates less.",{att:2,mid:-2},1.7]],
+  LM:ROLE_WM, RM:ROLE_WM, LW:ROLE_W, RW:ROLE_W,
+  ST:[["af","Advanced forward","Leads the line.",{}],["po","Poacher","Lives in the box: scores more, joins in less.",{att:2,mid:-2},1.9],["tm","Target man","Holds the ball up for others: better link-up play, fewer shots of his own.",{mid:2,att:-2},0.9],["f9","False 9","Drops deep to create: a better midfield, fewer goals of his own.",{mid:2,att:-2},0.6]]
+};
+function roleList(pos){ return ROLES[pos] || [["-","Normal","",{}]]; }
+function roleFor(pos, key){ var L = roleList(pos); for(var i=0; i<L.length; i++) if(L[i][0]===key) return L[i]; return L[0]; }
+var ROLE_SCALE = 0.5;
+/* Pick who shoots: like mpick (one random number), but roles change the odds. */
+function mpickShooter(ix, players){
+  var w = ix.map(function(i){ var r = roleFor(players[i].pos, players[i].role); return r[4] || 1; });
+  var tot = w.reduce(function(a, b){ return a+b; }, 0), x = mr()*tot;
+  for(var j=0; j<ix.length; j++){ x -= w[j]; if(x<0) return ix[j]; }
+  return ix[ix.length-1];
+}
+function rolesHTML(ctx, slots, names, roles){
+  return '<div class="card mcard roles-card"><h3>🧠 Player roles</h3><p class="section-note">Tell each player how to play. Roles change how your team attacks and defends, and who takes the shots.</p>'+
+    '<ul class="roles-list">'+slots.map(function(sl, i){
+      if(!names[i]) return '';
+      var L = roleList(sl.pos), cur = roleFor(sl.pos, roles[i]);
+      return '<li><div class="rl-top"><span class="pos-tag">'+sl.pos+'</span><b class="rl-n">'+esc(names[i])+'</b></div>'+
+        '<div class="rl-chips">'+L.map(function(r){ return '<button class="formation-chip'+(r[0]===cur[0] ? ' active' : '')+'" data-action="role-set" data-ctx="'+ctx+'" data-i="'+i+'" data-r="'+r[0]+'">'+esc(r[1])+'</button>'; }).join("")+'</div>'+
+        '<div class="section-note rl-d">'+esc(cur[2])+'</div></li>';
+    }).join("")+'</ul></div>';
+}
 function matchLines(t){
   var g = {GK:[],Defence:[],Midfield:[],Attack:[]};
   t.players.forEach(function(p,i){ g[POS_CATEGORY[p.pos]].push(i); });
@@ -3404,13 +3489,20 @@ function matchLines(t){
 function teamStrength(t){
   var g = matchLines(t);
   function a(ix){ return ix.reduce(function(s,i){ return s+t.players[i].r; },0)/ix.length; }
-  return {att:a(g.Attack)*.7+a(g.Midfield)*.3, mid:a(g.Midfield), def:a(g.Defence)*.8+a(g.GK)*.2, gk:a(g.GK), ovr:a(t.players.map(function(p,i){ return i; }))};
+  var S = {att:a(g.Attack)*.7+a(g.Midfield)*.3, mid:a(g.Midfield), def:a(g.Defence)*.8+a(g.GK)*.2, gk:a(g.GK), ovr:a(t.players.map(function(p,i){ return i; }))};
+  t.players.forEach(function(p){
+    if(!p.role) return;
+    var d = roleFor(p.pos, p.role)[3];
+    for(var k in d) S[k] += d[k]*ROLE_SCALE;
+  });
+  return S;
 }
 
 function yourMatchTeam(source){
   var players = [];
   if(source==="mysquad"){
-    mySquadFilled().forEach(function(x){ players.push({n:x.card.n, pos:x.slot.pos, r:x.card.rating, x:x.slot.x, y:x.slot.y}); });
+    var ro = state.mySquad.roles || {};
+    mySquadFilled().forEach(function(x){ players.push({n:x.card.n, pos:x.slot.pos, r:x.card.rating, x:x.slot.x, y:x.slot.y, role:ro[x.idx] || null}); });
   } else {
     state.slots.forEach(function(s){ if(s.player) players.push({n:s.player.n, pos:s.pos, r:Math.max(1, s.player.career - oopPenalty(s.player, s.pos)), x:s.x, y:s.y}); });
   }
@@ -3578,7 +3670,7 @@ function simulateMatch(teams){
     var gkI = G[o].GK[0];
     var card = mr()<.03 ? {t:"card", k:o, text:teams[o].players[mpick(G[o].Defence.concat(G[o].Midfield))].n+" is booked"} : null;
     if(mr() < mclamp(.30+(A.att-D.def)/50+HB/100, .12, .5+HB/100)){
-      var h1 = mpick(G[k].Midfield), h2 = mr()<.75 ? mpick(G[k].Attack) : mpick(G[k].Midfield);
+      var h1 = mpick(G[k].Midfield), h2 = mr()<.75 ? mpickShooter(G[k].Attack, teams[k].players) : mpickShooter(G[k].Midfield, teams[k].players);
       if(h2===h1) h2 = mpick(G[k].Attack);
       add(.4, lm(.15), ball, k, h0, card);
       add(1.3, lm(.5), mAbs(k, mrr(48,66), mrr(10,58)), k, h1, null);
@@ -3841,8 +3933,9 @@ function finishMatch(v){
     '<p class="mft num">'+sc[0]+' – '+sc[1]+'</p>'+
     mBarRows([["Possession",Math.round(st.poss[0]/P*100),Math.round(st.poss[1]/P*100),"%"],["Shots",st.sh[0],st.sh[1]],["On target",st.ot[0],st.ot[1]]], v.cols)+
     '<div class="mpotm"><small>Player of the match</small><b>'+esc(best.n || teams[best.k].players[best.i].n)+'</b> · '+esc(why)+'</div>'+(state.match && state.match.rankLine || '')+
-    '<div class="mres-actions">'+(state.match && state.match.career ? '<button class="btn btn-primary" data-action="career-home">Continue</button></div>' : '')+(state.match && state.match.career ? '<div class="hidden">' : '')+(state.match && state.match.online ? '<button class="btn btn-primary" data-action="online-rematch">Play them again</button>' : state.match && state.match.friend ? '<button class="btn btn-primary" data-action="match-rematch">Next match</button>' : '<button class="btn btn-primary" data-action="go-ranked">Draft your next XI</button>')+'<button class="btn" data-action="match-replay">Watch again</button>'+(state.match && state.match.friend ? '<button class="btn" data-action="go-friends">Friends</button>' : '<button class="btn" data-action="go-record">Rank &amp; record</button>')+'<button class="btn" data-action="match-copy">Copy result</button></div>';
+    '<div class="mres-actions">'+(state.match && state.match.career ? '<button class="btn btn-primary btn-huge" data-action="career-home">Back to your career ➜</button><button class="btn" data-action="match-copy">📋 Copy result</button></div>' : '')+(state.match && state.match.career ? '<div class="hidden">' : '')+(state.match && state.match.online ? '<button class="btn btn-primary" data-action="online-rematch">Play them again</button>' : state.match && state.match.friend ? '<button class="btn btn-primary" data-action="match-rematch">Next match</button>' : '<button class="btn btn-primary" data-action="go-ranked">Draft your next XI</button>')+'<button class="btn" data-action="match-replay">Watch again</button>'+(state.match && state.match.friend ? '<button class="btn" data-action="go-friends">Friends</button>' : '<button class="btn" data-action="go-record">Rank &amp; record</button>')+'<button class="btn" data-action="match-copy">Copy result</button></div>';
   box.classList.remove("hidden");
+  if(state.match && state.match.career){ try{ box.scrollIntoView({behavior:"smooth", block:"center"}); }catch(e){} }
 }
 function copyMatchResult(btn){
   var v = mv; if(!v) return;
@@ -4580,6 +4673,8 @@ function afterSignIn(user){
       online.ready = true; online.busy = false;
       if(state.screen==="welcome") state.screen = "home";
       startOnlineLoops();
+      iapAdsOff(iapHas("no_ads"));
+      if(iapKey() && (Object.keys(iapEnt()).length || (lsGet(IAP_CREDIT_KEY) || []).length)) setTimeout(iapInit, 2500);
       render();
     });
   });
@@ -4616,12 +4711,31 @@ function randHex(n){
   var a = new Uint8Array(n); crypto.getRandomValues(a);
   return Array.prototype.map.call(a, function(b){ return ("0"+b.toString(16)).slice(-2); }).join("").slice(0, n);
 }
-function authError(m){
+function authError(m, field){
   online.busy = false;
   TRK.ev("auth_fail", {why:String(m).slice(0, 60), mode:online.authMode || ""});
   var e = qs("#au-err"), b = qs("#au-go");
-  if(e) e.textContent = m;
+  qsa("#au-user, #au-pass").forEach(function(x){ x.classList.remove("field-bad"); });
+  var f = field ? qs(field==="pass" ? "#au-pass" : "#au-user") : null;
+  if(f){ f.classList.add("field-bad"); try{ f.focus(); }catch(err){} }
+  if(e){
+    e.textContent = "⚠️ "+m;
+    /* replay the flash, so pressing again with the same mistake still visibly answers */
+    e.classList.remove("ferr-flash"); void e.offsetWidth; e.classList.add("ferr-flash");
+  }
   if(b) b.disabled = false;
+}
+/* Say exactly what's wrong with the username box. */
+function authUserProblem(u, signup){
+  if(!u) return "Type your username first.";
+  if(u.indexOf("@")>=0) return "That's an email address. Use your username instead: the name you picked when you made your account.";
+  if(/\s/.test(u)) return "Usernames don't have spaces. Type it without the spaces.";
+  if(signup){
+    if(u.length<3) return "Your username needs at least 3 characters.";
+    if(u.length>20) return "Your username can be 20 characters at most.";
+    if(!USERNAME_RE.test(u)) return "Usernames can only use letters, numbers and _ .";
+  }
+  return "";
 }
 function renderAuth(root){
   var app = el('<div class="shell"></div>');
@@ -4635,11 +4749,11 @@ function renderAuth(root){
     '<div class="welcome-ball">⚽</div>'+
     '<h2>'+(su ? 'Create your account' : 'Log in')+'</h2>'+
     '<p class="section-note">'+(su ? 'Pick a username nobody else has. Friends add you by it, and it shows on the world leaderboard.' : 'Welcome back. Your squad, coins, record and rank load from your account.')+'</p>'+
-    '<input class="text-field" id="au-user" maxlength="20" autocomplete="username" placeholder="Username">'+
+    '<input class="text-field" id="au-user" maxlength="80" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Username">'+
     '<input class="text-field" id="au-pass" type="password" autocomplete="'+(su ? 'new-password' : 'current-password')+'" placeholder="Password'+(su ? ' (6+ characters)' : '')+'">'+
     (su ? '<p class="section-note" style="margin-top:8px;">3 to 20 letters, numbers or _ · no spaces</p>' : '')+
     '<p class="section-note ferr" id="au-err"></p>'+
-    '<div class="mres-actions"><button class="btn btn-primary" id="au-go" data-action="auth-submit">'+(su ? 'Create account' : 'Log in')+'</button></div>'+
+    '<div class="mres-actions"><button class="btn btn-primary btn-huge" id="au-go" data-action="auth-submit">'+(su ? 'Create account' : 'Log in')+'</button></div>'+
     '<p style="margin-top:14px;"><button class="link-btn" data-action="auth-toggle">'+(su ? 'Already have an account? Log in' : 'New here? Create an account')+'</button></p>'+
   '</div>'+
   '<div class="site-intro"><h3>What is Football XI?</h3>'+
@@ -4648,7 +4762,8 @@ function renderAuth(root){
   root.appendChild(app);
   var u = qs("#au-user", app), p = qs("#au-pass", app);
   if(online.authU) u.value = online.authU;
-  u.addEventListener("input", function(){ online.authU = u.value; });
+  u.addEventListener("input", function(){ online.authU = u.value; u.classList.remove("field-bad"); });
+  p.addEventListener("input", function(){ p.classList.remove("field-bad"); });
   p.addEventListener("keydown", function(e){ if(e.key==="Enter") authSubmit(); });
   setTimeout(function(){ (u.value ? p : u).focus(); }, 0);
 }
@@ -4656,16 +4771,16 @@ function authSubmit(){
   if(online.busy) return;
   var u = (qs("#au-user").value || "").trim(), pw = qs("#au-pass").value || "";
   var btn = qs("#au-go");
-  if(online.authMode==="signup"){
-    if(!USERNAME_RE.test(u)) return authError("Usernames are 3 to 20 letters, numbers or _ (no spaces).");
-    if(pw.length<6) return authError("Your password needs at least 6 characters.");
-  } else if(!u || !pw) return authError("Type your username and password.");
+  var su = online.authMode==="signup", up = authUserProblem(u, su);
+  if(up) return authError(up, "user");
+  if(!pw) return authError("Type your password.", "pass");
+  if(su && pw.length<6) return authError("Your password needs at least 6 characters.", "pass");
   online.busy = true; if(btn) btn.disabled = true;
   qs("#au-err").textContent = "";
   if(online.authMode==="signup"){
     sb.rpc("username_available", {u:u}).then(function(r){
       if(r.error) return authError("Couldn't reach the server. Check your connection and try again.");
-      if(!r.data) return authError("Someone already has that username. Try another one.");
+      if(!r.data) return authError("Someone already has that username. Try another one.", "user");
       var email = "p"+randHex(14)+"@"+(CFG.emailDomain || "players.footballxi.invalid");
       return sb.auth.signUp({email:email, password:pw, options:{data:{username:u}}}).then(function(r2){
         if(r2.error) return authError(/already|unique|duplicate|Database error/i.test(r2.error.message) ? "Someone already has that username. Try another one." : r2.error.message);
@@ -4677,9 +4792,9 @@ function authSubmit(){
   } else {
     sb.rpc("login_email", {u:u}).then(function(r){
       if(r.error) return authError("Couldn't reach the server. Check your connection and try again.");
-      if(!r.data) return authError("There's no player called "+u+".");
+      if(!r.data) return authError("There's no player called "+u+". Check the spelling, or create an account.", "user");
       return sb.auth.signInWithPassword({email:r.data, password:pw}).then(function(r2){
-        if(r2.error) return authError(/invalid/i.test(r2.error.message) ? "Wrong password." : r2.error.message);
+        if(r2.error) return authError(/invalid/i.test(r2.error.message) ? "Wrong password. Try again." : r2.error.message, /invalid/i.test(r2.error.message) ? "pass" : null);
         TRK.ev("login", {});
         afterSignIn(r2.data.user);
       });
@@ -5151,6 +5266,9 @@ var CAREER_ERAS = {
   2006:{w:"FXI_WORLD06", src:"career-world-2006.js?v=3", sq:"FXI_SQ06", dir:"career-squads-2006/", sqv:2, base:2005, label:"2006", subs:3},
   1990:{w:"FXI_WORLD90", src:"career-world-1990.js?v=1", sq:"FXI_SQ90", dir:"career-squads-1990/", sqv:1, base:1988, label:"1990", subs:2}
 };
+/* Eras marked paid:true need the Career Pass (Store). 2026, 2006 and 1990 stay free. */
+function careerPaidEras(){ return Object.keys(CAREER_ERAS).filter(function(k){ return CAREER_ERAS[k].paid; }).map(Number); }
+function careerEraLocked(era){ var e = CAREER_ERAS[era]; return !!(e && e.paid && !iapHas("career_pass")); }
 function careerEraNow(){ return career ? (career.era || 0) : (state.careerEra || 0); }
 function careerEraInfo(era){ return CAREER_ERAS[era==null ? careerEraNow() : era] || CAREER_ERAS[0]; }
 /* a classic world (2006 or 1990) rather than today's */
@@ -5653,8 +5771,10 @@ function careerMyXI(name, crest, color){
   var auto = careerBestXI(career.squad.filter(function(p){ return !used[p.k]; }), career.formation, name, crest, color, f.slots);
   var players = f.slots.map(function(s, i){
     var p = chosen[i];
-    if(p) return {k:p.k, n:p.n, pos:s.pos, r:p.rating-careerFitPenalty(p, s.pos), x:s.x, y:s.y};
-    return auto.players[i];
+    var role = (career.slotRole || [])[i] || null;
+    if(p) return {k:p.k, n:p.n, pos:s.pos, r:p.rating-careerFitPenalty(p, s.pos), x:s.x, y:s.y, role:role};
+    var ap = auto.players[i]; if(ap && role){ ap = Object.assign({}, ap, {role:role}); }
+    return ap;
   });
   return {name:name, crest:crest, color:color, players:players};
 }
@@ -5768,7 +5888,7 @@ function careerAcademyRating(){ var c = careerCountry(); return c && career ? Ma
 var _careerTeamCache = {};
 function careerTeam(id){
   var club = careerClub(id), cr = careerCrestOf(club), mine = id===career.club;
-  var key = career.season+"|"+id+"|"+(mine ? career.formation+"|"+(career.slotPos || []).join(",")+"|"+(career.slotXY || []).map(function(q){ return q ? q.x+"/"+q.y : ""; }).join(",")+"|"+(career.xi || []).join(",")+"|"+career.squad.map(function(p){ return p.k+p.rating; }).join(",") : Object.keys(career.taken || {}).length);
+  var key = career.season+"|"+id+"|"+(mine ? career.formation+"|"+(career.slotPos || []).join(",")+"|"+(career.slotXY || []).map(function(q){ return q ? q.x+"/"+q.y : ""; }).join(",")+"|"+(career.xi || []).join(",")+"|"+(career.slotRole || []).join(",")+"|"+career.squad.map(function(p){ return p.k+p.rating; }).join(",") : Object.keys(career.taken || {}).length);
   if(_careerTeamCache[id] && _careerTeamCache[id].key===key) return _careerTeamCache[id].team;
   var team = mine ? careerMyXI(club.n, cr.crest, cr.color) : careerBestXI(careerRoster(id), "4-3-3", club.n, cr.crest, cr.color);
   team.bench = mine ? careerMyBench(team) : careerAutoBench(careerRoster(id), team);
@@ -7320,7 +7440,7 @@ function renderCareer(root){
   careerWkHome();
   careerForfeitIfLeft();
   var c = careerCountry(), club = careerClub(career.club), tab = state.careerTab || "overview";
-  var tabs = [["overview","Overview"],["table","Table"],["cups","Cups"],["squad","Squad"],["potential","Potential"],["coaches","Coaches"],["scouting","Scouting"],["transfers","Transfers"],["bank","CM Bank"],["leagues","Leagues"],["fixtures","Fixtures"],["history","History"]].map(function(t){
+  var tabs = [["overview","🏠 Overview"],["squad","👕 Squad & sell"],["transfers","🔁 Transfers"],["table","📊 Table"],["fixtures","📅 Fixtures"],["cups","🏆 Cups"],["potential","📈 Potential"],["coaches","🧑‍🏫 Coaches"],["scouting","🔍 Scouting"],["bank","🏦 CM Bank"],["leagues","🌍 Leagues"],["history","📜 History"]].map(function(t){
     return '<button class="formation-chip'+(t[0]===tab ? ' active' : '')+'" data-action="career-tab" data-tab="'+t[0]+'">'+t[1]+'</button>';
   }).join("");
   var body = tab==="table" ? careerTableHTML() : tab==="squad" ? careerSquadHTML() : tab==="potential" ? careerPotentialHTML() : tab==="coaches" ? careerCoachesHTML() : tab==="scouting" ? careerScoutingHTML() : tab==="transfers" ? careerTransfersHTML()
@@ -7334,6 +7454,7 @@ function renderCareer(root){
     '<div class="car-tabs">'+tabs+'</div>'+body+siteFooterHTML()+careerNegHTML();
   root.appendChild(app);
   careerBindSearch(app);
+  careerWarmUp();
   var nof = qs("#neg-offer", app);
   if(nof){ nof.focus(); nof.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); careerNegOffer(nof.value); } }); }
 }
@@ -7353,6 +7474,13 @@ function careerBindSearch(app){
 }
 
 /* New career, step one: today's world or the 2006-07 classic world. */
+function careerPassCardsHTML(){
+  var paid = careerPaidEras().sort(function(a, b){ return a-b; }), own = iapHas("career_pass");
+  if(!paid.length) return '<button class="car-era-card locked" data-action="go-store"><span class="ce-year">🔒 More eras</span><b>Career Pass</b><span class="section-note">More careers from 1990 to today are on the way, all in one Career Pass. See the Store.</span></button>';
+  return paid.map(function(y){ var e = CAREER_ERAS[y];
+    return '<button class="car-era-card'+(own ? '' : ' locked')+'" data-action="career-era" data-era="'+y+'"><span class="ce-year">'+(own ? '' : '🔒 ')+esc(e.year || e.label)+'</span><b>'+esc(e.label)+' career</b><span class="section-note">'+esc(e.blurb || '')+(own ? '' : ' Career Pass.')+'</span></button>';
+  }).join("");
+}
 function careerEraHTML(){
   var nSlots = careerIndex().slots.length;
   return '<div class="draft-head"><div class="draft-id"><h2>Career</h2><span class="formation-tag">Start a new career</span></div>'+
@@ -7361,6 +7489,7 @@ function careerEraHTML(){
       '<button class="car-era-card" data-action="career-era" data-era="0"><span class="ce-year">2026-27</span><b>This season</b><span class="section-note">Today\'s players and clubs in 50 countries, plus 39 wonderkids in youth academies.</span></button>'+
       '<button class="car-era-card classic" data-action="career-era" data-era="2006"><span class="ce-year">2006-07</span><b>2006 career</b><span class="section-note">Every country, club and squad as it was in 2006. The wonderkids are the young players of 2006 who went on to become great, from age 14, and they cost only €5K to €15K.</span></button>'+
       '<button class="car-era-card retro" data-action="career-era" data-era="1990"><span class="ce-year">1989-90</span><b>1990 career</b><span class="section-note">Maradona\'s Napoli, Van Basten\'s Milan, West Germany, the Soviet Union and Yugoslavia. The wonderkids are the young players of 1989 who went on to become great (Zidane, Figo, Del Piero, Giggs, Beckham…), from age 14, and they cost only €5K to €15K.</span></button>'+
+      careerPassCardsHTML()+
     '</div></div>';
 }
 /* Setup: country → division → group → club. */
@@ -7469,10 +7598,10 @@ function careerOverviewHTML(){
       main = '<div class="card mcard car-next"><h3>Matchday '+(career.round+1)+' · '+(fx.home ? 'home' : 'away')+'</h3>'+
         '<div class="car-vs"><span>'+careerCrestId(career.club, 40)+'<b>'+esc(you.name)+'</b><small class="num">'+you.ovr+' OVR</small></span><em>vs</em>'+
         '<span>'+careerCrestId(oid, 40)+'<b>'+esc(opp.name)+'</b><small class="num">'+opp.ovr+' OVR</small></span></div>'+
-        '<div class="ucl-actions">'+careerSimBtn('btn btn-primary', '▶ Play match', 'career-play')+careerSimBtn('btn', '⏩ Quick sim')+'</div>'+pay+'</div>';
+        '<div class="ucl-actions">'+careerSimBtn('btn btn-primary', '▶ Play match', 'career-play')+careerSimBtn('btn', '⏩ Quick sim')+careerSkipBtn()+'</div>'+pay+'</div>';
     } else {
       main = '<div class="card mcard car-next"><h3>Matchday '+(career.round+1)+' · rest week</h3><p class="section-note">No match for your club this week.</p>'+
-        '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-sim">⏩ Play the matchday</button>'+simAll+'</div></div>';
+        '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-sim">⏩ Play the matchday</button>'+simAll+careerSkipBtn()+'</div></div>';
     }
   }
   if(career.coachNews && !career.coachEvent) main = '<div class="car-hint">📋 '+esc(career.coachNews)+'</div>'+main;
@@ -7745,7 +7874,7 @@ function careerSquadHTML(){
       }).join("")+'</div>'+
       '<p class="section-note" style="margin-top:8px;">Now tap or drag another player to swap him in, or tap him again to cancel.</p>'+
       '<div class="ucl-actions" style="justify-content:flex-start;">'+(sp!==slots[i].base ? '<button class="btn btn-ghost" data-action="career-slotpos" data-i="'+i+'" data-pos="'+slots[i].base+'">Back to '+slots[i].base+'</button>' : '')+
-      (selP && !selP.loan ? '<button class="btn btn-ghost" data-action="career-sell" data-key="'+esc(selP.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(selP.rating))+'</button>' : '')+
+      (selP && !selP.loan ? '<button class="btn btn-sell" data-action="career-sell" data-key="'+esc(selP.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(selP.rating))+'</button>' : '')+
       '<button class="btn" data-action="career-lu" data-loc="'+sel+'">Done</button></div></div>';
   } else if(sel && selP){
     panel = '<div class="car-hint">Now tap or drag <b>'+esc(selP.n)+'</b> onto a player on the pitch'+(sel[0]==="r" ? ' or a sub' : ', another sub, or the reserves')+' to swap them.</div>';
@@ -7760,7 +7889,7 @@ function careerSquadHTML(){
   function sellLoan(p){
     if(p.loan) return '<span class="car-loan">On loan from '+esc(p.loan.club)+' until '+careerSeasonLabel(p.loan.season)+'</span>';
     if(sel) return '';
-    return '<button class="btn btn-ghost" data-action="career-sell" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(p.rating))+'</button>'+
+    return '<button class="btn btn-sell" data-action="career-sell" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(p.rating))+'</button>'+
       (state.careerLoanOut===p.k ? [1, 2].map(function(y){ return '<button class="btn btn-primary" data-action="career-loan-out" data-key="'+esc(p.k)+'" data-y="'+y+'">'+y+' season'+(y===2 ? 's' : '')+' · +'+fmtMoney(careerLoanOutFee(p, y))+'</button>'; }).join("") :
       '<button class="btn btn-ghost" data-action="career-loan-out" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>Loan out</button>');
   }
@@ -7773,14 +7902,28 @@ function careerSquadHTML(){
   var lent = (career.loanedOut || []).map(function(x){ return '<li><b class="num car-r">'+x.p.rating+'</b><span class="grow"><b>'+x.p.nat+' '+esc(x.p.n)+'</b><br><span class="section-note">'+x.p.pos.join(" · ")+(careerAge(x.p) ? ' · age '+careerAge(x.p) : '')+' · '+careerPotTag(x.p)+' · back in '+careerSeasonLabel(x.season+1)+'</span></span><span class="car-loan">On loan</span></li>'; }).join("");
   return '<div class="card mcard"><h3>Formation</h3><div class="formation-grid">'+chips+'</div>'+
       '<p class="section-note" style="margin-top:8px;">Team overall: <b class="num">'+you.ovr+'</b> · squad '+career.squad.length+'/'+CAREER_SQUAD_MAX+' · squad value '+fmtMoney(worth)+'</p>'+
-      '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn" data-action="career-auto">Auto-pick best XI</button>'+((career.slotPos || []).some(Boolean) || (career.slotXY || []).some(Boolean) ? '<button class="btn btn-ghost" data-action="career-slotpos-reset">Reset positions</button>' : '')+'</div></div>'+
+      '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn btn-sell" data-action="career-sell-jump">💰 Sell players</button><button class="btn" data-action="career-auto">Auto-pick best XI</button>'+((career.slotPos || []).some(Boolean) || (career.slotXY || []).some(Boolean) ? '<button class="btn btn-ghost" data-action="career-slotpos-reset">Reset positions</button>' : '')+'</div></div>'+
     '<div class="card mcard"><h3>Starting XI</h3><p class="section-note">Drag a player onto another player to swap them, or drag him to an empty part of the pitch to move him there: he plays the position for that area. You can also tap two players to swap them. Tap a player to change the position he plays (make a CM a CDM, say). Red ratings mean he\'s out of position and loses a few points.</p>'+
       '<div class="car-pitch-wrap">'+pitch+'</div>'+panel+'</div>'+
     '<div class="card mcard"><h3>Substitutes <span class="section-note">('+subs.length+'/'+CAREER_SUBS+')</span></h3><p class="section-note">Your 9 subs. Drag by ⠿ or tap Move to swap them with a starter or a reserve.</p><ul class="car-list" data-drop="r">'+subRows+'</ul></div>'+
     '<div class="card mcard"><h3>Reserves</h3>'+(reserves ? '<ul class="car-list" data-drop="r">'+reserves+'</ul>' : '<p class="section-note" data-drop="r">No reserves. Drop a sub here to take him off the bench, or sign players in Transfers.</p>')+
       (lent ? '<h3 style="margin-top:14px;">Loaned out</h3><ul class="car-list">'+lent+'</ul>' : '')+
       '<p class="section-note">Loan out a sub or reserve and he plays every week at another club, so he grows like a starter, and comes back when the loan ends. Loans last 1 or 2 seasons. Players you loaned in go back to their club when the loan ends and can\'t be sold.</p>'+
-      '<p class="section-note">You can sell any player, starters too: the best player left takes a sold starter\'s place. You get 85% of a player\'s value when you sell him.'+(canSell ? '' : ' You need at least '+CAREER_SQUAD_MIN+' players, so you can\'t sell anyone right now.')+'</p></div>';
+      '</div>'+
+    rolesHTML("career", careerSlots(), you.players.map(function(p){ return p.n; }), career.slotRole || [])+
+    careerSellCardHTML(canSell, inXI, onSub);
+}
+/* Every player in one list with a clear Sell button, starters included. */
+function careerSellCardHTML(canSell, inXI, onSub){
+  var list = career.squad.slice().sort(function(a, b){ return b.rating-a.rating; }).map(function(p){
+    var where = inXI[p.k] ? 'Starting XI' : onSub[p.k] ? 'Sub' : 'Reserve';
+    var btn = p.loan ? '<span class="car-loan">On loan: can\'t sell</span>' :
+      '<button class="btn btn-sell" data-action="career-sell" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>💰 Sell '+fmtMoney(careerSellValue(p.rating))+'</button>';
+    return '<li><b class="num sl-r">'+p.rating+'</b><span class="sl-n"><b>'+p.nat+' '+esc(p.n)+'</b><span class="section-note">'+p.pos[0]+' · '+where+(careerAge(p) ? ' · age '+careerAge(p) : '')+'</span></span>'+btn+'</li>';
+  }).join("");
+  return '<div class="card mcard" id="car-sell"><h3>💰 Sell players</h3>'+
+    '<p class="section-note">You get 85% of a player\'s value when you sell him. You can sell starters too: the best player left takes his place.'+(canSell ? '' : ' <b>You need at least '+CAREER_SQUAD_MIN+' players, so you can\'t sell anyone right now.</b>')+'</p>'+
+    '<ul class="sell-list">'+list+'</ul></div>';
 }
 /* Transfer search, FIFA-style: nothing is listed until you search for a
    name or set a filter (position, nationality, age, rating, price, where
@@ -7865,6 +8008,33 @@ function careerMarketRows(){
       careerMarketButtons(p)+'</li>';
   }).join("")+'</ul>';
 }
+/* Career tabs: light up the tapped tab straight away, then build the tab on
+   the next frame, so a slow phone never looks like it ignored the tap (people
+   were tapping tabs again and again). A second tap while it's opening does nothing. */
+var _careerTabPending = null;
+function careerOpenTab(tab){
+  if(_careerTabPending===tab) return;
+  _careerTabPending = tab;
+  qsa('.car-tabs .formation-chip').forEach(function(b){ b.classList.toggle("active", b.getAttribute("data-tab")===tab); });
+  var tabsEl = qs('.car-tabs'); if(tabsEl) tabsEl.classList.add("car-tabs-busy");
+  requestAnimationFrame(function(){ setTimeout(function(){
+    _careerTabPending = null;
+    if(state.screen!=="career") return;
+    state.careerSel = null; state.careerTab = tab;
+    if(tab==="squad" && career && career.wkNews){ career.wkNews = null; saveCareer(); }
+    if(tab==="scouting" && career && career.scoutNews){ career.scoutNews = null; saveCareer(); }
+    render();
+  }, 0); });
+}
+/* Build the slow lookups (the world transfer market, every club's rating)
+   while the player is reading the overview, so those tabs open instantly. */
+var _careerWarmFor = null;
+function careerWarmUp(){
+  if(!career || _careerWarmFor===career) return;
+  _careerWarmFor = career;
+  var idle = window.requestIdleCallback || function(f){ return setTimeout(f, 1200); };
+  idle(function(){ try{ if(career && state.screen==="career"){ careerMarket(); var c = careerCountry(); (career.pyr || []).forEach(function(gs){ gs.forEach(function(g){ g.forEach(function(id){ careerOvr(id); }); }); }); } }catch(e){} });
+}
 function careerTransfersHTML(){
   var F = careerMF(), c = careerCountry();
   function sel(key, label, opts){
@@ -7905,7 +8075,7 @@ function careerBankHTML(){
     return '<button class="car-pack'+(ok ? '' : ' off')+'" data-action="career-bank" data-n="'+p[0]+'"'+(ok ? '' : ' disabled')+'><span class="cp-money">'+fmtMoney(p[1])+'</span><span class="cp-cost">'+fmtCM(p[0])+'</span></button>';
   }).join("")+'</div>';
   return '<div class="card mcard"><h3>CM Bank: exchange CM Coins for club money</h3>'+
-    '<p class="section-note">You have '+fmtCM(careerCM())+' CM Coins (shared by all your careers) and '+moneyHTML(career.money)+'. Pick a pack: the bigger ones give you more money per coin.</p>'+packs+'</div>'+
+    '<p class="section-note">You have '+fmtCM(careerCM())+' CM Coins (shared by all your careers) and '+moneyHTML(career.money)+'. Pick a pack: the bigger ones give you more money per coin.</p>'+packs+'<div class="ucl-actions"><button class="btn btn-primary" data-action="go-store">🛒 Get more CM Coins</button></div></div>'+
     '<div class="card mcard"><h3>Trophies</h3><p class="section-note">Every league title is worth '+fmtCM(CAREER_LEAGUE_CM)+', the Champions League '+fmtCM(CAREER_CUP_CM.ucl)+'. You only earn CM Coins the first time you win each trophy, in any of your careers.</p>'+careerTrophyGridHTML()+'</div>';
 }
 /* Every division of your country: who's in it, and last season's champions. */
@@ -7965,6 +8135,199 @@ function careerHistoryHTML(){
   return '<div class="card mcard"><h3>Trophy cabinet</h3>'+trophies+'</div><div class="card mcard"><h3>Seasons</h3>'+seasons+'</div>';
 }
 
+/* ---------- Store: real-money purchases ----------
+   RevenueCat runs the purchases: Apple's in-app purchases in the iPhone app and
+   Stripe on the website, both tied to the player's Football XI account (their
+   Supabase user id), so anything bought on one works on the other.
+   Turned on by the two public RevenueCat keys in config.js; until they are there
+   the Store shows its prices with "Coming soon". */
+var IAP_ITEMS = {
+  career_pass:{id:"fxi_career_pass", ent:"career_pass", icon:"🗓️", name:"Career Pass", price:"£9.99",
+    desc:"Every new career era from 1990 to today. The 2026, 2006 and 1990 careers stay free for everyone."},
+  no_ads:{id:"fxi_no_ads", ent:"no_ads", icon:"🚫", name:"No ads", price:"£5.99",
+    desc:"Turns off every ad in Football XI for good, on the website and in the app."},
+  skip_season:{id:"fxi_skip_season", ent:"skip_season", icon:"⏭️", name:"Skip season", price:"£6.99",
+    desc:"A Skip to end of season button in every career: all your matches are played for you in a few seconds. Buy once, use it every season."}
+};
+var IAP_COINS = [[50,"fxi_cm_50","£0.79"],[175,"fxi_cm_175","£1.99"],[300,"fxi_cm_300","£2.99"],[500,"fxi_cm_500","£3.99"],
+  [1000,"fxi_cm_1000","£6.99"],[2500,"fxi_cm_2500","£15.99"],[8000,"fxi_cm_8000","£40.99"]];
+var IAP_ENT_KEY = "fxi_ent_v1", IAP_CREDIT_KEY = "eleven_iap_credited";
+var iap = {state:"", err:"", busy:"", pk:{}, price:{}, ent:null, sdk:null};
+function iapIsApp(){ return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); }
+function iapKey(){ var c = window.FXI_CONFIG || {}; return iapIsApp() ? (c.revenuecatIosKey || "") : (c.revenuecatWebKey || ""); }
+function iapOn(){ return !!(iapKey() && online.user); }
+function iapUid(){ return online.user ? online.user.id : ""; }
+/* What this account owns, as last confirmed by RevenueCat (kept on this device
+   so No ads works from the first second; RevenueCat stays the real record). */
+function iapEnt(){
+  if(iap.ent && iap.ent.uid===iapUid()) return iap.ent.e;
+  var c = lsGet(IAP_ENT_KEY);
+  return c && c.uid===iapUid() ? c.e : {};
+}
+function iapHas(k){ return !!iapEnt()[IAP_ITEMS[k].ent]; }
+function iapPrice(id, fallback){ return iap.price[id] || fallback; }
+function iapCoinsFor(id){ for(var i=0; i<IAP_COINS.length; i++) if(IAP_COINS[i][1]===id) return IAP_COINS[i][0]; return 0; }
+function iapAdsOff(on){
+  try{ if(on) localStorage.setItem("fxi_noads", "1"); else localStorage.removeItem("fxi_noads"); }catch(e){}
+  document.body.classList.toggle("noads", !!on);
+  if(on) (window.adsbygoogle = window.adsbygoogle || []).pauseAdRequests = 1;
+}
+/* Every purchase result comes through here: unlocks, and CM Coins for any coin
+   pack not yet paid out (each store transaction is paid out once, and the list
+   is saved with the account so a new phone doesn't pay it again). */
+function iapApply(ci){
+  if(!ci) return;
+  var act = (ci.entitlements && ci.entitlements.active) || {}, e = {};
+  Object.keys(act).forEach(function(k){ e[k] = true; });
+  iap.ent = {uid:iapUid(), e:e};
+  lsSet(IAP_ENT_KEY, iap.ent);
+  iapAdsOff(!!e.no_ads);
+  var done = lsGet(IAP_CREDIT_KEY) || [], got = 0;
+  (ci.nonSubscriptionTransactions || []).forEach(function(t){
+    var n = iapCoinsFor(t.productIdentifier), tid = t.transactionIdentifier || t.storeTransactionId;
+    if(!n || !tid || done.indexOf(tid)!==-1) return;
+    done.push(tid); careerAddCM(n); got += n;
+  });
+  if(got){ lsSet(IAP_CREDIT_KEY, done); if(typeof pushSave==="function") pushSave(); iapFlash("+"+got.toLocaleString()+" CM Coins added. Thank you!"); }
+}
+function iapFlash(msg){
+  var d = document.createElement("div"); d.className = "iap-flash"; d.textContent = msg;
+  document.body.appendChild(d); setTimeout(function(){ d.remove(); }, 3600);
+}
+function iapLoadWebSdk(){
+  if(window.Purchases && window.Purchases.Purchases) return Promise.resolve(window.Purchases.Purchases);
+  return new Promise(function(ok, bad){
+    var s = document.createElement("script"); s.src = "vendor/purchases.umd.js?v=1.84.2";
+    s.onload = function(){ window.Purchases && window.Purchases.Purchases ? ok(window.Purchases.Purchases) : bad(new Error("sdk")); };
+    s.onerror = function(){ bad(new Error("sdk")); };
+    document.head.appendChild(s);
+  });
+}
+/* Connects to the store for this account and loads prices and what's owned. */
+function iapInit(){
+  if(!iapOn()) return Promise.resolve(false);
+  if(iap.state==="ready" && iap.uid===iapUid()) return Promise.resolve(true);
+  if(iap.loading) return iap.loading;
+  iap.state = "loading"; iap.err = "";
+  var uid = iapUid(), P;
+  var p = iapIsApp()
+    ? (function(){
+        P = Capacitor.Plugins.Purchases;
+        if(!P) return Promise.reject(new Error("plugin"));
+        var go = iap.sdk ? P.logIn({appUserID:uid}) : P.configure({apiKey:iapKey(), appUserID:uid});
+        iap.sdk = P;
+        return go.then(function(){ return P.getOfferings(); }).then(function(o){
+          iapPackages(o, function(pk){ return pk.product.identifier; }, function(pk){ return pk.product.priceString; });
+          return P.getCustomerInfo();
+        }).then(function(r){ iapApply(r.customerInfo); });
+      })()
+    : iapLoadWebSdk().then(function(Purchases){
+        var inst = Purchases.isConfigured() ? Purchases.getSharedInstance() : Purchases.configure({apiKey:iapKey(), appUserId:uid});
+        iap.sdk = inst;
+        return (inst.getAppUserId && inst.getAppUserId()!==uid ? inst.changeUser(uid) : Promise.resolve()).then(function(){ return inst.getOfferings(); });
+      }).then(function(o){
+        iapPackages(o, function(pk){ return (pk.webBillingProduct || pk.rcBillingProduct || pk.product).identifier; },
+          function(pk){ var pr = pk.webBillingProduct || pk.rcBillingProduct || pk.product; return pr.currentPrice ? pr.currentPrice.formattedPrice : ""; });
+        return iap.sdk.getCustomerInfo();
+      }).then(iapApply);
+  iap.loading = p.then(function(){ iap.state = "ready"; iap.uid = uid; iap.loading = null; if(state.screen==="store") render(); return true; },
+    function(e){ iap.state = "error"; iap.err = "The store didn't load. Check your internet and try again."; iap.loading = null; if(state.screen==="store") render(); return false; });
+  return iap.loading;
+}
+function iapPackages(o, idOf, priceOf){
+  iap.pk = {}; iap.price = {};
+  var all = (o && o.all) || {};
+  Object.keys(all).forEach(function(k){
+    (all[k].availablePackages || []).forEach(function(pk){ var id = idOf(pk); if(id){ iap.pk[id] = pk; iap.price[id] = priceOf(pk) || iap.price[id]; } });
+  });
+}
+function iapBuy(id){
+  if(iap.busy) return;
+  if(!iapOn()){ iapFlash("The Store opens very soon!"); return; }
+  iapInit().then(function(ok){
+    var pk = iap.pk[id];
+    if(!ok || !pk){ iapFlash("This isn't on sale yet. Try again soon."); return; }
+    iap.busy = id; render();
+    var buy = iapIsApp() ? iap.sdk.purchasePackage({aPackage:pk}) : iap.sdk.purchase({rcPackage:pk});
+    return buy.then(function(r){
+      iap.busy = ""; iapApply(r.customerInfo);
+      if(!iapCoinsFor(id)) iapFlash("Unlocked. Thank you!");
+      try{ TRK.ev("purchase", {item:id}); }catch(_e){}
+      render();
+    }, function(e){
+      iap.busy = "";
+      var cancelled = e && (e.userCancelled || e.code==="1" || e.code===1 || e.errorCode===1 || /cancel/i.test(e.message || ""));
+      if(!cancelled) iapFlash("The purchase didn't go through. You haven't been charged.");
+      render();
+    });
+  });
+}
+function iapRestore(){
+  if(!iapOn() || iap.busy) return;
+  iap.busy = "restore"; render();
+  iapInit().then(function(ok){
+    if(!ok){ iap.busy = ""; render(); return; }
+    var r = iapIsApp() ? iap.sdk.restorePurchases().then(function(x){ return x.customerInfo; }) : iap.sdk.getCustomerInfo();
+    return r.then(function(ci){ iap.busy = ""; iapApply(ci); iapFlash("Your purchases are back."); render(); },
+      function(){ iap.busy = ""; iapFlash("Couldn't restore right now. Try again soon."); render(); });
+  });
+}
+function iapBtn(id, price, owned, soon){
+  if(owned) return '<div class="shop-owned">✓ Yours</div>';
+  if(soon) return '<button class="btn iap-soon" disabled>'+esc(price)+'<small>Coming soon</small></button>';
+  var busy = iap.busy===id;
+  return '<button class="btn btn-primary iap-buy" data-action="iap-buy" data-id="'+id+'"'+(iap.busy ? ' disabled' : '')+'>'+(busy ? 'Opening…' : esc(iapPrice(id, price)))+'</button>';
+}
+function renderStore(root){
+  var app = el('<div class="shell"></div>');
+  var on = iapOn();
+  if(on && !iap.state) iapInit();
+  var passSoon = !careerPaidEras().length;
+  var items = ["career_pass","skip_season","no_ads"].map(function(k){
+    var it = IAP_ITEMS[k], soon = !on || (k==="career_pass" && passSoon);
+    return '<div class="card mcard iap-item"><div class="iap-ic">'+it.icon+'</div><div class="iap-txt"><h3>'+esc(it.name)+'</h3><p class="section-note">'+esc(it.desc)+
+      (k==="career_pass" && passSoon ? ' <b>The first new eras are on the way.</b>' : '')+'</p></div>'+iapBtn(it.id, it.price, iapHas(k), soon)+'</div>';
+  }).join("");
+  var coins = '<div class="iap-coins">'+IAP_COINS.map(function(c){
+    return '<div class="iap-coin"><div class="iap-cn">'+fmtCM(c[0])+'</div><div class="section-note">CM Coins</div>'+iapBtn(c[1], c[2], false, !on)+'</div>';
+  }).join("")+'</div>';
+  app.innerHTML = topbarHTML()+
+    '<div class="draft-head"><div class="draft-id"><h2>🛒 Store</h2></div></div>'+
+    '<div class="ucl-intro"><p>Everything here is optional: the whole game is free to play. Purchases are saved to your account, so they work on the website and in the iPhone app.</p></div>'+
+    (iap.state==="loading" ? '<p class="section-note">Loading prices…</p>' : '')+
+    (iap.state==="error" ? '<p class="section-note ferr">'+esc(iap.err)+' <button class="btn" data-action="iap-retry">Try again</button></p>' : '')+
+    items+
+    '<div class="card mcard"><h3>CM Coins</h3><p class="section-note">You have '+fmtCM(careerCM())+'. CM Coins are shared by all your careers: swap them for club money in the CM Bank.</p>'+coins+'</div>'+
+    '<div class="mres-actions">'+(on ? '<button class="btn" data-action="iap-restore"'+(iap.busy ? ' disabled' : '')+'>'+(iap.busy==="restore" ? 'Restoring…' : 'Restore purchases')+'</button>' : '')+
+      '<button class="btn" data-action="go-home">🏠 Home</button></div>'+
+    '<p class="section-note">'+(iapIsApp() ? 'Payment is taken by your Apple account.' : 'Payment is taken securely by Stripe. Football XI never sees your card.')+' Ask a parent before you buy anything.</p>'+
+    siteFooterHTML();
+  root.appendChild(app);
+}
+/* ---------- Skip season (Store) ---------- */
+function careerSkipBtn(){
+  if(!career || career.seasonOver) return '';
+  return '<button class="btn btn-skip" data-action="career-skip">⏭️ Skip to end of season'+(iapHas("skip_season") ? '' : ' 🔒')+'</button>';
+}
+function careerSkipSeason(){
+  if(!career || career.seasonOver || state.careerSkipping) return;
+  state.careerSkipping = true;
+  var ov = document.createElement("div"); ov.className = "car-skipping"; ov.textContent = "⏭️ Skipping the season…"; document.body.appendChild(ov);
+  function stop(){ state.careerSkipping = false; ov.remove(); }
+  (function step(){
+    if(!career || !state.careerSkipping){ stop(); return; }
+    for(var n=0; n<6 && !career.seasonOver && !career.coachEvent; n++){
+      var ev = careerNextEvent();
+      if(ev && !careerSquadsReady(careerRefParts(ev.opp).ci)){ setTimeout(step, 150); return; }
+      careerStep();
+    }
+    if(!career.seasonOver && !career.coachEvent){ setTimeout(step, 0); return; }
+    stop(); career.simUntil = 0; state.careerTab = "overview";
+    saveCareer(); render(); window.scrollTo(0, 0);
+    if(career.coachEvent) iapFlash("Skip paused: your coach needs an answer. Answer him, then tap Skip again.");
+  })();
+}
+
 function render(){
   var _t0 = performance.now();
   try{ renderInner(); } finally { trkRender(_lastTrackedScreen, performance.now()-_t0); }
@@ -7983,6 +8346,7 @@ function renderInner(){
   else if(state.screen==="mysquad") renderMySquad(root);
   else if(state.screen==="ucl") renderUCL(root);
   else if(state.screen==="shop") renderShop(root);
+  else if(state.screen==="store") renderStore(root);
   else if(state.screen==="career") renderCareer(root);
   else if(state.screen==="match") renderMatch(root);
   else if(state.screen==="record") renderRecord(root);
@@ -7993,10 +8357,34 @@ function renderInner(){
 }
 
 careerDragInit();
+/* Leaving a screen whose work isn't saved: ask first. Returns the question,
+   or "" when it's safe to leave. */
+var _leaveOk = false;
+function unsavedLeaveMessage(){
+  if(state.screen==="draft" && state.draftedCount>0) return "Leave your draft? Your picks so far won't be saved.";
+  if(state.screen==="complete" && state.draftRanked && !state.draftUsed) return "Leave this XI? You haven't played your ranked match with it yet, and it won't be saved.";
+  if(state.screen==="match" && mv && mv.playing) return "Leave this match? It's still being played and the result won't count.";
+  return "";
+}
+function isLeaveAction(action, t){
+  if((action==="go-match" || action==="enter-ucl") && t.getAttribute("data-source")==="draft") return false; // uses this XI: not leaving it
+  return action==="change-name" || action==="enter-ucl" || /^go-/.test(action);
+}
+window.addEventListener("beforeunload", function(e){
+  if(unsavedLeaveMessage()){ e.preventDefault(); e.returnValue = ""; }
+});
 document.getElementById("app").addEventListener("click", function(e){
   var t = e.target.closest("[data-action]");
   if(!t) return;
   var action = t.getAttribute("data-action");
+  if(!_leaveOk && isLeaveAction(action, t)){
+    var leaveMsg = unsavedLeaveMessage();
+    if(leaveMsg){
+      e.preventDefault();
+      askConfirm(leaveMsg, function(){ _leaveOk = true; try{ t.click(); } finally { _leaveOk = false; } });
+      return;
+    }
+  }
   switch(action){
     case "formation": selectFormation(t.getAttribute("data-key")); break;
     case "pool": selectPool(t.getAttribute("data-key")); break;
@@ -8050,6 +8438,13 @@ document.getElementById("app").addEventListener("click", function(e){
     case "squad-cancel-pick": state.squadPickingSlotIdx=null; render(); break;
     case "reset-collection": resetCollection(); break;
     case "go-shop": state.screen="shop"; render(); break;
+    case "go-store": state.screen="store"; render(); window.scrollTo(0, 0); break;
+    case "iap-buy": iapBuy(t.getAttribute("data-id")); break;
+    case "iap-restore": iapRestore(); break;
+    case "iap-retry": iap.state = ""; render(); break;
+    case "career-skip":
+      if(!iapHas("skip_season")){ state.screen = "store"; render(); window.scrollTo(0, 0); break; }
+      askConfirm("Skip to the end of the season? All your remaining matches and cup ties are played for you.", careerSkipSeason); break;
     case "go-career": career = loadCareer(); state.careerMenu = false; state.careerNew = false; state.screen="career"; render(); break;
     case "career-open": careerOpen(t.getAttribute("data-id")); break;
     case "career-cev": careerCoachEventChoose(t.getAttribute("data-c")); break;
@@ -8057,7 +8452,8 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-delete": careerDelete(t.getAttribute("data-id")); break;
     case "career-new": if(careerIndex().slots.length<CAREER_SLOTS){ career = null; state.careerNew = true; state.careerMenu = false; state.careerPick = null; state.careerEra = null; state.careerEraPicked = false; _careerMarket = null; _careerTeamCache = {}; render(); } break;
     case "career-era-back": state.careerEraPicked = false; state.careerPick = null; render(); break;
-    case "career-era": state.careerEra = +t.getAttribute("data-era") || 0; state.careerEraPicked = true; state.careerPick = null; state.careerClubQuery = ""; _careerMarket = null; _careerTeamCache = {}; render(); break;
+    case "career-era": if(careerEraLocked(+t.getAttribute("data-era") || 0)){ state.screen = "store"; render(); window.scrollTo(0, 0); break; }
+      state.careerEra = +t.getAttribute("data-era") || 0; state.careerEraPicked = true; state.careerPick = null; state.careerClubQuery = ""; _careerMarket = null; _careerTeamCache = {}; render(); break;
     case "career-menu": career = null; state.careerMenu = true; state.careerNew = false; render(); break;
     case "career-home": state.screen="career"; state.careerTab="overview"; render(); break;
     case "career-pick":
@@ -8065,7 +8461,7 @@ document.getElementById("app").addEventListener("click", function(e){
       render(); window.scrollTo(0, 0); break;
     case "career-pick-back": state.careerPick = null; render(); break;
     case "career-start": careerStart(+t.getAttribute("data-c"), +t.getAttribute("data-club")); break;
-    case "career-tab": if(t.tagName==="A") e.preventDefault(); state.careerSel = null; state.careerTab = t.getAttribute("data-tab"); if(state.careerTab==="squad" && career && career.wkNews){ career.wkNews = null; saveCareer(); } if(state.careerTab==="scouting" && career && career.scoutNews){ career.scoutNews = null; saveCareer(); } render(); break;
+    case "career-tab": if(t.tagName==="A") e.preventDefault(); careerOpenTab(t.getAttribute("data-tab")); break;
     case "career-play": if(!careerSimLeft()) careerPlayMatch(); break;
     case "career-sim": careerQuickSim(); break;
     case "career-next": careerNextSeason(); break;
@@ -8074,7 +8470,7 @@ document.getElementById("app").addEventListener("click", function(e){
       if(career){
         var keep = careerTeam(career.club).players.map(function(p){ return p.k; }).filter(Boolean);
         career.formation = t.getAttribute("data-key");
-        career.slotPos = null; career.slotXY = null;
+        career.slotPos = null; career.slotXY = null; career.slotRole = null;
         var eleven = career.squad.filter(function(p){ return keep.indexOf(p.k)!==-1; });
         career.xi = careerBestXI(eleven, career.formation, "", "", "#000").players.map(function(p){ return p.k || null; });
         state.careerSel = null; saveCareer(); render();
@@ -8102,6 +8498,12 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-neg-accept": if(state.careerNeg && state.careerNeg.counter) careerNegSign(state.careerNeg.counter); break;
     case "career-neg-close": state.careerNeg = null; render(); break;
     case "career-sell": careerSell(t.getAttribute("data-key")); break;
+    case "role-set":
+      var rctx = t.getAttribute("data-ctx"), ri = +t.getAttribute("data-i"), rk = t.getAttribute("data-r");
+      if(rctx==="career" && career){ career.slotRole = (career.slotRole || []).slice(); while(career.slotRole.length<=ri) career.slotRole.push(null); career.slotRole[ri] = rk; saveCareer(); render(); }
+      else if(rctx==="mysquad"){ state.mySquad.roles = state.mySquad.roles || {}; state.mySquad.roles[ri] = rk; saveMySquad(state.mySquad); render(); }
+      break;
+    case "career-sell-jump": var sc = document.getElementById("car-sell"); if(sc) sc.scrollIntoView({behavior:"smooth", block:"start"}); break;
     case "career-bank": careerExchange(t.getAttribute("data-n")); break;
     case "career-cup": state.careerCup = t.getAttribute("data-key"); state.careerTab = "cups"; render(); window.scrollTo(0, 0); break;
     case "career-mf-clear": state.careerMF = null; render(); break;

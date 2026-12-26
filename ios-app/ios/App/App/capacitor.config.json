@@ -6,5 +6,7 @@
 		"contentInset": "never",
 		"scrollEnabled": true
 	},
-	"packageClassList": []
+	"packageClassList": [
+		"PurchasesPlugin"
+	]
 }
