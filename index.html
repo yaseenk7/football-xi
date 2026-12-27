@@ -3129,6 +3129,7 @@ function openPack(){
   }
   state.collection = state.collection.concat(cards);
   saveCollection(state.collection);
+  try{ var cs = lsGet(CSTATS_KEY) || {p:0, w:0, g:0}; cs.p90 = (cs.p90 || 0)+cards.filter(function(c){ return c.rating>=90; }).length; lsSet(CSTATS_KEY, cs); }catch(e){}
   state.packReveal = cards;
   render();
   setTimeout(function(){
@@ -6049,7 +6050,8 @@ function careerStore(a, b, M){
    Injuries: about 1 in 70 starters per match picks one up, out for 1 to 10 matches. */
 var CAREER_INJURIES = [["a knock",1,2],["a twisted ankle",2,3],["a hamstring strain",3,5],["a calf injury",2,4],["a groin strain",3,5],["a thigh strain",3,6],["a knee injury",5,10],["a broken foot",7,10]];
 function careerAfterMyMatch(gf, ga){
-  var cs = lsGet(CSTATS_KEY) || {p:0, w:0, g:0}; cs.p++; if(gf>ga) cs.w++; cs.g += gf; lsSet(CSTATS_KEY, cs);
+  var cs = lsGet(CSTATS_KEY) || {p:0, w:0, g:0}; cs.p++; if(gf>ga) cs.w++; cs.g += gf;
+  if(!ga) cs.cs = (cs.cs || 0)+1; if(gf-ga>=3) cs.big = (cs.big || 0)+1; lsSet(CSTATS_KEY, cs);
   var starters = careerStarterKeys(), res = gf>ga ? 1 : gf<ga ? -1 : 0, news = [];
   career.squad.forEach(function(p){
     if(p.inj){ p.inj--; if(!p.inj){ delete p.inj; delete p.injName; news.push({n:p.n, back:true}); } return; }
@@ -8746,12 +8748,21 @@ var ACH_KEY = "fxi_achievements_v1";
    from where you were when you first opened the game that day. */
 var CSTATS_KEY = "fxi_career_stats_v1", DAILY_KEY = "fxi_daily_v1", DAILY_REWARD = 100;
 var DAILY_KINDS = [
-  ["wins", 1, "Win a Match Day match"], ["cw", 3, "Win 3 Career matches"], ["cards", 5, "Add 5 new cards to your collection"],
-  ["cg", 8, "Score 8 goals in Career matches"], ["wins", 2, "Win 2 Match Day matches"], ["cp", 6, "Play 6 Career matches"], ["cw", 2, "Win 2 Career matches"]
+  [[["wins", 3]], "Win 3 Match Day matches"],
+  [[["cw", 6]], "Win 6 Career matches"],
+  [[["cg", 15]], "Score 15 goals in Career matches"],
+  [[["ccs", 3]], "Keep 3 clean sheets in Career matches"],
+  [[["big", 2]], "Win 2 Career matches by 3 goals or more"],
+  [[["p90", 3]], "Pull 3 cards rated 90 or higher from packs"],
+  [[["wins", 2], ["cw", 4]], "Win 2 Match Day matches and 4 Career matches"],
+  [[["wins", 4]], "Win 4 Match Day matches"],
+  [[["cw", 5], ["cg", 12]], "Win 5 Career matches and score 12 goals in them"],
+  [[["ccs", 2], ["big", 1]], "Keep 2 clean sheets and win 1 Career match by 3 or more"]
 ];
+var DAILY_PART = {wins:"Match Day wins", cw:"Career wins", cg:"Career goals", ccs:"Clean sheets", big:"Wins by 3+", p90:"90+ cards pulled", cp:"Career matches"};
 function dailyMetrics(){
   var cs = lsGet(CSTATS_KEY) || {p:0, w:0, g:0};
-  return {wins:matchRecord.filter(function(r){ return matchResultCode(r)==="W"; }).length, cards:state.collection.length, cw:cs.w, cg:cs.g, cp:cs.p};
+  return {wins:matchRecord.filter(function(r){ return matchResultCode(r)==="W"; }).length, cards:state.collection.length, cw:cs.w, cg:cs.g, cp:cs.p, ccs:cs.cs || 0, big:cs.big || 0, p90:cs.p90 || 0};
 }
 function dailyToday(){ var d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2, "0")+"-"+String(d.getDate()).padStart(2, "0"); }
 function dailyState(){
@@ -8761,11 +8772,16 @@ function dailyState(){
     var yd = y.getFullYear()+"-"+String(y.getMonth()+1).padStart(2, "0")+"-"+String(y.getDate()).padStart(2, "0");
     var streak = d.claimed && d.day===yd ? (d.streak || 0) : 0;
     var h = 0; for(var i=0; i<day.length; i++) h = (h*31+day.charCodeAt(i))>>>0;
-    d = {day:day, kind:h%DAILY_KINDS.length, base:dailyMetrics(), claimed:false, streak:streak};
+    d = {day:day, v:2, kind:h%DAILY_KINDS.length, base:dailyMetrics(), claimed:false, streak:streak};
     lsSet(DAILY_KEY, d);
   }
-  var k = DAILY_KINDS[d.kind], now = dailyMetrics();
-  d.goal = k[1]; d.text = k[2]; d.prog = Math.max(0, Math.min(k[1], (now[k[0]] || 0)-(d.base[k[0]] || 0)));
+  var now = dailyMetrics();
+  /* today's challenge from the old, easier list: switch it to the new one */
+  if(d.v!==2){ d.v = 2; d.kind = d.kind%DAILY_KINDS.length; d.base = now; lsSet(DAILY_KEY, d); }
+  var k = DAILY_KINDS[d.kind];
+  d.text = k[1]; d.reward = k[0].length>1 ? 250 : 150;
+  d.parts = k[0].map(function(x){ return {label:DAILY_PART[x[0]], goal:x[1], prog:Math.max(0, Math.min(x[1], (now[x[0]] || 0)-(d.base[x[0]] || 0)))}; });
+  d.goal = d.parts.reduce(function(a, x){ return a+x.goal; }, 0); d.prog = d.parts.reduce(function(a, x){ return a+x.prog; }, 0);
   return d;
 }
 function dailyHTML(){
@@ -8773,14 +8789,14 @@ function dailyHTML(){
   var done = d.prog>=d.goal, pct = Math.round(d.prog/d.goal*100);
   return '<div class="card mcard daily-card"><div class="daily-top"><span class="daily-tag">📅 Daily challenge</span>'+(d.streak ? '<span class="section-note">🔥 '+d.streak+' day streak</span>' : '')+'</div>'+
     '<h3>'+esc(d.text)+'</h3>'+
-    '<div class="daily-bar"><span style="width:'+pct+'%"></span></div><p class="section-note">'+d.prog+' / '+d.goal+(d.claimed ? ' · done for today. A new challenge tomorrow!' : '')+'</p>'+
-    (d.claimed ? '' : done ? '<button class="btn btn-primary" data-action="daily-claim">Claim +'+DAILY_REWARD+' XI Coins</button>' : '<p class="section-note">Reward: '+DAILY_REWARD+' XI Coins.</p>')+'</div>';
+    '<div class="daily-bar"><span style="width:'+pct+'%"></span></div><p class="section-note">'+d.parts.map(function(x){ return (x.prog>=x.goal ? '✅ ' : '')+x.label+' '+x.prog+'/'+x.goal; }).join(' · ')+(d.claimed ? ' · done for today. A new challenge tomorrow!' : '')+'</p>'+
+    (d.claimed ? '' : done ? '<button class="btn btn-primary" data-action="daily-claim">Claim +'+d.reward+' XI Coins</button>' : '<p class="section-note">Reward: '+d.reward+' XI Coins.</p>')+'</div>';
 }
 function dailyClaim(){
   var d = dailyState(); if(d.claimed || d.prog<d.goal) return;
   var raw = lsGet(DAILY_KEY); raw.claimed = true; raw.streak = (raw.streak || 0)+1; lsSet(DAILY_KEY, raw);
-  state.coins += DAILY_REWARD; saveCoins(state.coins);
-  iapFlash("📅 Daily challenge done · +"+DAILY_REWARD+" XI Coins");
+  state.coins += d.reward; saveCoins(state.coins);
+  iapFlash("📅 Daily challenge done · +"+d.reward+" XI Coins");
   render();
 }
 function careerTitles(c){ return (c.trophies || []).filter(function(t){ return !t.cup; }).length; }
