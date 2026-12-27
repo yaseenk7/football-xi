@@ -6150,6 +6150,15 @@ function careerPromote(pyr, tables){
   return {pyr:next, moves:leaving};
 }
 
+/* Where your squad's strength says you should finish in your league (1 = best). */
+function careerExpectedPos(){
+  try{
+    var st = career.teams.map(function(id, i){ return {i:i, s:teamStrength(careerTeam(id)).ovr}; });
+    st.sort(function(a, b){ return b.s-a.s; });
+    for(var k=0; k<st.length; k++) if(st[k].i===career.me) return k+1;
+  }catch(e){}
+  return 0;
+}
 function careerEndSeason(){
   var c = careerCountry(), table = careerTable(), n = career.teams.length, pos = 1;
   table.forEach(function(r, idx){ if(r.i===career.me) pos = idx+1; });
@@ -6171,8 +6180,14 @@ function careerEndSeason(){
   var S = careerScale(c, career.tier);
   var prize = Math.round(S*(0.4+0.6*(n-pos)/Math.max(1, n-1))/1000)*1000;
   var promoBonus = move && move.to<career.tier ? Math.round(careerScale(c, move.to)*0.25/1000)*1000 : 0;
-  career.money += prize+promoBonus;
-  career.seasonMoney = (career.seasonMoney || 0)+prize+promoBonus;
+  /* board bonus: the board expected you to finish where your squad ranks in the league;
+     every place better than that, and the title, means more money for next season */
+  var expPos = careerExpectedPos(), board = 0;
+  if(expPos && pos<expPos) board += S*0.06*(expPos-pos);
+  if(pos===1) board += S*0.3;
+  board = Math.round(board/1000)*1000;
+  career.money += prize+promoBonus+board;
+  career.seasonMoney = (career.seasonMoney || 0)+prize+promoBonus+board;
   var trophy = null;
   if(pos===1){
     var key = careerTrophyKey(c, career.tier), cmWon = careerWon(key) ? 0 : careerTrophyCM(c, career.tier);
@@ -6183,7 +6198,7 @@ function careerEndSeason(){
   }
   var top = careerTopScorers(1)[0];
   var h = {season:career.season, club:career.club, tier:career.tier, div:c.tiers[career.tier].name, pos:pos, n:n, pts:me.Pts, W:me.W, D:me.D, L:me.L,
-    money:career.seasonMoney, prize:prize, promo:promoBonus, cm:trophy ? trophy.cm : 0,
+    money:career.seasonMoney, prize:prize, promo:promoBonus, board:board, exp:expPos, cm:trophy ? trophy.cm : 0,
     champ:careerClub(career.teams[table[0].i]).n, top:top ? {n:top.n, g:top.g, club:careerClub(career.teams[top.t]).n} : null,
     moved:move ? (move.to<career.tier ? "up" : "down") : null,
     cups:career.trophies.filter(function(t){ return t.cup && t.season===career.season; }).map(function(t){ return t.name; })};
@@ -6191,7 +6206,7 @@ function careerEndSeason(){
   var grown = careerGrowSquad();
   career.lastChamps = champs;
   career.nextPyr = pr.pyr;
-  career.seasonOver = {pos:pos, prize:prize, promo:promoBonus, money:career.seasonMoney, trophy:trophy, moved:h.moved, cups:(career.cupNews || []).slice(), growth:grown.length};
+  career.seasonOver = {pos:pos, prize:prize, promo:promoBonus, board:board, exp:expPos, money:career.seasonMoney, trophy:trophy, moved:h.moved, cups:(career.cupNews || []).slice(), growth:grown.length};
 }
 /* Clubs that changed division drift towards the level of their new one. */
 function careerDrift(oldPyr, newPyr){
@@ -7690,6 +7705,7 @@ function careerOverviewHTML(){
       '<div class="ub-title">'+(so.pos===1 ? esc(me)+' are champions of the '+esc(c.tiers[career.tier].name)+'!' : 'Season over: you finished '+ordinal(so.pos))+'</div>'+
       '<div class="ub-sub">'+(moveLine ? moveLine+' ' : '')+(so.pos===1 ? '' : esc(h.champ)+' won the '+esc(c.tiers[career.tier].name)+'. ')+(h.top ? 'Golden Boot: '+esc(h.top.n)+' ('+h.top.g+')' : '')+'</div>'+
       '<div class="ucl-reward">Prize money '+moneyHTML(so.prize)+(so.promo ? ' · promotion bonus '+moneyHTML(so.promo) : '')+'</div>'+
+      (so.board ? '<div class="ucl-reward">🏛️ Board bonus '+moneyHTML(so.board)+' <span class="section-note">'+(so.pos===1 ? 'for winning the league' : 'for finishing '+ordinal(so.pos))+(so.exp && so.pos<so.exp ? ' when they expected '+ordinal(so.exp) : '')+'</span></div>' : (so.exp ? '<div class="section-note">'+(so.exp===1 ? 'The board expected you to win the league. Win it next season for a board bonus.' : 'The board expected you to finish '+ordinal(so.exp)+'. Finish higher next season for a board bonus.')+'</div>' : ''))+
       (career.growth && career.growth.season===career.season && career.growth.list.length ? '<div class="section-note" style="margin-top:6px;">📈 Player growth: '+career.growth.list.slice(0, 3).map(function(x){ return esc(x.n)+' '+x.from+'→'+x.to; }).join(', ')+(career.growth.list.length>3 ? ' and more' : '')+'. <a href="#" data-action="career-tab" data-tab="potential">See all</a></div>' : '')+
       (so.cups || []).map(function(x){ return '<div class="ucl-reward">'+(x.won ? '🏆 '+esc(x.name)+' winners! +'+moneyHTML(x.money)+(x.cm ? ' · +'+fmtCM(x.cm)+' CM Coins' : '') : esc(x.name)+' runners-up · +'+moneyHTML(x.money))+'</div>'; }).join("")+
       (so.trophy ? '<div class="ucl-reward">'+(so.trophy.cm ? '+'+fmtCM(so.trophy.cm)+' CM Coins for your first '+esc(so.trophy.name)+' title!' : 'You\'ve won the '+esc(so.trophy.name)+' before, so no CM Coins this time. Win a new trophy for more.')+'</div>' : '')+
