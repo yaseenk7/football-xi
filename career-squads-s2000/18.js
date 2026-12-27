@@ -1,1 +1,1 @@
-window.FXI_SQ2000=window.FXI_SQ2000||{};FXI_SQ2000[18]={};
+window.FXI_SQ2000=window.FXI_SQ2000||{};FXI_SQ2000[18]={"1":[["Ladislav Pecko","🇨🇿","D",0,0,1969,78],["Miloš Soboňa","🇸🇰","D",0,0,1974,71],["Samuel Slovák","🇸🇰","M",0,0,1975,71],["Ľubomír Meszároš","🇸🇰","F",0,0,1978,71],["Pavol Sedlák","🇸🇰","M",0,0,1979,71],["Norbert Hrnčár","🇸🇰","M",0,0,1979,71],["Róbert Vittek","🇸🇰","F",0,0,1982,71]]};

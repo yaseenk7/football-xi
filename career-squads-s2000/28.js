@@ -1,1 +1,1 @@
-window.FXI_SQ2000=window.FXI_SQ2000||{};FXI_SQ2000[28]={};
+window.FXI_SQ2000=window.FXI_SQ2000||{};FXI_SQ2000[28]={"0":[["Noel Bailie","🇬🇧","D",0,0,1971],["Stephen Beatty","🇬🇧","M",0,0,1969],["Glenn Ferguson","🇬🇧","F",0,0,1969],["Michael Gault","🇬🇧","M",0,0,1983],["Alan Mannus","🇬🇧","G",0,0,1982]]};

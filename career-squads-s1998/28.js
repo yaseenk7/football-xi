@@ -1,1 +1,1 @@
-window.FXI_SQ1998=window.FXI_SQ1998||{};FXI_SQ1998[28]={"0":[["Andy Kirk","🇬🇧","F",0,0,1979]],"5":[["Richard McKinney","🇬🇧","G",0,0,1979]]};
+window.FXI_SQ1998=window.FXI_SQ1998||{};FXI_SQ1998[28]={"0":[["Andy Kirk","🇬🇧","F",0,0,1979]],"1":[["Noel Bailie","🇬🇧","D",0,0,1971],["Stephen Beatty","🇬🇧","M",0,0,1969],["Glenn Ferguson","🇬🇧","F",0,0,1969]],"5":[["Richard McKinney","🇬🇧","G",0,0,1979]]};

@@ -1,1 +1,1 @@
-window.FXI_SQ2002=window.FXI_SQ2002||{};FXI_SQ2002[28]={"0":[["Michael O Neill","🇬🇧","M",0,0,1969]],"1":[["Pat McGibbon","🇬🇧","D",0,0,1973],["Paul McAreavey","🇬🇧","M",0,0,1980]]};
+window.FXI_SQ2002=window.FXI_SQ2002||{};FXI_SQ2002[28]={"0":[["Michael O Neill","🇬🇧","M",0,0,1969]],"1":[["Pat McGibbon","🇬🇧","D",0,0,1973],["Paul McAreavey","🇬🇧","M",0,0,1980]],"3":[["Noel Bailie","🇬🇧","D",0,0,1971],["Glenn Ferguson","🇬🇧","F",0,0,1969],["Michael Gault","🇬🇧","M",0,0,1983],["Alan Mannus","🇬🇧","G",0,0,1982],["Peter Thompson","🇬🇧","F",0,0,1982]]};

@@ -1,1 +1,1 @@
-window.FXI_SQ1993=window.FXI_SQ1993||{};FXI_SQ1993[28]={"2":[["Peter Kennedy","🇬🇧","D",0,0,1973],["Ali Mauchlen","🇬🇧","M",0,0,1960],["Ally Mauchlen","🇬🇧","M",0,0,1960]],"4":[["Paul Gray","🇬🇧","F",0,0,1970]]};
+window.FXI_SQ1993=window.FXI_SQ1993||{};FXI_SQ1993[28]={"0":[["Noel Bailie","🇬🇧","D",0,0,1971],["Stephen Beatty","🇬🇧","M",0,0,1969],["Dessie Gorman","🇮🇪","F",0,0,1973,74]],"2":[["Peter Kennedy","🇬🇧","D",0,0,1973],["Ali Mauchlen","🇬🇧","M",0,0,1960],["Ally Mauchlen","🇬🇧","M",0,0,1960]],"4":[["Paul Gray","🇬🇧","F",0,0,1970]]};
