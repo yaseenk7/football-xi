@@ -5432,9 +5432,9 @@ function careerBaseRating(c, club){
   var r = careerRand(careerHash(c.name+"|"+club.n));
   return Math.round((careerTierBase(c, club.home)+(r()*8-4))*10)/10;
 }
-/* Typical spending money in a division: about €60M in the Premier League,
+/* Typical spending money in a division: about €100M in the Premier League,
    a third of that one division down, and so on. */
-function careerScale(c, tier){ return 60e6*c.money*Math.pow(0.33, tier); }
+function careerScale(c, tier){ return 100e6*c.money*Math.pow(0.33, tier); }
 /* Market value from rating: about €200K for a 60, €1.6M for a 70,
    €12M for an 80, €35M for an 85 and €100M for a 90. */
 function careerValue(r){
