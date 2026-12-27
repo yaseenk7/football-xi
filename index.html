@@ -495,6 +495,8 @@
   /* ---------- Player name ---------- */
   .name-chip{background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-weight:600;font-size:13px;cursor:pointer;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .name-chip:hover{border-color:var(--border-2);}
+  .store-link{background:var(--gold);color:#1a1400;border:none;border-radius:999px;padding:7px 13px;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25);}
+  .store-link:hover{filter:brightness(1.08);}
   .welcome-card{max-width:440px;margin:12vh auto 0;padding:32px 28px;text-align:center;}
   .welcome-ball{font-size:44px;line-height:1;margin-bottom:10px;}
   .welcome-card h2{margin-bottom:8px;}
@@ -2615,10 +2617,11 @@ function topbarHTML(){
   var right = state.screen==="home"
     ? '<div class="topbar-meta">Spin. Scout.<br>Build your XI.</div>'
     : '<button class="home-link" data-action="go-home">🏠 Home</button>';
+  var storeBtn = state.screen==="store" ? '' : '<button class="store-link" data-action="go-store" aria-label="Store">🛒 Store</button>';
   var coinBadge = '<div class="coin-badge" title="XI Coins">'+coinIcon(18)+'<span class="num">'+state.coins.toLocaleString()+'</span></div>';
   return '<div class="topbar">'+
     '<button class="wordmark" data-action="go-home"><span class="ball">⚽</span><h1>Football XI</h1></button>'+
-    '<div class="topbar-right">'+rankChipHTML()+nameChipHTML()+coinBadge+right+'</div>'+
+    '<div class="topbar-right">'+rankChipHTML()+nameChipHTML()+coinBadge+storeBtn+right+'</div>'+
   '</div>';
 }
 
