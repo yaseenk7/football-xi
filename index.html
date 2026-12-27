@@ -6055,7 +6055,64 @@ function careerAfterMyMatch(gf, ga){
     }
   });
   career.injNews = news;
+  career.bidNews = null;
+  careerBidMaybe();
   _careerTeamCache = {};
+}
+/* ---------- bids for your players ----------
+   Now and then, after one of your matches, another club makes an offer for one
+   of your best players: accept it, ask for more (they may raise it, or walk
+   away) or say no. An offer lasts until your next match. */
+function careerBidMaybe(){
+  if(career.bid){ career.bidNews = career.bid.n+": "+career.bid.club+"'s offer ran out."; career.bid = null; }
+  if(career.seasonOver || career.squad.length<=CAREER_SQUAD_MIN || Math.random()>0.08) return;
+  var pool = career.squad.filter(function(p){ return !p.loan; }).sort(function(a, b){ return careerPlayerValue(b)-careerPlayerValue(a); }).slice(0, 8);
+  if(!pool.length) return;
+  var p = pool[Math.floor(Math.pow(Math.random(), 1.6)*pool.length)], w = careerWorld(), c = careerCountry(), club = null;
+  if(p.rating>=80 && Math.random()<0.5){
+    var rich = w.countries.slice().sort(function(a, b){ return b.money-a.money; }).slice(0, 6);
+    var co = rich[Math.floor(Math.random()*rich.length)], ids = [].concat.apply([], co.tiers[0].groups);
+    /* only the clubs good enough to want him: the top third of that league */
+    function realLevel(cl){ var r = cl.real && cl.real.players ? cl.real.players.map(function(x){ return x.rating; }).sort(function(a, b){ return b-a; }).slice(0, 11) : []; return r.length>=8 ? r.reduce(function(a, b){ return a+b; }, 0)/r.length : 0; }
+    ids = ids.filter(function(id){ return !(co.i===career.country && id===career.club) && realLevel(co.clubs[id])>0; })
+      .sort(function(a, b){ return realLevel(co.clubs[b])-realLevel(co.clubs[a]); }).slice(0, 6);
+    if(ids.length) club = co.clubs[ids[Math.floor(Math.random()*ids.length)]].n;
+  }
+  if(!club){
+    /* at home: a club in a higher division, or one of the stronger clubs in yours */
+    var tt = Math.max(0, career.tier-(Math.random()<0.6 ? 1 : 0)), ids2 = [].concat.apply([], career.pyr[tt]).filter(function(id){ return id!==career.club; });
+    if(tt===career.tier){ var mine = careerOvr(career.club); ids2 = ids2.filter(function(id){ return careerRefOvr(careerRef(career.country, id))>=mine-2; }); }
+    if(!ids2.length) return;
+    club = careerClub(ids2[Math.floor(Math.random()*ids2.length)]).n;
+  }
+  var fee = careerRoundMoney(careerPlayerValue(p)*(0.85+Math.random()*0.5));
+  career.bid = {k:p.k, n:p.n, rating:p.rating, club:club, fee:fee, asked:false};
+}
+function careerBidHTML(){
+  var b = career.bid; if(!b || career.seasonOver) return '';
+  var p = career.squad.filter(function(x){ return x.k===b.k; })[0]; if(!p){ career.bid = null; return ''; }
+  var val = careerPlayerValue(p), pct = Math.round((b.fee/val-1)*100);
+  return '<div class="card mcard car-event"><h3>📩 Transfer offer</h3><p><b>'+esc(b.club)+'</b> offer <b>'+moneyHTML(b.fee)+'</b> for <b>'+p.nat+' '+esc(p.n)+'</b> ('+p.rating+').</p>'+
+    '<p class="section-note">His value is '+fmtMoney(val)+', so that\'s '+(pct>=0 ? pct+'% more' : (-pct)+'% less')+' than he\'s worth. He earns '+fmtMoney(p.wage || 0)+' a season.'+(b.asked ? ' They already raised their offer once.' : '')+'</p>'+
+    '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn btn-primary" data-action="career-bid" data-c="yes">Sell for '+fmtMoney(b.fee)+'</button>'+
+    (b.asked ? '' : '<button class="btn" data-action="career-bid" data-c="more">Ask for more</button>')+
+    '<button class="btn btn-ghost" data-action="career-bid" data-c="no">Say no</button></div><p class="section-note">The offer lasts until your next match.</p></div>';
+}
+function careerBidAnswer(ch){
+  var b = career.bid; if(!b) return;
+  var p = career.squad.filter(function(x){ return x.k===b.k; })[0];
+  if(!p){ career.bid = null; saveCareer(); render(); return; }
+  if(ch==="yes"){
+    if(career.squad.length<=CAREER_SQUAD_MIN){ iapFlash("Your squad is too small to sell anyone."); return; }
+    career.squad = career.squad.filter(function(x){ return x.k!==b.k; });
+    if(career.xi) career.xi = career.xi.map(function(k){ return k===b.k ? null : k; });
+    career.money += b.fee; career.bid = null; career.bidNews = p.n+" joined "+b.club+" for "+fmtMoney(b.fee)+".";
+    career.sold = (career.sold || 0)+1;
+  } else if(ch==="more"){
+    if(Math.random()<0.55){ b.fee = careerRoundMoney(b.fee*(1.1+Math.random()*0.1)); b.asked = true; career.bidNews = b.club+" raised their offer to "+fmtMoney(b.fee)+"."; }
+    else { career.bid = null; career.bidNews = b.club+" walked away from the talks for "+p.n+"."; }
+  } else { career.bid = null; career.bidNews = "You turned down "+b.club+"'s offer for "+p.n+"."; }
+  _careerTeamCache = {}; saveCareer(); render();
 }
 function careerFormIcon(p){ return p.inj ? '<span class="car-inj" title="Injured">🤕 out '+p.inj+'</span>' : p.form>0 ? '<span class="car-form up" title="In form">'+(p.form>1 ? '▲▲' : '▲')+'</span>' : p.form<0 ? '<span class="car-form down" title="Out of form">'+(p.form<-1 ? '▼▼' : '▼')+'</span>' : ''; }
 function careerInjNewsHTML(){
@@ -6264,7 +6321,7 @@ function careerEnterGroup(){
   }
   career.fixtures = careerFixtures(career.teams.length);
   career.round = 0; career.results = []; career.scorers = {}; career.seasonOver = null; career.last = null; career.seasonMoney = 0;
-  career.injNews = null; (career.squad || []).forEach(function(p){ delete p.inj; delete p.injName; delete p.form; delete p.fv; });
+  career.injNews = null; career.bid = null; career.bidNews = null; (career.squad || []).forEach(function(p){ delete p.inj; delete p.injName; delete p.form; delete p.fv; });
   career.cups = null; career.cupNews = []; career.pendingCup = null; _careerRefOvr = {};
   _careerTeamCache = {};
 }
@@ -7819,7 +7876,7 @@ function careerOverviewHTML(){
   }
   if(career.coachNews && !career.coachEvent) main = '<div class="car-hint">📋 '+esc(career.coachNews)+'</div>'+main;
   if(career.scoutNews && career.scoutNews.length) main = '<div class="car-hint">🔍 Scout report ready: '+career.scoutNews.map(esc).join(', ')+'. <button class="btn" data-action="career-tab" data-tab="scouting">See reports</button></div>'+main;
-  if(!career.seasonOver) main = careerInjNewsHTML()+main;
+  if(!career.seasonOver) main = careerInjNewsHTML()+(career.bidNews ? '<div class="car-hint">📩 '+esc(career.bidNews)+'</div>' : '')+careerBidHTML()+main;
   var last = "";
   if(career.last && career.last.cup && !career.seasonOver){
     var C = career.last, cc = C.won ? "W" : "L";
@@ -8727,6 +8784,7 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-neg-close": state.careerNeg = null; render(); break;
     case "career-sell": careerSell(t.getAttribute("data-key")); break;
     case "career-contracts": state.careerTab = "squad"; render(); setTimeout(function(){ var el = document.getElementById("car-contracts"); if(el) el.scrollIntoView({block:"start"}); }, 50); break;
+    case "career-bid": careerBidAnswer(t.getAttribute("data-c")); break;
     case "career-renew": careerRenew(t.getAttribute("data-key")); break;
       case "tactic-set":
       var tctx = t.getAttribute("data-ctx"), tk2 = t.getAttribute("data-t");
