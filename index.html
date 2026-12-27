@@ -784,7 +784,8 @@
   .btn-sell{background:#f2b33d;color:#1d1400;border-color:#d99a1f;font-weight:700;}
   .btn-sell:disabled{opacity:.5;}
   .roles-card{margin-top:14px;}
-  .ach-list{list-style:none;margin:12px 0 0;padding:0;}.ach-list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line, #e5e1d6);opacity:.6;}.ach-list li.on{opacity:1;}.ach-icon{font-size:26px;width:34px;text-align:center;}.ach-rw{font-weight:800;color:#8a6d00;white-space:nowrap;}.ach-list .grow{flex:1;}
+  .daily-card{margin-bottom:16px;border:2px solid var(--gold);}.daily-top{display:flex;justify-content:space-between;align-items:center;gap:8px;}.daily-tag{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#8a6d00;}.daily-bar{height:10px;border-radius:999px;background:#ece7da;overflow:hidden;margin:8px 0 4px;}.daily-bar span{display:block;height:100%;background:var(--gold);border-radius:999px;}
+.ach-list{list-style:none;margin:12px 0 0;padding:0;}.ach-list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line, #e5e1d6);opacity:.6;}.ach-list li.on{opacity:1;}.ach-icon{font-size:26px;width:34px;text-align:center;}.ach-rw{font-weight:800;color:#8a6d00;white-space:nowrap;}.ach-list .grow{flex:1;}
 .car-job{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line, #e5e1d6);}.car-job .btn{flex:0 0 auto;}
 .car-con-end{color:#b42318;font-weight:700;}
 .car-inj{font-size:12px;font-weight:700;color:#b42318;white-space:nowrap;}.car-form{font-size:11px;font-weight:800;}.car-form.up{color:#1f8a4c;}.car-form.down{color:#b42318;}
@@ -2444,6 +2445,7 @@ function renderHome(root){
       '<p>Spin the wheel through football history, crack open packs for an all-time card pool, or assemble your own squad from everything you\'ve pulled.</p>'+
     '</div>'+
     guideHTML()+
+    dailyHTML()+
     '<div class="mode-grid">'+
       '<button class="mode-card" data-action="go-draft">'+
         '<span class="mc-icon">🎡</span>'+
@@ -6047,6 +6049,7 @@ function careerStore(a, b, M){
    Injuries: about 1 in 70 starters per match picks one up, out for 1 to 10 matches. */
 var CAREER_INJURIES = [["a knock",1,2],["a twisted ankle",2,3],["a hamstring strain",3,5],["a calf injury",2,4],["a groin strain",3,5],["a thigh strain",3,6],["a knee injury",5,10],["a broken foot",7,10]];
 function careerAfterMyMatch(gf, ga){
+  var cs = lsGet(CSTATS_KEY) || {p:0, w:0, g:0}; cs.p++; if(gf>ga) cs.w++; cs.g += gf; lsSet(CSTATS_KEY, cs);
   var starters = careerStarterKeys(), res = gf>ga ? 1 : gf<ga ? -1 : 0, news = [];
   career.squad.forEach(function(p){
     if(p.inj){ p.inj--; if(!p.inj){ delete p.inj; delete p.injName; news.push({n:p.n, back:true}); } return; }
@@ -8738,6 +8741,48 @@ function careerSkipSeason(){
    every screen change from what's already saved, so nothing else needs to
    report them. */
 var ACH_KEY = "fxi_achievements_v1";
+/* ---------- daily challenge ----------
+   One challenge a day (the same for everyone on that date). Progress counts
+   from where you were when you first opened the game that day. */
+var CSTATS_KEY = "fxi_career_stats_v1", DAILY_KEY = "fxi_daily_v1", DAILY_REWARD = 100;
+var DAILY_KINDS = [
+  ["wins", 1, "Win a Match Day match"], ["cw", 3, "Win 3 Career matches"], ["cards", 5, "Add 5 new cards to your collection"],
+  ["cg", 8, "Score 8 goals in Career matches"], ["wins", 2, "Win 2 Match Day matches"], ["cp", 6, "Play 6 Career matches"], ["cw", 2, "Win 2 Career matches"]
+];
+function dailyMetrics(){
+  var cs = lsGet(CSTATS_KEY) || {p:0, w:0, g:0};
+  return {wins:matchRecord.filter(function(r){ return matchResultCode(r)==="W"; }).length, cards:state.collection.length, cw:cs.w, cg:cs.g, cp:cs.p};
+}
+function dailyToday(){ var d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2, "0")+"-"+String(d.getDate()).padStart(2, "0"); }
+function dailyState(){
+  var d = lsGet(DAILY_KEY) || {}, day = dailyToday();
+  if(d.day!==day){
+    var y = new Date(); y.setDate(y.getDate()-1);
+    var yd = y.getFullYear()+"-"+String(y.getMonth()+1).padStart(2, "0")+"-"+String(y.getDate()).padStart(2, "0");
+    var streak = d.claimed && d.day===yd ? (d.streak || 0) : 0;
+    var h = 0; for(var i=0; i<day.length; i++) h = (h*31+day.charCodeAt(i))>>>0;
+    d = {day:day, kind:h%DAILY_KINDS.length, base:dailyMetrics(), claimed:false, streak:streak};
+    lsSet(DAILY_KEY, d);
+  }
+  var k = DAILY_KINDS[d.kind], now = dailyMetrics();
+  d.goal = k[1]; d.text = k[2]; d.prog = Math.max(0, Math.min(k[1], (now[k[0]] || 0)-(d.base[k[0]] || 0)));
+  return d;
+}
+function dailyHTML(){
+  var d; try{ d = dailyState(); }catch(e){ return ''; }
+  var done = d.prog>=d.goal, pct = Math.round(d.prog/d.goal*100);
+  return '<div class="card mcard daily-card"><div class="daily-top"><span class="daily-tag">📅 Daily challenge</span>'+(d.streak ? '<span class="section-note">🔥 '+d.streak+' day streak</span>' : '')+'</div>'+
+    '<h3>'+esc(d.text)+'</h3>'+
+    '<div class="daily-bar"><span style="width:'+pct+'%"></span></div><p class="section-note">'+d.prog+' / '+d.goal+(d.claimed ? ' · done for today. A new challenge tomorrow!' : '')+'</p>'+
+    (d.claimed ? '' : done ? '<button class="btn btn-primary" data-action="daily-claim">Claim +'+DAILY_REWARD+' XI Coins</button>' : '<p class="section-note">Reward: '+DAILY_REWARD+' XI Coins.</p>')+'</div>';
+}
+function dailyClaim(){
+  var d = dailyState(); if(d.claimed || d.prog<d.goal) return;
+  var raw = lsGet(DAILY_KEY); raw.claimed = true; raw.streak = (raw.streak || 0)+1; lsSet(DAILY_KEY, raw);
+  state.coins += DAILY_REWARD; saveCoins(state.coins);
+  iapFlash("📅 Daily challenge done · +"+DAILY_REWARD+" XI Coins");
+  render();
+}
 function careerTitles(c){ return (c.trophies || []).filter(function(t){ return !t.cup; }).length; }
 var ACHIEVEMENTS = [
   ["win1", "🥅", "First win", "Win a Match Day match.", 50, function(){ return matchRecord.some(function(r){ return matchResultCode(r)==="W"; }); }],
@@ -8894,6 +8939,7 @@ document.getElementById("app").addEventListener("click", function(e){
     case "squad-cancel-pick": state.squadPickingSlotIdx=null; render(); break;
     case "reset-collection": resetCollection(); break;
     case "go-shop": state.screen="shop"; render(); break;
+    case "daily-claim": dailyClaim(); break;
     case "go-achievements": state.screen="achievements"; render(); window.scrollTo(0, 0); break;
     case "go-store": state.screen="store"; render(); window.scrollTo(0, 0); break;
     case "iap-buy": iapBuy(t.getAttribute("data-id")); break;
