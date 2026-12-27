@@ -784,7 +784,8 @@
   .btn-sell{background:#f2b33d;color:#1d1400;border-color:#d99a1f;font-weight:700;}
   .btn-sell:disabled{opacity:.5;}
   .roles-card{margin-top:14px;}
-  .car-con-end{color:#b42318;font-weight:700;}
+  .car-job{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line, #e5e1d6);}.car-job .btn{flex:0 0 auto;}
+.car-con-end{color:#b42318;font-weight:700;}
 .car-inj{font-size:12px;font-weight:700;color:#b42318;white-space:nowrap;}.car-form{font-size:11px;font-weight:800;}.car-form.up{color:#1f8a4c;}.car-form.down{color:#b42318;}
 .tactic-box{padding-bottom:12px;margin-bottom:6px;border-bottom:1px solid var(--line, rgba(0,0,0,.08));}
   .roles-list{list-style:none;margin:10px 0 0;padding:0;}
@@ -6298,7 +6299,14 @@ function careerEndSeason(){
   var grown = careerGrowSquad();
   career.lastChamps = champs;
   career.nextPyr = pr.pyr;
-  career.seasonOver = {pos:pos, prize:prize, promo:promoBonus, board:board, exp:expPos, wageOver:wageOver, money:career.seasonMoney, trophy:trophy, moved:h.moved, cups:(career.cupNews || []).slice(), growth:grown.length};
+  /* the board's verdict: finish far below what they expected (or go down when
+     they expected you to stay up) and you get a warning; do it twice in a row,
+     or very badly once, and you're sacked */
+  var zz = careerZones(), gap = expPos ? pos-expPos : 0, bad = expPos && (gap>=Math.max(5, Math.round(n/4)) || (h.moved==="down" && expPos<=n-zz.down-2));
+  var sacked = false, warn = false;
+  if(bad){ if(career.warned || gap>=Math.round(n/2.2)) sacked = true; else warn = true; }
+  career.warned = warn;
+  career.seasonOver = {pos:pos, prize:prize, promo:promoBonus, board:board, exp:expPos, wageOver:wageOver, warn:warn, sacked:sacked, money:career.seasonMoney, trophy:trophy, moved:h.moved, cups:(career.cupNews || []).slice(), growth:grown.length};
 }
 /* Clubs that changed division drift towards the level of their new one. */
 function careerDrift(oldPyr, newPyr){
@@ -6366,6 +6374,41 @@ function careerContractsEnd(){
   });
   if(gone.length && career.xi){ var have = {}; career.squad.forEach(function(p){ have[p.k] = true; }); career.xi = career.xi.map(function(k){ return have[k] ? k : null; }); }
   return gone;
+}
+/* Sacked: job offers from clubs a level below. */
+function careerJobOffers(){
+  var pyr = career.nextPyr || career.pyr, T = career.tier, out = [], seen = {};
+  var R = careerRand(careerHash("jobs|"+(career.id || "")+"|"+career.season));
+  [Math.min(pyr.length-1, T+1), Math.min(pyr.length-1, T+1), T].forEach(function(t){
+    var ids = [].concat.apply([], pyr[t]).filter(function(id){ return id!==career.club && !seen[id]; });
+    if(!ids.length) return;
+    var id = ids[Math.floor(R()*ids.length)]; seen[id] = true;
+    out.push({id:id, t:t});
+  });
+  return out;
+}
+function careerTakeJob(id){
+  if(!career || !career.seasonOver || !career.seasonOver.sacked) return;
+  var from = careerClub(career.club).n;
+  career.squad.concat((career.loanedOut || []).map(function(x){ return x.p; })).forEach(function(p){ delete career.taken[p.k]; });
+  career.club = id; career.name = careerClub(id).n;
+  career.squad = careerRosterFresh(id);
+  career.xi = null; career.subs = null; career.slotRole = null; career.slotPos = null; career.slotXY = null; career.loanedOut = [];
+  career.bid = null; career.wageCap = 0; career.warned = false; career.talksOff = null;
+  career.jobs = (career.jobs || []).concat([{season:career.season, from:from, to:career.name}]);
+  _careerTeamCache = {}; _careerMarket = null;
+  careerNextSeason();
+  var c = careerCountry(), ovr = careerOvr(id), base = careerTierBase(c, career.tier);
+  career.money = Math.round(careerScale(c, career.tier)*0.5*Math.pow(1.12, ovr-base)/10000)*10000;
+  career.coachNews = "Welcome to "+career.name+"! A fresh start: new squad, new budget.";
+  saveCareer(); render();
+}
+function careerSackedHTML(){
+  var so = career.seasonOver;
+  return '<div class="card mcard car-event"><h3>❌ You\'ve been sacked</h3><p>The board expected you to finish <b>'+ordinal(so.exp)+'</b> and you finished <b>'+ordinal(so.pos)+'</b>. These clubs want you as their new manager:</p>'+
+    careerJobOffers().map(function(o){ var cl = careerClub(o.id);
+      return '<div class="car-job"><div><b>'+esc(cl.n)+'</b><br><span class="section-note">'+esc(careerCountry().tiers[o.t].name)+'</span></div><button class="btn btn-primary" data-action="career-job" data-id="'+o.id+'">Take the job</button></div>';
+    }).join('')+'<p class="section-note">Your trophies and history stay with you. Or start again: <button class="btn btn-ghost" data-action="career-menu">My careers</button></p></div>';
 }
 function careerNextSeason(){
   if(!career || !career.seasonOver) return;
@@ -7854,7 +7897,8 @@ function careerOverviewHTML(){
       (so.cups || []).map(function(x){ return '<div class="ucl-reward">'+(x.won ? '🏆 '+esc(x.name)+' winners! +'+moneyHTML(x.money)+(x.cm ? ' · +'+fmtCM(x.cm)+' CM Coins' : '') : esc(x.name)+' runners-up · +'+moneyHTML(x.money))+'</div>'; }).join("")+
       (so.trophy ? '<div class="ucl-reward">'+(so.trophy.cm ? '+'+fmtCM(so.trophy.cm)+' CM Coins for your first '+esc(so.trophy.name)+' title!' : 'You\'ve won the '+esc(so.trophy.name)+' before, so no CM Coins this time. Win a new trophy for more.')+'</div>' : '')+
     '</div>'+
-    '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-next">Start season '+careerSeasonLabel(career.season+1)+'</button><button class="btn" data-action="career-tab" data-tab="leagues">See every division</button><button class="btn" data-action="career-tab" data-tab="transfers">Transfers</button></div>';
+    (so.warn ? '<div class="car-hint" style="position:static;margin:10px 0;">⚠️ <b>The board is not happy.</b> They expected you to finish '+ordinal(so.exp)+'. Do much better next season or you\'ll be sacked.</div>' : '')+
+    (so.sacked ? careerSackedHTML() : '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-next">Start season '+careerSeasonLabel(career.season+1)+'</button><button class="btn" data-action="career-tab" data-tab="leagues">See every division</button><button class="btn" data-action="career-tab" data-tab="transfers">Transfers</button></div>');
   } else if(career.coachEvent){
     main = careerCoachEventHTML();
   } else if(careerNextEvent()){
@@ -8749,7 +8793,8 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-tab": if(t.tagName==="A") e.preventDefault(); careerOpenTab(t.getAttribute("data-tab")); break;
     case "career-play": if(!careerSimLeft()) careerPlayMatch(); break;
     case "career-sim": careerQuickSim(); break;
-    case "career-next": careerNextSeason(); break;
+    case "career-next": if(!(career && career.seasonOver && career.seasonOver.sacked)) careerNextSeason(); break;
+    case "career-job": careerTakeJob(+t.getAttribute("data-id")); break;
     case "career-quit": careerQuit(); break;
     case "career-formation":
       if(career){
