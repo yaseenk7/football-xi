@@ -784,7 +784,8 @@
   .btn-sell{background:#f2b33d;color:#1d1400;border-color:#d99a1f;font-weight:700;}
   .btn-sell:disabled{opacity:.5;}
   .roles-card{margin-top:14px;}
-  .car-inj{font-size:12px;font-weight:700;color:#b42318;white-space:nowrap;}.car-form{font-size:11px;font-weight:800;}.car-form.up{color:#1f8a4c;}.car-form.down{color:#b42318;}
+  .car-con-end{color:#b42318;font-weight:700;}
+.car-inj{font-size:12px;font-weight:700;color:#b42318;white-space:nowrap;}.car-form{font-size:11px;font-weight:800;}.car-form.up{color:#1f8a4c;}.car-form.down{color:#b42318;}
 .tactic-box{padding-bottom:12px;margin-bottom:6px;border-bottom:1px solid var(--line, rgba(0,0,0,.08));}
   .roles-list{list-style:none;margin:10px 0 0;padding:0;}
   .roles-list li{padding:10px 0;border-top:1px solid var(--line, rgba(0,0,0,.08));}
@@ -6218,8 +6219,10 @@ function careerEndSeason(){
   if(expPos && pos<expPos) board += S*0.06*(expPos-pos);
   if(pos===1) board += S*0.3;
   board = Math.round(board/1000)*1000;
-  career.money += prize+promoBonus+board;
-  career.seasonMoney = (career.seasonMoney || 0)+prize+promoBonus+board;
+  careerContractsSweep();
+  var wageOver = Math.max(0, Math.round((careerWageBill()-career.wageCap)/1000)*1000);
+  career.money = Math.max(0, career.money+prize+promoBonus+board-wageOver);
+  career.seasonMoney = (career.seasonMoney || 0)+prize+promoBonus+board-wageOver;
   var trophy = null;
   if(pos===1){
     var key = careerTrophyKey(c, career.tier), cmWon = careerWon(key) ? 0 : careerTrophyCM(c, career.tier);
@@ -6238,7 +6241,7 @@ function careerEndSeason(){
   var grown = careerGrowSquad();
   career.lastChamps = champs;
   career.nextPyr = pr.pyr;
-  career.seasonOver = {pos:pos, prize:prize, promo:promoBonus, board:board, exp:expPos, money:career.seasonMoney, trophy:trophy, moved:h.moved, cups:(career.cupNews || []).slice(), growth:grown.length};
+  career.seasonOver = {pos:pos, prize:prize, promo:promoBonus, board:board, exp:expPos, wageOver:wageOver, money:career.seasonMoney, trophy:trophy, moved:h.moved, cups:(career.cupNews || []).slice(), growth:grown.length};
 }
 /* Clubs that changed division drift towards the level of their new one. */
 function careerDrift(oldPyr, newPyr){
@@ -6265,16 +6268,61 @@ function careerEnterGroup(){
   career.cups = null; career.cupNews = []; career.pendingCup = null; _careerRefOvr = {};
   _careerTeamCache = {};
 }
+/* ---------- contracts and wages ----------
+   Every player you own has a contract to the end of a season (p.con) and a
+   wage a season (p.wage), from his rating: about €15M for a 91, €5M for an 85,
+   €2M for an 80, €300K for a 70. The board gives you a wage budget
+   (career.wageCap); wages over it come out of your transfer money at the end
+   of the season. A contract that runs out means the player leaves for free,
+   unless you renew him in his last season. */
+function careerWage(p){ return careerRoundMoney(Math.max(5000, careerBaseValue(p.rating)*0.08)); }
+function careerWageBill(){ return (career.squad || []).reduce(function(s, p){ return s+(p.loan ? 0 : (p.wage || 0)); }, 0); }
+function careerContractsSweep(){
+  if(!career || !career.squad) return;
+  career.squad.forEach(function(p){
+    if(p.loan) return;
+    if(p.con==null) p.con = career.season+1+careerHash("con|"+p.k)%4;
+    if(!p.wage) p.wage = careerWage(p);
+  });
+  if(!career.wageCap){ career.wageCap = careerRoundMoney(Math.max(careerWageBill()*1.15, 1e5)); }
+}
+function careerRenewYears(p){ var a = careerAge(p) || 25; return a>=33 ? 1 : a>=30 ? 2 : 3; }
+function careerRenewWage(p){ return careerRoundMoney(Math.max(p.wage || 0, careerWage(p)*1.1)); }
+function careerRenew(key){
+  var p = career.squad.filter(function(x){ return x.k===key; })[0]; if(!p || p.loan) return;
+  var y = careerRenewYears(p), w = careerRenewWage(p);
+  askConfirm("Give "+p.n+" a new contract until "+careerSeasonLabel(p.con+y)+" on "+fmtMoney(w)+" a season?", function(){
+    p.con += y; p.wage = w; saveCareer(); render();
+  });
+}
+function careerContractTag(p){
+  if(p.loan || p.con==null) return '';
+  var last = p.con<=career.season;
+  return ' · <span class="'+(last ? 'car-con-end' : '')+'">'+(last ? '📝 contract ends this season' : 'contract to '+careerSeasonLabel(p.con))+'</span> · '+fmtMoney(p.wage || 0)+' a season';
+}
+/* Start of a season: players whose contracts ran out leave for free. */
+function careerContractsEnd(){
+  var gone = [];
+  career.squad = career.squad.filter(function(p){
+    if(!p.loan && p.con!=null && p.con<career.season){ gone.push(p.n); delete career.taken[p.k]; return false; }
+    return true;
+  });
+  if(gone.length && career.xi){ var have = {}; career.squad.forEach(function(p){ have[p.k] = true; }); career.xi = career.xi.map(function(k){ return have[k] ? k : null; }); }
+  return gone;
+}
 function careerNextSeason(){
   if(!career || !career.seasonOver) return;
   var old = career.pyr;
   career.pyr = career.nextPyr || career.pyr;
   delete career.nextPyr;
   careerDrift(old, career.pyr);
+  var oldTier = career.tier;
   career.season++;
-  var back = careerLoansEnd();
-  career.coachNews = back.length ? 'Back from loan: '+back.join(', ')+'.' : null;
+  var back = careerLoansEnd(), gone = careerContractsEnd();
+  career.coachNews = (back.length ? 'Back from loan: '+back.join(', ')+'. ' : '')+(gone.length ? 'Contract ran out, left for free: '+gone.join(', ')+'.' : '') || null;
   careerEnterGroup();
+  /* a new division: the board changes your wage budget to match */
+  if(career.wageCap && career.tier!==oldTier){ var cc = careerCountry(); career.wageCap = careerRoundMoney(career.wageCap*careerScale(cc, career.tier)/careerScale(cc, oldTier)); }
   careerSetupCups();
   saveCareer();
   state.careerTab = "overview";
@@ -6373,6 +6421,7 @@ function loadCareer(id){
 }
 function saveCareer(){
   if(!career) return;
+  careerContractsSweep();
   var ix = careerIndex();
   if(!career.id) career.id = "c"+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);
   lsSet(CAREER_SLOT_PREFIX+career.id, career);
@@ -7221,6 +7270,7 @@ function careerNegSign(price){
   if(p.born) np.born = p.born;
   np.pot = careerPotential(p);
   if(p.wonder){ np.wonder = true; np.potLo = p.potLo; np.potHi = p.potHi; }
+  if(!np.loan){ np.con = career.season+((careerAge(np) || 25)<=23 ? 4 : (careerAge(np) || 25)>=31 ? 1 : 3); np.wage = careerRoundMoney(careerWage(np)*1.1); }
   career.squad.push(np);
   _careerMarket = null;
   N.done = "signed"; N.paid = price;
@@ -7739,6 +7789,9 @@ function careerOverviewHTML(){
       '<div class="ub-title">'+(so.pos===1 ? esc(me)+' are champions of the '+esc(c.tiers[career.tier].name)+'!' : 'Season over: you finished '+ordinal(so.pos))+'</div>'+
       '<div class="ub-sub">'+(moveLine ? moveLine+' ' : '')+(so.pos===1 ? '' : esc(h.champ)+' won the '+esc(c.tiers[career.tier].name)+'. ')+(h.top ? 'Golden Boot: '+esc(h.top.n)+' ('+h.top.g+')' : '')+'</div>'+
       '<div class="ucl-reward">Prize money '+moneyHTML(so.prize)+(so.promo ? ' · promotion bonus '+moneyHTML(so.promo) : '')+'</div>'+
+      (function(){ var e = career.squad.filter(function(p){ return !p.loan && p.con!=null && p.con<=career.season; });
+        return e.length ? '<div class="car-hint" style="position:static;margin:10px 0;">📝 Contracts ending: <b>'+e.map(function(p){ return esc(p.n); }).join(', ')+'</b>. Renew them now or they leave for free. <button class="btn" data-action="career-contracts">Contracts</button></div>' : ''; })()+
+      (so.wageOver ? '<div class="ucl-reward" style="color:#b42318;">💸 Wages over budget −'+moneyHTML(so.wageOver)+'</div>' : '')+
       (so.board ? '<div class="ucl-reward">🏛️ Board bonus '+moneyHTML(so.board)+' <span class="section-note">'+(so.pos===1 ? 'for winning the league' : 'for finishing '+ordinal(so.pos))+(so.exp && so.pos<so.exp ? ' when they expected '+ordinal(so.exp) : '')+'</span></div>' : (so.exp ? '<div class="section-note">'+(so.exp===1 ? 'The board expected you to win the league. Win it next season for a board bonus.' : 'The board expected you to finish '+ordinal(so.exp)+'. Finish higher next season for a board bonus.')+'</div>' : ''))+
       (career.growth && career.growth.season===career.season && career.growth.list.length ? '<div class="section-note" style="margin-top:6px;">📈 Player growth: '+career.growth.list.slice(0, 3).map(function(x){ return esc(x.n)+' '+x.from+'→'+x.to; }).join(', ')+(career.growth.list.length>3 ? ' and more' : '')+'. <a href="#" data-action="career-tab" data-tab="potential">See all</a></div>' : '')+
       (so.cups || []).map(function(x){ return '<div class="ucl-reward">'+(x.won ? '🏆 '+esc(x.name)+' winners! +'+moneyHTML(x.money)+(x.cm ? ' · +'+fmtCM(x.cm)+' CM Coins' : '') : esc(x.name)+' runners-up · +'+moneyHTML(x.money))+'</div>'; }).join("")+
@@ -8002,6 +8055,19 @@ function careerShortName(n){
   for(var i=1; i<parts.length-1; i++) if(/^(van|von|de|da|di|del|della|dos|das|le|la|ter|ten|el|al|mac)$/i.test(parts[i])) return parts.slice(i).join(" ");
   return parts[parts.length-1].length>2 ? parts[parts.length-1] : n;
 }
+function careerWageLine(){
+  careerContractsSweep();
+  var bill = careerWageBill(), cap = career.wageCap;
+  return '<b class="'+(bill>cap ? 'car-con-end' : '')+'">'+fmtMoney(bill)+'</b> a season of '+fmtMoney(cap)+' wage budget'+(bill>cap ? ' (over by '+fmtMoney(bill-cap)+': it comes out of your money at the end of the season)' : '');
+}
+function careerContractsCardHTML(){
+  var ending = career.squad.filter(function(p){ return !p.loan && p.con!=null && p.con<=career.season; }).sort(function(a, b){ return b.rating-a.rating; });
+  return '<div class="card mcard" id="car-contracts"><h3>📝 Contracts</h3><p class="section-note">Wage bill: '+careerWageLine()+'.</p>'+
+    (ending.length ? '<p class="section-note">These contracts end this season. Renew them or the players leave for free in the summer.</p><ul class="car-list">'+ending.map(function(p){
+      return '<li><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+p.nat+' '+esc(p.n)+'</b><br><span class="section-note">'+(careerAge(p) ? 'age '+careerAge(p)+' · ' : '')+'now '+fmtMoney(p.wage || 0)+' a season</span></span><b class="num">'+p.rating+'</b>'+
+        '<div class="car-acts"><button class="btn btn-primary" data-action="career-renew" data-key="'+esc(p.k)+'">Renew '+careerRenewYears(p)+' yr'+(careerRenewYears(p)>1 ? 's' : '')+' · '+fmtMoney(careerRenewWage(p))+'</button></div></li>';
+    }).join('')+'</ul>' : '<p class="section-note">No contracts end this season.</p>')+'</div>';
+}
 function careerSquadHTML(){
   var you = careerTeam(career.club), sel = state.careerSel, byK = {}, slots = careerSlots(), subs = careerSubs(), inXI = {}, onSub = {};
   career.squad.forEach(function(p){ byK[p.k] = p; });
@@ -8028,7 +8094,7 @@ function careerSquadHTML(){
   if(sel && sel[0]==="x"){
     var i = +sel.slice(1), sp = slots[i].pos;
     panel = '<div class="car-selcard mcard" style="padding:12px;border-radius:var(--radius-sm);"><h3>'+(selP ? esc(selP.n) : 'This spot')+' <span class="section-note">· playing '+POS_LABEL[sp]+'</span></h3>'+
-      (selP ? '<p class="section-note">'+selP.nat+' '+selP.pos.join(" · ")+(careerAge(selP) ? ' · age '+careerAge(selP) : '')+' · rated <b>'+selP.rating+'</b> · '+careerPotTag(selP)+(careerFitPenalty(selP, sp) ? ' · <span class="car-pen">−'+careerFitPenalty(selP, sp)+' out of position</span>' : '')+'</p>' : '')+
+      (selP ? '<p class="section-note">'+selP.nat+' '+selP.pos.join(" · ")+(careerAge(selP) ? ' · age '+careerAge(selP) : '')+' · rated <b>'+selP.rating+'</b> · '+careerPotTag(selP)+careerContractTag(selP)+(careerFitPenalty(selP, sp) ? ' · <span class="car-pen">−'+careerFitPenalty(selP, sp)+' out of position</span>' : '')+'</p>' : '')+
       '<p class="section-note" style="margin:8px 0 6px;">Play this spot as:</p><div class="car-posrow">'+POSITIONS.map(function(q){
         var pen = selP ? careerFitPenalty(selP, q) : 0;
         return '<button class="formation-chip'+(q===sp ? ' active' : '')+(pen ? ' car-oop' : '')+'" data-action="career-slotpos" data-i="'+i+'" data-pos="'+q+'">'+q+(selP ? ' <span class="num">'+(selP.rating-pen)+'</span>' : '')+'</button>';
@@ -8044,7 +8110,7 @@ function careerSquadHTML(){
     var on = sel===loc, starter = !!inXI[p.k];
     return '<li class="car-slot car-drow'+(on ? ' sel' : '')+(sel && !on ? ' car-target' : '')+'" data-drop="'+loc+'">'+
       '<span class="car-handle" data-drag="'+loc+'" data-dname="'+esc(p.n)+'" title="Drag">⠿</span>'+
-      '<span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+p.nat+' '+esc(p.n)+'</b> '+careerFormIcon(p)+'<br><span class="section-note">'+p.pos.join(" · ")+(careerAge(p) ? ' · age '+careerAge(p) : '')+' · '+careerPotTag(p)+'</span></span><b class="num">'+p.rating+'</b>'+
+      '<span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+p.nat+' '+esc(p.n)+'</b> '+careerFormIcon(p)+'<br><span class="section-note">'+p.pos.join(" · ")+(careerAge(p) ? ' · age '+careerAge(p) : '')+' · '+careerPotTag(p)+careerContractTag(p)+'</span></span><b class="num">'+p.rating+'</b>'+
       '<div class="car-acts"><button class="btn'+(sel && !on ? ' btn-primary' : '')+'" data-action="career-lu" data-loc="'+loc+'">'+(on ? 'Cancel' : sel ? 'Here' : 'Move')+'</button>'+(extra || '')+'</div></li>';
   }
   function sellLoan(p){
@@ -8062,7 +8128,7 @@ function careerSquadHTML(){
   var reserves = career.squad.filter(function(p){ return !inXI[p.k] && !onSub[p.k]; }).sort(function(a, b){ return b.rating-a.rating; }).map(function(p){ return row(p, "r:"+p.k, sellLoan(p)); }).join("");
   var lent = (career.loanedOut || []).map(function(x){ return '<li><b class="num car-r">'+x.p.rating+'</b><span class="grow"><b>'+x.p.nat+' '+esc(x.p.n)+'</b><br><span class="section-note">'+x.p.pos.join(" · ")+(careerAge(x.p) ? ' · age '+careerAge(x.p) : '')+' · '+careerPotTag(x.p)+' · back in '+careerSeasonLabel(x.season+1)+'</span></span><span class="car-loan">On loan</span></li>'; }).join("");
   return '<div class="card mcard"><h3>Formation</h3><div class="formation-grid">'+chips+'</div>'+
-      '<p class="section-note" style="margin-top:8px;">Team overall: <b class="num">'+you.ovr+'</b> · squad '+career.squad.length+'/'+CAREER_SQUAD_MAX+' · squad value '+fmtMoney(worth)+'</p>'+
+      '<p class="section-note" style="margin-top:8px;">Team overall: <b class="num">'+you.ovr+'</b> · squad '+career.squad.length+'/'+CAREER_SQUAD_MAX+' · squad value '+fmtMoney(worth)+'<br>Wages '+careerWageLine()+'</p>'+
       '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn btn-sell" data-action="career-sell-jump">💰 Sell players</button><button class="btn" data-action="career-auto">Auto-pick best XI</button>'+((career.slotPos || []).some(Boolean) || (career.slotXY || []).some(Boolean) ? '<button class="btn btn-ghost" data-action="career-slotpos-reset">Reset positions</button>' : '')+'</div></div>'+
     '<div class="card mcard"><h3>Starting XI</h3><p class="section-note">Drag a player onto another player to swap them, or drag him to an empty part of the pitch to move him there: he plays the position for that area. You can also tap two players to swap them. Tap a player to change the position he plays (make a CM a CDM, say). Red ratings mean he\'s out of position and loses a few points.</p>'+
       '<div class="car-pitch-wrap">'+pitch+'</div>'+panel+'</div>'+
@@ -8071,6 +8137,7 @@ function careerSquadHTML(){
       (lent ? '<h3 style="margin-top:14px;">Loaned out</h3><ul class="car-list">'+lent+'</ul>' : '')+
       '<p class="section-note">Loan out a sub or reserve and he plays every week at another club, so he grows like a starter, and comes back when the loan ends. Loans last 1 or 2 seasons. Players you loaned in go back to their club when the loan ends and can\'t be sold.</p>'+
       '</div>'+
+    careerContractsCardHTML()+
     rolesHTML("career", careerSlots(), you.players.map(function(p){ return p.n; }), career.slotRole || [], career.tactic)+
     careerSellCardHTML(canSell, inXI, onSub);
 }
@@ -8659,7 +8726,9 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-neg-accept": if(state.careerNeg && state.careerNeg.counter) careerNegSign(state.careerNeg.counter); break;
     case "career-neg-close": state.careerNeg = null; render(); break;
     case "career-sell": careerSell(t.getAttribute("data-key")); break;
-    case "tactic-set":
+    case "career-contracts": state.careerTab = "squad"; render(); setTimeout(function(){ var el = document.getElementById("car-contracts"); if(el) el.scrollIntoView({block:"start"}); }, 50); break;
+    case "career-renew": careerRenew(t.getAttribute("data-key")); break;
+      case "tactic-set":
       var tctx = t.getAttribute("data-ctx"), tk2 = t.getAttribute("data-t");
       if(tctx==="career" && career){ career.tactic = tk2; saveCareer(); render(); }
       else if(tctx==="mysquad"){ state.mySquad.tactic = tk2; saveMySquad(state.mySquad); render(); }
