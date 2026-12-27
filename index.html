@@ -782,6 +782,7 @@
   .iap-flash{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:95;background:#1d7a3a;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:90vw;text-align:center;}
   .iap-soon{display:flex;flex-direction:column;align-items:center;line-height:1.2;}
   .iap-soon small{font-size:11px;font-weight:600;opacity:.75;}
+  .conpop li{flex-wrap:wrap;} .conpop .grow{flex:1 1 0;min-width:0;} .conpop .car-acts{flex:0 0 100%;} .conpop .car-acts .btn{width:100%;}
   .car-skiprow{margin:-4px 0 16px;} .car-skiprow .btn{width:100%;}
   .btn-skip{background:#2b3a67;color:#fff;border-color:#1c2747;}
   .car-skipping{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;font-weight:800;}
@@ -6547,6 +6548,46 @@ function careerRenew(key){
     p.con += y; p.wage = w; saveCareer(); render();
   });
 }
+/* The pop-up at the end of a season: every player who leaves in the summer
+   unless he gets a new contract. It opens once by itself, and again when you
+   start the next season with some of them still undecided. */
+function careerLeavingSoon(){
+  if(!career) return [];
+  return career.squad.concat((career.loanedOut || []).filter(function(x){ return x.season<=career.season; }).map(function(x){ return x.p; }))
+    .filter(function(p){ return !p.loan && p.con!=null && p.con<=career.season; }).sort(function(a, b){ return b.rating-a.rating; });
+}
+function careerConPopOpen(start){
+  var l = careerLeavingSoon(); if(!l.length) return false;
+  career.conAsk = career.season;
+  state.careerConPop = {id:career.id, season:career.season, start:!!start, keys:l.map(function(p){ return p.k; })};
+  return true;
+}
+function careerRenewNow(p){ var y = careerRenewYears(p), w = careerRenewWage(p); p.con += y; p.wage = w; }
+/* redraw, but stay at the same place in a long list */
+function careerConPopRedraw(){
+  var el = document.querySelector(".neg-card"), y = el ? el.scrollTop : 0;
+  render(); el = document.querySelector(".neg-card"); if(el) el.scrollTop = y;
+}
+function careerConPopHTML(){
+  var P = state.careerConPop; if(!P) return '';
+  if(P.id!==career.id || P.season!==career.season || !career.seasonOver){ state.careerConPop = null; return ''; }
+  var starters = careerStarterKeys(), left = careerLeavingSoon(), all = {}, n = left.length;
+  career.squad.concat((career.loanedOut || []).map(function(x){ return x.p; })).forEach(function(p){ all[p.k] = p; });
+  var rows = P.keys.map(function(k){
+    var p = all[k]; if(!p) return '';
+    return '<li><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+p.nat+' '+esc(p.n)+'</b>'+(starters[p.k] ? ' <span class="car-st">XI</span>' : '')+'<br><span class="section-note">'+(careerAge(p) ? 'age '+careerAge(p)+' · ' : '')+fmtWeek(p.wage || 0)+' a week</span></span><b class="num">'+p.rating+'</b>'+
+      '<div class="car-acts">'+(p.con>career.season ? '<span class="car-up">✅ Stays until '+careerSeasonLabel(p.con)+'</span>' : '<button class="btn btn-primary" data-action="career-conpop-renew" data-key="'+esc(p.k)+'">Renew '+careerRenewYears(p)+' yr'+(careerRenewYears(p)>1 ? 's' : '')+' · '+fmtWeek(careerRenewWage(p))+'/wk</button>')+'</div></li>';
+  }).join('');
+  var go = P.start ? 'start season '+careerSeasonLabel(career.season+1) : '';
+  return '<div class="neg-wrap" data-action="noop"><div class="neg-card card mcard" role="dialog" aria-modal="true"><h3>'+(n ? '⚠️ '+(n===1 ? 'A player is' : n+' players are')+' about to leave!' : '✅ All contracts sorted')+'</h3>'+
+    '<p class="section-note">'+(n ? (n===1 ? 'His contract has' : 'Their contracts have')+' run out. If you don\'t renew, '+(n===1 ? 'he leaves' : 'they leave')+' for free when the next season starts.' : 'Nobody on this list is leaving.')+'</p>'+
+    '<ul class="car-list conpop">'+rows+'</ul><p class="section-note">Wages: '+careerWageLine()+'.</p>'+
+    '<div class="ucl-actions" style="justify-content:flex-start;">'+
+      (n>1 ? '<button class="btn btn-primary" data-action="career-conpop-all">Renew all '+n+'</button>' : '')+
+      (P.start ? '<button class="btn'+(n ? '' : ' btn-primary')+'" data-action="career-conpop-go">'+(n ? 'Let '+(n===1 ? 'him' : 'them')+' leave and '+go : 'S'+go.slice(1))+'</button><button class="btn btn-ghost" data-action="career-conpop-close">Back</button>'
+        : '<button class="btn'+(n ? ' btn-ghost' : ' btn-primary')+'" data-action="career-conpop-close">'+(n ? 'Decide later' : 'Done')+'</button>')+
+    '</div></div></div>';
+}
 function careerContractTag(p){
   if(p.loan || p.con==null) return '';
   var last = p.con<=career.season;
@@ -7991,6 +8032,7 @@ function renderCareer(root){
   if(!career.cups && !career.seasonOver){ careerSetupCups(); saveCareer(); }
   careerWkHome();
   careerForfeitIfLeft();
+  if(career.seasonOver && !career.seasonOver.sacked && career.conAsk!==career.season && careerConPopOpen(false)) saveCareer();
   var c = careerCountry(), club = careerClub(career.club), tab = state.careerTab || "overview";
   var tabs = [["overview","🏠 Overview"],["squad","👕 Squad & sell"],["transfers","🔁 Transfers"],["wages","💸 Wages"],["table","📊 Table"],["fixtures","📅 Fixtures"],["cups","🏆 Cups"],["potential","📈 Potential"],["coaches","🧑‍🏫 Coaches"],["scouting","🔍 Scouting"],["bank","🏦 CM Bank"],["leagues","🌍 Leagues"],["history","📜 History"]].map(function(t){
     return '<button class="formation-chip'+(t[0]===tab ? ' active' : '')+'" data-action="career-tab" data-tab="'+t[0]+'">'+t[1]+'</button>';
@@ -8003,7 +8045,7 @@ function renderCareer(root){
       '<div class="draft-id">'+careerCrestId(career.club, 34)+'<h2>'+esc(club.n)+'</h2><span class="formation-tag">'+c.flag+' '+esc(careerDivLabel(c, career.tier))+(c.tiers[career.tier].groups.length>1 ? ' · Group '+(career.group+1) : '')+' · '+careerSeasonLabel(career.season)+'</span></div>'+
       '<div class="head-actions"><span class="cm-balance car-money" title="Money: buys players">'+moneyHTML(career.money)+'</span><span class="cm-balance" title="CM Coins: from new trophies. Swap them for money in the CM Bank">'+fmtCM(careerCM())+'</span><button class="btn btn-ghost" data-action="career-quit">My careers</button></div>'+
     '</div>'+
-    '<div class="car-tabs">'+tabs+'</div>'+(career.seasonOver ? '' : '<div class="car-skiprow">'+careerSkipBtn()+'</div>')+body+siteFooterHTML()+careerNegHTML()+careerProfileHTML();
+    '<div class="car-tabs">'+tabs+'</div>'+(career.seasonOver ? '' : '<div class="car-skiprow">'+careerSkipBtn()+'</div>')+body+siteFooterHTML()+careerNegHTML()+careerProfileHTML()+careerConPopHTML();
   root.appendChild(app);
   careerBindSearch(app);
   careerWarmUp();
@@ -9023,7 +9065,7 @@ function careerSkipSeason(){
       careerStep();
     }
     if(!career.seasonOver){ setTimeout(step, 0); return; }
-    stop(); career.simUntil = 0; career.coachEvent = null; if(news.length) career.coachNews = news.join(' '); state.careerTab = "overview";
+    stop(); career.simUntil = 0; career.coachEvent = null; if(news.length) career.coachNews = news.filter(function(x, i){ return news.indexOf(x)===i; }).join(' '); state.careerTab = "overview";
     saveCareer(); render(); window.scrollTo(0, 0);
   })();
 }
@@ -9274,7 +9316,11 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-tab": if(t.tagName==="A") e.preventDefault(); careerOpenTab(t.getAttribute("data-tab")); break;
     case "career-play": if(!careerSimLeft()) careerPlayMatch(); break;
     case "career-sim": careerQuickSim(); break;
-    case "career-next": if(!(career && career.seasonOver && career.seasonOver.sacked)) careerNextSeason(); break;
+    case "career-next": if(!(career && career.seasonOver && career.seasonOver.sacked)){ if(career && career.seasonOver && careerConPopOpen(true)) render(); else careerNextSeason(); } break;
+    case "career-conpop-renew": if(career){ var cpk = t.getAttribute("data-key"); careerLeavingSoon().forEach(function(p){ if(p.k===cpk) careerRenewNow(p); }); saveCareer(); careerConPopRedraw(); } break;
+    case "career-conpop-all": if(career){ careerLeavingSoon().forEach(careerRenewNow); saveCareer(); careerConPopRedraw(); } break;
+    case "career-conpop-close": state.careerConPop = null; render(); break;
+    case "career-conpop-go": state.careerConPop = null; careerNextSeason(); break;
     case "career-job": careerTakeJob(+t.getAttribute("data-id")); break;
     case "career-quit": careerQuit(); break;
     case "career-formation":
