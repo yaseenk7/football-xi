@@ -626,10 +626,12 @@
   .car-eras{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:8px;}
   .car-pass{grid-column:1/-1;cursor:default;}
   .cp-dec{width:100%;margin-top:8px;}
-  .cp-dec-h{font-weight:800;font-size:13px;color:#2f7d4f;letter-spacing:.5px;}
+  .cp-dec-h{font-weight:800;font-size:16px;color:var(--turf-bright);letter-spacing:.5px;}
   .cp-seasons{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
-  .cp-season{font:inherit;font-weight:700;font-size:14px;padding:8px 10px;min-width:84px;border-radius:10px;border:1px solid var(--line,#ddd);background:var(--card,#fff);color:inherit;cursor:pointer;}
-  .cp-season:hover{border-color:#2f7d4f;background:rgba(47,125,79,.08);}
+  .cp-season{font:inherit;font-weight:800;font-size:16px;padding:10px 12px;min-width:96px;border-radius:10px;border:1.5px solid var(--ink-faint);background:var(--surface-3);color:var(--ink);cursor:pointer;}
+  .cp-season:hover{border-color:var(--turf-bright);background:var(--surface-2);}
+  .car-era-card{border-color:var(--ink-faint)!important;background-color:var(--surface-2)!important;}
+  .car-era-card .section-note{color:var(--ink);font-size:15px;line-height:1.45;}
   .car-era-card.locked{background:repeating-linear-gradient(135deg,rgba(242,179,61,.10) 0 12px,transparent 12px 24px),var(--card,#fff);border:2px dashed #d99a1f;}
   .car-era-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px;border-radius:14px;border:1px solid var(--line, #ddd);background:var(--card, #fff);cursor:pointer;font:inherit;color:inherit;}
   .car-era-card:hover{border-color:#2f7d4f;}
