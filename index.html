@@ -784,6 +784,7 @@
   .btn-sell{background:#f2b33d;color:#1d1400;border-color:#d99a1f;font-weight:700;}
   .btn-sell:disabled{opacity:.5;}
   .roles-card{margin-top:14px;}
+  .tactic-box{padding-bottom:12px;margin-bottom:6px;border-bottom:1px solid var(--line, rgba(0,0,0,.08));}
   .roles-list{list-style:none;margin:10px 0 0;padding:0;}
   .roles-list li{padding:10px 0;border-top:1px solid var(--line, rgba(0,0,0,.08));}
   .rl-top{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
@@ -1936,7 +1937,7 @@ function loadMySquad(){
   }catch(e){ return {formation:"4-3-3", assignments:{}}; }
 }
 function saveMySquad(sq){
-  try{ window.localStorage.setItem(SQUAD_KEY, JSON.stringify({formation:sq.formation, assignments:sq.assignments, roles:sq.roles || {}})); }catch(e){}
+  try{ window.localStorage.setItem(SQUAD_KEY, JSON.stringify({formation:sq.formation, assignments:sq.assignments, roles:sq.roles || {}, tactic:sq.tactic || null})); }catch(e){}
 }
 function loadCoins(){
   try{
@@ -2093,7 +2094,7 @@ var state = {
   var rawSquad = loadMySquad();
   var migrated = migrateCollection(rawCollection, rawSquad.assignments);
   state.collection = migrated.collection;
-  state.mySquad = {formation: rawSquad.formation || "4-3-3", assignments: migrated.assignments, roles: rawSquad.roles || {}};
+  state.mySquad = {formation: rawSquad.formation || "4-3-3", assignments: migrated.assignments, roles: rawSquad.roles || {}, tactic: rawSquad.tactic || null};
   saveCollection(state.collection);
   saveMySquad(state.mySquad);
   state.coins = loadCoins();
@@ -3390,7 +3391,7 @@ function renderMySquad(root){
     '</div>';
 
   var rf = FORMATIONS[state.mySquad.formation], rn = rf.slots.map(function(s, i){ var uid = state.mySquad.assignments[i], c = uid ? state.collection.filter(function(x){ return x.uid===uid; })[0] : null; return c ? c.n : null; });
-  if(rn.some(Boolean)) app.appendChild(el(rolesHTML("mysquad", rf.slots, rn, state.mySquad.roles || {})));
+  if(rn.some(Boolean)) app.appendChild(el(rolesHTML("mysquad", rf.slots, rn, state.mySquad.roles || {}, state.mySquad.tactic)));
   root.appendChild(app);
   renderSquadPitch(qs("#squad-pitch-mount", app));
   renderSquadControl(qs("#squad-control-mount", app));
@@ -3474,12 +3475,24 @@ var ROLES = {
   GK:[["gk","Goalkeeper","Stays on his line and stops shots.",{}],["sk","Sweeper keeper","Rushes out to sweep behind the defence: a stronger back line, a bit weaker at saving shots.",{def:2,gk:-2}]],
   CB:[["cd","Centre-back","Holds his position.",{}],["stp","Stopper","Steps out to win the ball early: a tougher defence, less help building play.",{def:2,mid:-2}],["bpd","Ball-playing defender","Passes out from the back: better build-up, a little weaker defending.",{mid:2,def:-2}]],
   LB:ROLE_FB, RB:ROLE_FB,
-  CDM:[["anc","Anchor","Sits in front of the defence and shields it.",{}],["bw","Ball-winner","Hunts the ball: a stronger defence, less creativity.",{def:2,mid:-2}],["reg","Regista","Runs the game from deep: more creativity, less protection.",{mid:2,def:-2}]],
-  CM:[["b2b","Box-to-box","Does a bit of everything.",{}],["dlp","Deep-lying playmaker","Sits deep and passes: a better midfield, less attacking.",{mid:2,att:-2},0.7],["mez","Mezzala","Drifts forward into attack: more goals from midfield, less defending.",{att:2,def:-2},1.5]],
+  CDM:[["anc","Anchor","Sits in front of the defence and shields it.",{}],["bw","Ball-winner","Hunts the ball: a stronger defence, less creativity.",{def:2,mid:-2}]],
+  CM:[["b2b","Box-to-box","Does a bit of everything.",{}],["dlp","Deep-lying playmaker","Sits deep and passes: a better midfield, less attacking.",{mid:2,att:-2},0.7]],
   CAM:[["am","Playmaker","Creates chances for others.",{}],["ss","Shadow striker","Runs into the box: scores more, creates less.",{att:2,mid:-2},1.7]],
   LM:ROLE_WM, RM:ROLE_WM, LW:ROLE_W, RW:ROLE_W,
   ST:[["af","Advanced forward","Leads the line.",{}],["po","Poacher","Lives in the box: scores more, joins in less.",{att:2,mid:-2},1.9],["tm","Target man","Holds the ball up for others: better link-up play, fewer shots of his own.",{mid:2,att:-2},0.9],["f9","False 9","Drops deep to create: a better midfield, fewer goals of his own.",{mid:2,att:-2},0.6]]
 };
+/* Team tactics: one style for the whole team, on top of each player's role. Every style gives
+   something and costs something. [key, name, what it does, line changes] */
+var TACTICS = [
+  ["bal","Balanced","No big risks: your players just play their roles.",{}],
+  ["pos","Possession","Keep the ball and pass: a stronger midfield, fewer quick chances.",{mid:3,att:-1,def:-1}],
+  ["cnt","Counter-attack","Sit deeper and break fast: a solid defence and sharp attacks, less of the ball.",{def:2,att:1,mid:-3}],
+  ["prs","High press","Win the ball back high up: more pressure and chances, more space behind.",{mid:2,att:2,def:-3}],
+  ["bus","Park the bus","Everyone defends: very hard to beat, very few goals.",{def:4,att:-3,mid:-1}],
+  ["aoa","All-out attack","Throw everyone forward: lots of chances, a very open defence.",{att:4,def:-3,mid:-1}]
+];
+function tacticFor(key){ for(var i=0; i<TACTICS.length; i++) if(TACTICS[i][0]===key) return TACTICS[i]; return TACTICS[0]; }
+var TACTIC_SCALE = 0.6;
 function roleList(pos){ return ROLES[pos] || [["-","Normal","",{}]]; }
 function roleFor(pos, key){ var L = roleList(pos); for(var i=0; i<L.length; i++) if(L[i][0]===key) return L[i]; return L[0]; }
 var ROLE_SCALE = 0.5;
@@ -3490,8 +3503,14 @@ function mpickShooter(ix, players){
   for(var j=0; j<ix.length; j++){ x -= w[j]; if(x<0) return ix[j]; }
   return ix[ix.length-1];
 }
-function rolesHTML(ctx, slots, names, roles){
-  return '<div class="card mcard roles-card"><h3>🧠 Player roles</h3><p class="section-note">Tell each player how to play. Roles change how your team attacks and defends, and who takes the shots.</p>'+
+function tacticHTML(ctx, cur){
+  var c = tacticFor(cur);
+  return '<div class="tactic-box"><h3>📋 Team tactic</h3><div class="rl-chips">'+TACTICS.map(function(t){
+    return '<button class="formation-chip'+(t[0]===c[0] ? ' active' : '')+'" data-action="tactic-set" data-ctx="'+ctx+'" data-t="'+t[0]+'">'+esc(t[1])+'</button>'; }).join("")+
+    '</div><div class="section-note rl-d">'+esc(c[2])+'</div></div>';
+}
+function rolesHTML(ctx, slots, names, roles, tactic){
+  return '<div class="card mcard roles-card">'+tacticHTML(ctx, tactic)+'<h3>🧠 Player roles</h3><p class="section-note">Tell each player how to play. Roles change how your team attacks and defends, and who takes the shots.</p>'+
     '<ul class="roles-list">'+slots.map(function(sl, i){
       if(!names[i]) return '';
       var L = roleList(sl.pos), cur = roleFor(sl.pos, roles[i]);
@@ -3513,6 +3532,7 @@ function teamStrength(t){
   var g = matchLines(t);
   function a(ix){ return ix.reduce(function(s,i){ return s+t.players[i].r; },0)/ix.length; }
   var S = {att:a(g.Attack)*.7+a(g.Midfield)*.3, mid:a(g.Midfield), def:a(g.Defence)*.8+a(g.GK)*.2, gk:a(g.GK), ovr:a(t.players.map(function(p,i){ return i; }))};
+  if(t.tactic){ var td = tacticFor(t.tactic)[3]; for(var tk in td) S[tk] += td[tk]*TACTIC_SCALE; }
   t.players.forEach(function(p){
     if(!p.role) return;
     var d = roleFor(p.pos, p.role)[3];
@@ -3529,7 +3549,7 @@ function yourMatchTeam(source){
   } else {
     state.slots.forEach(function(s){ if(s.player) players.push({n:s.player.n, pos:s.pos, r:Math.max(1, s.player.career - oopPenalty(s.player, s.pos)), x:s.x, y:s.y}); });
   }
-  return {name: state.teamName.trim() || (playerName() ? playerName()+"'s XI" : (source==="mysquad" ? "My Squad" : "Your XI")), crest:"XI", color:"#d4af37", players:players};
+  return {name: state.teamName.trim() || (playerName() ? playerName()+"'s XI" : (source==="mysquad" ? "My Squad" : "Your XI")), crest:"XI", color:"#d4af37", players:players, tactic:source==="mysquad" ? (state.mySquad.tactic || null) : null};
 }
 
 /* Each club fields its best 4-3-3 from its Pack mode roster. A player out of
@@ -5592,19 +5612,42 @@ function careerFreeAgents(){
   }
   return list.filter(function(p){ return !career.taken[p.k]; });
 }
-/* Older players cost less: a fifth off for every year past 30. */
-/* Young players with room to grow cost a bit more. */
+/* Football XI's own market value for a player: his rating (steepest near the top), his age
+   (dearest from 22 to 27, falling fast after 30), the room he still has to grow (players 23
+   and under) and his position (keepers and defenders sell for less than attackers).
+   Roughly: an 18-year-old 91 with room to grow ~€210M, a 26-year-old 91 striker ~€200M,
+   a 25-year-old 88 winger ~€125M, a 30-year-old 86 holding midfielder ~€50M,
+   a 35-year-old 87 centre-back ~€15M. */
+function careerBaseValue(r){
+  return r<=80 ? 4e6*Math.pow(1.21, r-70) : 4e6*Math.pow(1.21, 10)*Math.pow(1.19, r-80);
+}
+function careerAgeMult(age){
+  if(!age) return 1;
+  if(age<=19) return 1;
+  if(age<=21) return 1.1;
+  if(age<=25) return 1.15;
+  if(age<=27) return 1.1;
+  var m = {28:0.95, 29:0.82, 30:0.7, 31:0.58, 32:0.47, 33:0.37, 34:0.28, 35:0.2}[age];
+  return m || Math.max(0.05, 0.2*Math.pow(0.7, age-35));
+}
+var CAREER_POS_MULT = {GK:0.55, CB:0.85, LB:0.8, RB:0.8, CDM:0.9, CM:0.95, LM:0.95, RM:0.95, CAM:1, LW:1, RW:1, ST:1};
+function careerRoundMoney(v){ var step = v>=1e7 ? 5e5 : v>=1e6 ? 5e4 : v>=1e5 ? 5e3 : 1e3; return Math.max(5000, Math.round(v/step)*step); }
+function careerPlayerValue(p){
+  var age = careerAge(p), r = p.rating;
+  if(age!=null && age<=23) r += Math.max(0, careerPotential(p)-p.rating)*(p.wonder ? 0.1 : 0.3);
+  var pos = (p.pos && p.pos[0]) || "CM";
+  var v = careerBaseValue(r)*careerAgeMult(age)*(CAREER_POS_MULT[pos] || 1);
+  /* older eras: fees a tenth lower than today's */
+  if(careerIsOld()) v *= 0.9;
+  return careerRoundMoney(v);
+}
 function careerPrice(p){
   if(p.wonder && p.fee) return p.fee;
-  /* a wonderkid's huge potential is hidden, so it only adds a little to his price */
-  var v = careerValue(p.rating+Math.max(0, careerPotential(p)-p.rating)*(p.wonder ? 0.1 : 0.3)), age = careerAge(p);
-  /* 2006 fees were lower than today's: a tenth off everything */
-  if(careerIsOld()) v *= 0.9;
-  /* young players cost more: up to half as much again for a teenager */
-  var mult = !age ? 1 : age<=19 ? 1.5 : age<=21 ? 1.35 : age<=23 ? 1.2 : age<=25 ? 1.1 : age>30 ? Math.max(0.25, Math.pow(0.8, age-30)) : 1;
-  if(mult!==1 || careerIsOld()){ v *= mult; var step = v>=1e7 ? 5e5 : v>=1e6 ? 5e4 : 1e3; v = Math.round(v/step)*step; }
+  var v = careerPlayerValue(p);
   return p.free ? Math.max(1000, Math.round(v*0.25/1000)*1000) : v;
 }
+/* Selling: clubs pay a little under his value. */
+function careerSellPrice(p){ return careerRoundMoney(careerPlayerValue(p)*0.85); }
 /* Current level of a club with a generated squad. */
 function careerClubRating(club){
   var c = careerCountry();
@@ -5810,7 +5853,7 @@ function careerMyXI(name, crest, color){
     var ap = auto.players[i]; if(ap && role){ ap = Object.assign({}, ap, {role:role}); }
     return ap;
   });
-  return {name:name, crest:crest, color:color, players:players};
+  return {name:name, crest:crest, color:color, players:players, tactic:career.tactic || null};
 }
 /* Your 9 substitutes: the ones you picked (career.subs), then the best of
    the rest so there are always 9 if the squad is big enough, with a
@@ -7044,7 +7087,7 @@ function careerMarketButtons(p){
 }
 /* Loan fee for 1 or 2 seasons (a second season costs a bit less). */
 function careerLoanFee(p, years){ return careerFeeRound(careerPrice(p)*(years===2 ? 0.27 : 0.15)); }
-function careerLoanOutFee(p, years){ return careerFeeRound(careerValue(p.rating)*(years===2 ? 0.09 : 0.05)); }
+function careerLoanOutFee(p, years){ return careerFeeRound(careerPlayerValue(p)*(years===2 ? 0.09 : 0.05)); }
 /* Loaning a player in is a negotiation too: pick 1 or 2 seasons, then bid on the loan fee. */
 function careerLoanIn(key){
   var p = careerMarket().filter(function(x){ return x.k===key; })[0];
@@ -7182,7 +7225,7 @@ function careerSell(key){
   if(!career || career.squad.length<=CAREER_SQUAD_MIN) return;
   var p = career.squad.filter(function(x){ return x.k===key; })[0];
   if(!p || p.loan) return;
-  var price = careerSellValue(p.rating);
+  var price = careerSellPrice(p);
   var starter = careerTeam(career.club).players.some(function(x){ return x.k===key; });
   askConfirm("Sell "+p.n+" ("+p.rating+") for "+fmtMoney(price)+"?"+(starter ? " He's in your starting XI: the best player left takes his place." : ""), function(){
     career.squad = career.squad.filter(function(x){ return x.k!==key; });
@@ -7917,7 +7960,7 @@ function careerSquadHTML(){
     return '<button class="formation-chip'+(k===career.formation ? ' active' : '')+'" data-action="career-formation" data-key="'+k+'">'+k+'</button>';
   }).join("");
   var canSell = career.squad.length>CAREER_SQUAD_MIN;
-  var worth = career.squad.reduce(function(s, p){ return s+careerValue(p.rating); }, 0);
+  var worth = career.squad.reduce(function(s, p){ return s+careerPlayerValue(p); }, 0);
   function selKey(loc){ return !loc ? null : loc[0]==="x" ? (you.players[+loc.slice(1)] || {}).k : loc[0]==="s" ? subs[+loc.slice(1)] : loc.slice(2); }
   var selP = byK[selKey(sel)];
   /* the pitch */
@@ -7941,7 +7984,7 @@ function careerSquadHTML(){
       }).join("")+'</div>'+
       '<p class="section-note" style="margin-top:8px;">Now tap or drag another player to swap him in, or tap him again to cancel.</p>'+
       '<div class="ucl-actions" style="justify-content:flex-start;">'+(sp!==slots[i].base ? '<button class="btn btn-ghost" data-action="career-slotpos" data-i="'+i+'" data-pos="'+slots[i].base+'">Back to '+slots[i].base+'</button>' : '')+
-      (selP && !selP.loan ? '<button class="btn btn-sell" data-action="career-sell" data-key="'+esc(selP.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(selP.rating))+'</button>' : '')+
+      (selP && !selP.loan ? '<button class="btn btn-sell" data-action="career-sell" data-key="'+esc(selP.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellPrice(selP))+'</button>' : '')+
       '<button class="btn" data-action="career-lu" data-loc="'+sel+'">Done</button></div></div>';
   } else if(sel && selP){
     panel = '<div class="car-hint">Now tap or drag <b>'+esc(selP.n)+'</b> onto a player on the pitch'+(sel[0]==="r" ? ' or a sub' : ', another sub, or the reserves')+' to swap them.</div>';
@@ -7956,7 +7999,7 @@ function careerSquadHTML(){
   function sellLoan(p){
     if(p.loan) return '<span class="car-loan">On loan from '+esc(p.loan.club)+' until '+careerSeasonLabel(p.loan.season)+'</span>';
     if(sel) return '';
-    return '<button class="btn btn-sell" data-action="career-sell" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellValue(p.rating))+'</button>'+
+    return '<button class="btn btn-sell" data-action="career-sell" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellPrice(p))+'</button>'+
       (state.careerLoanOut===p.k ? [1, 2].map(function(y){ return '<button class="btn btn-primary" data-action="career-loan-out" data-key="'+esc(p.k)+'" data-y="'+y+'">'+y+' season'+(y===2 ? 's' : '')+' · +'+fmtMoney(careerLoanOutFee(p, y))+'</button>'; }).join("") :
       '<button class="btn btn-ghost" data-action="career-loan-out" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>Loan out</button>');
   }
@@ -7977,7 +8020,7 @@ function careerSquadHTML(){
       (lent ? '<h3 style="margin-top:14px;">Loaned out</h3><ul class="car-list">'+lent+'</ul>' : '')+
       '<p class="section-note">Loan out a sub or reserve and he plays every week at another club, so he grows like a starter, and comes back when the loan ends. Loans last 1 or 2 seasons. Players you loaned in go back to their club when the loan ends and can\'t be sold.</p>'+
       '</div>'+
-    rolesHTML("career", careerSlots(), you.players.map(function(p){ return p.n; }), career.slotRole || [])+
+    rolesHTML("career", careerSlots(), you.players.map(function(p){ return p.n; }), career.slotRole || [], career.tactic)+
     careerSellCardHTML(canSell, inXI, onSub);
 }
 /* Every player in one list with a clear Sell button, starters included. */
@@ -7985,7 +8028,7 @@ function careerSellCardHTML(canSell, inXI, onSub){
   var list = career.squad.slice().sort(function(a, b){ return b.rating-a.rating; }).map(function(p){
     var where = inXI[p.k] ? 'Starting XI' : onSub[p.k] ? 'Sub' : 'Reserve';
     var btn = p.loan ? '<span class="car-loan">On loan: can\'t sell</span>' :
-      '<button class="btn btn-sell" data-action="career-sell" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>💰 Sell '+fmtMoney(careerSellValue(p.rating))+'</button>';
+      '<button class="btn btn-sell" data-action="career-sell" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>💰 Sell '+fmtMoney(careerSellPrice(p))+'</button>';
     return '<li><b class="num sl-r">'+p.rating+'</b><span class="sl-n"><b>'+p.nat+' '+esc(p.n)+'</b><span class="section-note">'+p.pos[0]+' · '+where+(careerAge(p) ? ' · age '+careerAge(p) : '')+'</span></span>'+btn+'</li>';
   }).join("");
   return '<div class="card mcard" id="car-sell"><h3>💰 Sell players</h3>'+
@@ -8565,6 +8608,11 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-neg-accept": if(state.careerNeg && state.careerNeg.counter) careerNegSign(state.careerNeg.counter); break;
     case "career-neg-close": state.careerNeg = null; render(); break;
     case "career-sell": careerSell(t.getAttribute("data-key")); break;
+    case "tactic-set":
+      var tctx = t.getAttribute("data-ctx"), tk2 = t.getAttribute("data-t");
+      if(tctx==="career" && career){ career.tactic = tk2; saveCareer(); render(); }
+      else if(tctx==="mysquad"){ state.mySquad.tactic = tk2; saveMySquad(state.mySquad); render(); }
+      break;
     case "role-set":
       var rctx = t.getAttribute("data-ctx"), ri = +t.getAttribute("data-i"), rk = t.getAttribute("data-r");
       if(rctx==="career" && career){ career.slotRole = (career.slotRole || []).slice(); while(career.slotRole.length<=ri) career.slotRole.push(null); career.slotRole[ri] = rk; saveCareer(); render(); }
