@@ -6242,6 +6242,33 @@ function careerPromote(pyr, tables){
 }
 
 /* Where your squad's strength says you should finish in your league (1 = best). */
+/* End-of-season awards for your league: Player of the Season (a strong
+   season from one of the top clubs, goals count) and Young Player of the
+   Season (21 or under). */
+function careerAwards(table){
+  var goals = {};
+  Object.keys(career.scorers || {}).forEach(function(k){ var s = career.scorers[k]; goals[s.t+"|"+s.n] = s.g; });
+  var best = null, young = null;
+  table.forEach(function(row, rank){
+    var id = career.teams[row.i], mine = id===career.club, team = careerTeam(id), byN = {};
+    (mine ? career.squad : careerRoster(id)).forEach(function(p){ byN[p.n] = p; });
+    team.players.forEach(function(x){
+      var p = byN[x.n]; if(!p || x.n==="Academy player") return;
+      var g = goals[row.i+"|"+x.n] || 0, base = p.rating+(p.form || 0)*0.5+g*0.35-(String(p.k).charAt(0)==="g" ? 4 : 0);
+      var sc = base+Math.max(0, 8-rank)*0.5+(R()-0.5);
+      if(rank<8 && (!best || sc>best.sc)) best = {sc:sc, n:p.n, nat:p.nat, club:careerClub(id).n, mine:mine, g:g};
+      var age = careerAge(p);
+      if(age && age<=21){ var ys = base+(R()-0.5); if(!young || ys>young.sc) young = {sc:ys, n:p.n, nat:p.nat, club:careerClub(id).n, mine:mine, g:g, age:age}; }
+    });
+  });
+  function R(){ return Math.random(); }
+  return {pots:best, young:young};
+}
+function careerAwardsLine(a){
+  if(!a) return '';
+  function one(icon, label, x){ return x ? icon+' '+label+': <b>'+esc(x.n)+'</b> ('+esc(x.club)+(x.g ? ', '+x.g+' goal'+(x.g===1 ? '' : 's') : '')+')'+(x.mine ? ' ⭐' : '') : ''; }
+  return [one('🏅', 'Player of the Season', a.pots), one('🌟', 'Young Player of the Season', a.young)].filter(Boolean).join(' · ');
+}
 function careerExpectedPos(){
   try{
     var st = career.teams.map(function(id, i){ return {i:i, s:teamStrength(careerTeam(id)).ovr}; });
@@ -6289,10 +6316,11 @@ function careerEndSeason(){
     trophy = {season:career.season, name:c.tiers[career.tier].name, tier:career.tier, cm:cmWon};
     career.trophies.push(trophy);
   }
-  var top = careerTopScorers(1)[0];
+  var top = careerTopScorers(1)[0], awards = null;
+  try{ awards = careerAwards(table); }catch(e){}
   var h = {season:career.season, club:career.club, tier:career.tier, div:c.tiers[career.tier].name, pos:pos, n:n, pts:me.Pts, W:me.W, D:me.D, L:me.L,
     money:career.seasonMoney, prize:prize, promo:promoBonus, board:board, exp:expPos, cm:trophy ? trophy.cm : 0,
-    champ:careerClub(career.teams[table[0].i]).n, top:top ? {n:top.n, g:top.g, club:careerClub(career.teams[top.t]).n} : null,
+    champ:careerClub(career.teams[table[0].i]).n, top:top ? {n:top.n, g:top.g, club:careerClub(career.teams[top.t]).n} : null, awards:awards,
     moved:move ? (move.to<career.tier ? "up" : "down") : null,
     cups:career.trophies.filter(function(t){ return t.cup && t.season===career.season; }).map(function(t){ return t.name; })};
   career.history.push(h);
@@ -7888,6 +7916,7 @@ function careerOverviewHTML(){
       '<div class="ub-emoji">'+(so.pos===1 ? '🏆' : so.moved==="up" ? '⬆️' : so.moved==="down" ? '⬇️' : '📋')+'</div>'+
       '<div class="ub-title">'+(so.pos===1 ? esc(me)+' are champions of the '+esc(c.tiers[career.tier].name)+'!' : 'Season over: you finished '+ordinal(so.pos))+'</div>'+
       '<div class="ub-sub">'+(moveLine ? moveLine+' ' : '')+(so.pos===1 ? '' : esc(h.champ)+' won the '+esc(c.tiers[career.tier].name)+'. ')+(h.top ? 'Golden Boot: '+esc(h.top.n)+' ('+h.top.g+')' : '')+'</div>'+
+      (h.awards ? '<div class="section-note" style="margin-top:6px;">'+careerAwardsLine(h.awards)+'</div>' : '')+
       '<div class="ucl-reward">Prize money '+moneyHTML(so.prize)+(so.promo ? ' · promotion bonus '+moneyHTML(so.promo) : '')+'</div>'+
       (function(){ var e = career.squad.filter(function(p){ return !p.loan && p.con!=null && p.con<=career.season; });
         return e.length ? '<div class="car-hint" style="position:static;margin:10px 0;">📝 Contracts ending: <b>'+e.map(function(p){ return esc(p.n); }).join(', ')+'</b>. Renew them now or they leave for free. <button class="btn" data-action="career-contracts">Contracts</button></div>' : ''; })()+
@@ -8458,7 +8487,7 @@ function careerHistoryHTML(){
     ? '<div class="car-trophies">'+career.trophies.map(function(t){ return '<span class="rbadge" style="background:#c9a227;color:#1a1a1a">🏆 '+esc(t.name)+' '+careerSeasonLabel(t.season)+(t.cm ? ' · +'+t.cm+' CM' : '')+'</span>'; }).join("")+'</div>'
     : '<p class="section-note">No trophies yet. Win your league or a cup to fill the cabinet.</p>';
   var seasons = career.history.length ? '<ul class="car-list">'+career.history.slice().reverse().map(function(h){
-    return '<li><span class="pos-tag">'+careerSeasonLabel(h.season)+'</span><span class="grow"><b>'+ordinal(h.pos)+'</b> of '+h.n+' in the '+esc(h.div)+' · '+h.pts+' pts ('+h.W+'W '+h.D+'D '+h.L+'L)'+(h.moved==="up" ? ' ⬆️' : h.moved==="down" ? ' ⬇️' : '')+(h.cups && h.cups.length ? '<br>🏆 '+h.cups.map(esc).join(', ') : '')+'<br><span class="section-note">Champions: '+esc(h.champ)+(h.top ? ' · Golden Boot: '+esc(h.top.n)+' ('+h.top.g+')' : '')+'</span></span>'+
+    return '<li><span class="pos-tag">'+careerSeasonLabel(h.season)+'</span><span class="grow"><b>'+ordinal(h.pos)+'</b> of '+h.n+' in the '+esc(h.div)+' · '+h.pts+' pts ('+h.W+'W '+h.D+'D '+h.L+'L)'+(h.moved==="up" ? ' ⬆️' : h.moved==="down" ? ' ⬇️' : '')+(h.cups && h.cups.length ? '<br>🏆 '+h.cups.map(esc).join(', ') : '')+'<br><span class="section-note">Champions: '+esc(h.champ)+(h.top ? ' · Golden Boot: '+esc(h.top.n)+' ('+h.top.g+')' : '')+(h.awards ? '<br>'+careerAwardsLine(h.awards) : '')+'</span></span>'+
       '<span class="cm-balance">+'+moneyHTML(h.money || 0)+'</span></li>';
   }).join("")+'</ul>' : '<p class="section-note">Finish your first season to see it here.</p>';
   return '<div class="card mcard"><h3>Trophy cabinet</h3>'+trophies+'</div><div class="card mcard"><h3>Seasons</h3>'+seasons+'</div>';
