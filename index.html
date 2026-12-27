@@ -6144,7 +6144,7 @@ function careerBidHTML(){
   var p = career.squad.filter(function(x){ return x.k===b.k; })[0]; if(!p){ career.bid = null; return ''; }
   var val = careerPlayerValue(p), pct = Math.round((b.fee/val-1)*100);
   return '<div class="card mcard car-event"><h3>📩 Transfer offer</h3><p><b>'+esc(b.club)+'</b> offer <b>'+moneyHTML(b.fee)+'</b> for <b>'+p.nat+' '+esc(p.n)+'</b> ('+p.rating+').</p>'+
-    '<p class="section-note">His value is '+fmtMoney(val)+', so that\'s '+(pct>=0 ? pct+'% more' : (-pct)+'% less')+' than he\'s worth. He earns '+fmtMoney(p.wage || 0)+' a season.'+(b.asked ? ' They already raised their offer once.' : '')+'</p>'+
+    '<p class="section-note">His value is '+fmtMoney(val)+', so that\'s '+(pct>=0 ? pct+'% more' : (-pct)+'% less')+' than he\'s worth. He earns '+fmtWeek(p.wage || 0)+' a week.'+(b.asked ? ' They already raised their offer once.' : '')+'</p>'+
     '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn btn-primary" data-action="career-bid" data-c="yes">Sell for '+fmtMoney(b.fee)+'</button>'+
     (b.asked ? '' : '<button class="btn" data-action="career-bid" data-c="more">Ask for more</button>')+
     '<button class="btn btn-ghost" data-action="career-bid" data-c="no">Say no</button></div><p class="section-note">The offer lasts until your next match.</p></div>';
@@ -6419,6 +6419,8 @@ function careerEnterGroup(){
    (career.wageCap); wages over it come out of your transfer money at the end
    of the season. A contract that runs out means the player leaves for free,
    unless you renew him in his last season. */
+/* Wages are kept per season but shown per week (a season's wage / 52). */
+function fmtWeek(v){ var w = (v || 0)/52, st = w>=1e5 ? 1000 : w>=1e4 ? 500 : 100; return fmtMoney(Math.max(st, Math.round(w/st)*st)); }
 function careerWage(p){ return careerRoundMoney(Math.max(5000, careerBaseValue(p.rating)*0.08)); }
 function careerWageBill(){ return (career.squad || []).reduce(function(s, p){ return s+(p.loan ? 0 : (p.wage || 0)); }, 0); }
 function careerContractsSweep(){
@@ -6435,14 +6437,14 @@ function careerRenewWage(p){ return careerRoundMoney(Math.max(p.wage || 0, caree
 function careerRenew(key){
   var p = career.squad.filter(function(x){ return x.k===key; })[0]; if(!p || p.loan) return;
   var y = careerRenewYears(p), w = careerRenewWage(p);
-  askConfirm("Give "+p.n+" a new contract until "+careerSeasonLabel(p.con+y)+" on "+fmtMoney(w)+" a season?", function(){
+  askConfirm("Give "+p.n+" a new contract until "+careerSeasonLabel(p.con+y)+" on "+fmtWeek(w)+" a week?", function(){
     p.con += y; p.wage = w; saveCareer(); render();
   });
 }
 function careerContractTag(p){
   if(p.loan || p.con==null) return '';
   var last = p.con<=career.season;
-  return ' · <span class="'+(last ? 'car-con-end' : '')+'">'+(last ? '📝 contract ends this season' : 'contract to '+careerSeasonLabel(p.con))+'</span> · '+fmtMoney(p.wage || 0)+' a season';
+  return ' · <span class="'+(last ? 'car-con-end' : '')+'">'+(last ? '📝 contract ends this season' : 'contract to '+careerSeasonLabel(p.con))+'</span> · '+fmtWeek(p.wage || 0)+' a week';
 }
 /* Start of a season: players whose contracts ran out leave for free. */
 function careerContractsEnd(){
@@ -6508,7 +6510,7 @@ function careerAcademyIntake(){
 }
 function careerAcademyHTML(){
   var a = career.academy; if(!a || !a.length) return '';
-  return '<div class="card mcard" id="car-academy"><h3>🎓 Youth academy</h3><p class="section-note">This summer\'s best teenagers from your academy. Sign the ones you want (free, '+fmtMoney(careerWage({rating:60}))+' a season); the rest are released after your first match.</p>'+
+  return '<div class="card mcard" id="car-academy"><h3>🎓 Youth academy</h3><p class="section-note">This summer\'s best teenagers from your academy. Sign the ones you want (free, '+fmtWeek(careerWage({rating:60}))+' a week); the rest are released after your first match.</p>'+
     a.map(function(p){ return '<div class="car-job"><div><b>'+p.nat+' '+esc(p.n)+'</b> <span class="pos-tag">'+p.pos[0]+'</span><br><span class="section-note">age '+careerAge(p)+' · rated '+p.rating+' · '+careerPotTag(p)+'</span></div>'+
       '<div class="car-acts"><button class="btn btn-primary" data-action="career-acad" data-k="'+esc(p.k)+'"'+(career.squad.length>=CAREER_SQUAD_MAX ? ' disabled' : '')+'>Sign</button></div></div>'; }).join('')+'</div>';
 }
@@ -7995,7 +7997,7 @@ function careerOverviewHTML(){
     '<div class="rec-tile"><b class="num">'+row.Pts+'</b><span>Points · '+row.W+'W '+row.D+'D '+row.L+'L</span></div>'+
     '<div class="rec-tile"><b class="num">'+Math.min(career.round+1, career.fixtures.length)+'/'+career.fixtures.length+'</b><span>'+(career.round>=career.fixtures.length ? 'League finished' : 'Matchday')+'</span></div>'+
     '<div class="rec-tile"><b class="num">'+moneyHTML(career.seasonMoney || 0)+'</b><span>Earned this season</span></div>'+
-    (function(){ careerContractsSweep(); var bill = careerWageBill(); return '<button class="rec-tile car-wtile" data-action="career-tab" data-tab="wages"><b class="num'+(bill>career.wageCap ? ' car-con-end' : '')+'">'+fmtMoney(bill)+'</b><span>Wages a season · budget '+fmtMoney(career.wageCap)+' ›</span></button>'; })()+
+    (function(){ careerContractsSweep(); var bill = careerWageBill(); return '<button class="rec-tile car-wtile" data-action="career-tab" data-tab="wages"><b class="num'+(bill>career.wageCap ? ' car-con-end' : '')+'">'+fmtWeek(bill)+'</b><span>Wages a week · budget '+fmtWeek(career.wageCap)+' ›</span></button>'; })()+
   '</div>'+(career.wkNews && career.wkNews.length ? '<div class="car-hint" style="position:static;margin:10px 0;">🌟 Your club\'s young stars have joined your squad: <b>'+career.wkNews.map(esc).join(', ')+'</b>. <a href="#" style="color:#fff" data-action="career-tab" data-tab="squad">See your squad</a></div>' : '');
   var main = "";
   if(career.seasonOver){
@@ -8279,14 +8281,14 @@ function careerShortName(n){
 function careerWageLine(){
   careerContractsSweep();
   var bill = careerWageBill(), cap = career.wageCap;
-  return '<b class="'+(bill>cap ? 'car-con-end' : '')+'">'+fmtMoney(bill)+'</b> a season of '+fmtMoney(cap)+' wage budget'+(bill>cap ? ' (over by '+fmtMoney(bill-cap)+': it comes out of your money at the end of the season)' : '');
+  return '<b class="'+(bill>cap ? 'car-con-end' : '')+'">'+fmtWeek(bill)+'</b> a week of '+fmtWeek(cap)+' a week wage budget'+(bill>cap ? ' (over by '+fmtWeek(bill-cap)+' a week: it comes out of your money at the end of the season)' : '');
 }
 function careerContractsCardHTML(){
   var ending = career.squad.filter(function(p){ return !p.loan && p.con!=null && p.con<=career.season; }).sort(function(a, b){ return b.rating-a.rating; });
   return '<div class="card mcard" id="car-contracts"><h3>📝 Contracts</h3><p class="section-note">Wage bill: '+careerWageLine()+'.</p>'+
     (ending.length ? '<p class="section-note">These contracts end this season. Renew them or the players leave for free in the summer.</p><ul class="car-list">'+ending.map(function(p){
-      return '<li><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+p.nat+' '+esc(p.n)+'</b><br><span class="section-note">'+(careerAge(p) ? 'age '+careerAge(p)+' · ' : '')+'now '+fmtMoney(p.wage || 0)+' a season</span></span><b class="num">'+p.rating+'</b>'+
-        '<div class="car-acts"><button class="btn btn-primary" data-action="career-renew" data-key="'+esc(p.k)+'">Renew '+careerRenewYears(p)+' yr'+(careerRenewYears(p)>1 ? 's' : '')+' · '+fmtMoney(careerRenewWage(p))+'</button></div></li>';
+      return '<li><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+p.nat+' '+esc(p.n)+'</b><br><span class="section-note">'+(careerAge(p) ? 'age '+careerAge(p)+' · ' : '')+'now '+fmtWeek(p.wage || 0)+' a week</span></span><b class="num">'+p.rating+'</b>'+
+        '<div class="car-acts"><button class="btn btn-primary" data-action="career-renew" data-key="'+esc(p.k)+'">Renew '+careerRenewYears(p)+' yr'+(careerRenewYears(p)>1 ? 's' : '')+' · '+fmtWeek(careerRenewWage(p))+'/wk</button></div></li>';
     }).join('')+'</ul>' : '<p class="section-note">No contracts end this season.</p>')+'</div>';
 }
 /* ---------- player profile ----------
@@ -8297,7 +8299,7 @@ function careerFreeSign(k){
   var p = careerMarket().filter(function(x){ return x.k===k && x.free; })[0];
   if(!p || career.squad.length>=CAREER_SQUAD_MAX) return;
   var w = careerFreeWage(p), a = careerAge(p) || 28, yrs = a>=33 ? 1 : a>=30 ? 2 : 3;
-  askConfirm("Sign "+p.n+" ("+p.rating+") on a free transfer? No transfer fee, but he wants "+fmtMoney(w)+" a season for "+yrs+" season"+(yrs>1 ? "s" : "")+".", function(){
+  askConfirm("Sign "+p.n+" ("+p.rating+") on a free transfer? No transfer fee, but he wants "+fmtWeek(w)+" a week for "+yrs+" season"+(yrs>1 ? "s" : "")+".", function(){
     var np = {k:p.k, n:p.n, nat:p.nat, pos:p.pos.slice(), rating:p.rating, born:p.born, con:career.season+yrs-1, wage:w};
     np.pot = careerPotential(p);
     career.taken[p.k] = true; career.squad.push(np);
@@ -8332,7 +8334,7 @@ function careerProfileHTML(){
   if(f.mine && !f.lent && !p.loan){
     var canSell = career.squad.length>CAREER_SQUAD_MIN;
     acts = '<button class="btn btn-sell" data-action="career-sell" data-key="'+esc(p.k)+'"'+(canSell ? '' : ' disabled')+'>Sell '+fmtMoney(careerSellPrice(p))+'</button>'+
-      (p.con!=null && p.con<=career.season ? '<button class="btn btn-primary" data-action="career-renew" data-key="'+esc(p.k)+'">Renew · '+fmtMoney(careerRenewWage(p))+'</button>' : '');
+      (p.con!=null && p.con<=career.season ? '<button class="btn btn-primary" data-action="career-renew" data-key="'+esc(p.k)+'">Renew · '+fmtWeek(careerRenewWage(p))+'/wk</button>' : '');
   } else if(!f.mine){
     acts = p.free ? '<button class="btn btn-primary" data-action="career-free-sign" data-key="'+esc(p.k)+'">Sign on a free</button>' : '<button class="btn btn-primary" data-action="career-buy" data-key="'+esc(p.k)+'">Make a bid</button>';
   }
@@ -8345,7 +8347,7 @@ function careerProfileHTML(){
       stat('Rating', p.rating+(p.form ? ' <span class="section-note">('+(p.rating+p.form)+' on match day)</span>' : ''))+
       stat('Potential', careerPotRangeText(p))+
       stat('Market value', known ? fmtMoney(val) : '? <span class="section-note">scout him</span>')+
-      stat('Wage', f.mine && !p.loan ? fmtMoney(p.wage || careerWage(p))+' a season' : p.loan ? 'paid by '+esc(p.loan.club) : p.free ? fmtMoney(careerFreeWage(p))+' a season (no fee)' : '≈ '+fmtMoney(careerRoundMoney(careerWage(p)*1.1))+' a season')+
+      stat('Wage', f.mine && !p.loan ? fmtWeek(p.wage || careerWage(p))+' a week' : p.loan ? 'paid by '+esc(p.loan.club) : p.free ? fmtWeek(careerFreeWage(p))+' a week (no fee)' : '≈ '+fmtWeek(careerWage(p)*1.1)+' a week')+
       stat('Contract', f.mine ? (p.loan ? 'loan to '+careerSeasonLabel(p.loan.season) : p.con!=null ? (p.con<=career.season ? '<span class="car-con-end">ends this season</span>' : 'to '+careerSeasonLabel(p.con)) : '—') : p.free ? 'none (free agent)' : 'with '+esc(p.club || ''))+
       (f.mine ? stat('Fitness and form', formTxt) : '')+
       (f.mine ? stat('Goals this season', goals) : '')+
@@ -8369,14 +8371,14 @@ function careerWagesHTML(){
     var last = !p.loan && p.con!=null && p.con<=career.season;
     return '<li><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+careerProfLink(p, p.nat+' '+esc(p.n))+'</b> <b class="num">'+p.rating+'</b><br><span class="section-note">'+
       (p.loan ? 'On loan: '+esc(p.loan.club)+' pays his wages' : last ? '<span class="car-con-end">📝 Contract ends this season</span>' : 'Contract to '+careerSeasonLabel(p.con))+(careerAge(p) ? ' · age '+careerAge(p) : '')+'</span></span>'+
-      '<span class="car-wage num">'+(p.loan ? '—' : fmtMoney(p.wage || 0))+'</span>'+
-      (last ? '<div class="car-acts"><button class="btn btn-primary" data-action="career-renew" data-key="'+esc(p.k)+'">Renew · '+fmtMoney(careerRenewWage(p))+'</button></div>' : '')+'</li>';
+      '<span class="car-wage num">'+(p.loan ? '—' : fmtWeek(p.wage || 0)+'<small>/wk</small>')+'</span>'+
+      (last ? '<div class="car-acts"><button class="btn btn-primary" data-action="career-renew" data-key="'+esc(p.k)+'">Renew · '+fmtWeek(careerRenewWage(p))+'/wk</button></div>' : '')+'</li>';
   }).join('');
   return '<div class="card mcard"><h3>💸 Wages</h3>'+
-    '<p>Your players cost <b class="'+(over ? 'car-con-end' : '')+'">'+fmtMoney(bill)+'</b> a season. The board\'s wage budget is <b>'+fmtMoney(cap)+'</b>.</p>'+
+    '<p>Your players cost <b class="'+(over ? 'car-con-end' : '')+'">'+fmtWeek(bill)+'</b> a week. The board\'s wage budget is <b>'+fmtWeek(cap)+'</b> a week.</p>'+
     '<div class="daily-bar"><span style="width:'+pct+'%;'+(over ? 'background:#b42318;' : '')+'"></span></div>'+
-    '<p class="section-note">'+(over ? 'You\'re '+fmtMoney(bill-cap)+' over budget: that comes out of your money at the end of the season. Sell or loan out players to bring it down.' : fmtMoney(cap-bill)+' left before you go over. Every new signing adds his wage.')+'</p>'+
-    '<p class="section-note">Wages go with a player\'s rating: about '+fmtMoney(careerWage({rating:90}))+' a season for a 90, '+fmtMoney(careerWage({rating:85}))+' for an 85, '+fmtMoney(careerWage({rating:80}))+' for an 80.</p></div>'+
+    '<p class="section-note">'+(over ? 'You\'re '+fmtWeek(bill-cap)+' a week over budget: over a season that\'s '+fmtMoney(bill-cap)+', taken from your money at the end of the season. Sell or loan out players to bring it down.' : fmtWeek(cap-bill)+' a week left before you go over. Every new signing adds his wage.')+'</p>'+
+    '<p class="section-note">Wages go with a player\'s rating: about '+fmtWeek(careerWage({rating:90}))+' a week for a 90, '+fmtWeek(careerWage({rating:85}))+' for an 85, '+fmtWeek(careerWage({rating:80}))+' for an 80.</p></div>'+
     '<div class="card mcard"><h3>Every player\'s wage</h3><ul class="car-list car-wlist">'+rows+'</ul></div>';
 }
 function careerSquadHTML(){
@@ -8544,7 +8546,7 @@ function careerMarketRows(){
   return loading+(full ? '<div class="car-hint">Your squad is full ('+CAREER_SQUAD_MAX+'/'+CAREER_SQUAD_MAX+' players), so you can\'t sign anyone. Sell or loan out a player in the <b>Squad</b> tab first.</div>' : '')+'<p class="section-note" style="margin-top:10px;">'+list.length+' player'+(list.length===1 ? '' : 's')+' found'+(more ? ', showing the best 50' : '')+'</p><ul class="car-list">'+list.slice(0, 50).map(function(p){
     var price = careerPrice(p), age = careerAge(p), known = careerPriceKnown(p), rep = careerReport(p.k);
     return '<li><b class="num car-r" style="color:'+tierFor(p.rating).color+'">'+p.rating+'</b><span class="grow"><b>'+careerProfLink(p, p.nat+' '+esc(p.n))+'</b><br><span class="section-note">'+p.pos.join(" · ")+(age ? ' · age '+age : '')+' · '+(p.free ? '<b class="car-free">Free agent</b>' : (p.cflag && p.cflag!==c.flag ? p.cflag+' ' : '')+esc(p.club)+(p.div!=null ? ' ('+esc(c.tiers[p.div].name)+')' : ''))+(rep ? ' · <span class="car-pot" title="From your scout\'s report">POT '+rep.lo+' - '+rep.hi+'</span>' : '')+'</span></span>'+
-      '<span class="car-val">'+(known ? '<span class="section-note">'+(p.free ? 'Fee' : 'Value')+'</span><b>'+(p.free ? 'Free' : fmtMoney(price))+'</b>' : '<b class="car-q" title="Unknown: scout him to find out">?</b>')+'<span class="section-note">wage '+fmtMoney(p.free ? careerFreeWage(p) : careerRoundMoney(careerWage(p)*1.1))+'</span></span>'+
+      '<span class="car-val">'+(known ? '<span class="section-note">'+(p.free ? 'Fee' : 'Value')+'</span><b>'+(p.free ? 'Free' : fmtMoney(price))+'</b>' : '<b class="car-q" title="Unknown: scout him to find out">?</b>')+'<span class="section-note">wage '+fmtWeek(p.free ? careerFreeWage(p) : careerWage(p)*1.1)+'/wk</span></span>'+
       careerMarketButtons(p)+'</li>';
   }).join("")+'</ul>';
 }
