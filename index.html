@@ -5339,9 +5339,9 @@ var _cw = null, _cwEra = null; /* the world, unpacked */
    future greats at their real clubs, 3 or 2 substitutes and older prices. */
 var CAREER_ERAS = {
   0:{w:"FXI_WORLD", src:"career-world.js?v=2", sq:"FXI_SQ", dir:"career-squads/", sqv:14, base:2025, label:"2026-27", subs:5},
-  2006:{w:"FXI_WORLD06", src:"career-world-2006.js?v=3", sq:"FXI_SQ06", dir:"career-squads-2006/", sqv:2, base:2005, label:"2006", subs:3},
-  1990:{w:"FXI_WORLD90", src:"career-world-1990.js?v=1", sq:"FXI_SQ90", dir:"career-squads-1990/", sqv:1, base:1988, label:"1990", subs:2},
-  2000:{w:"FXI_WORLD00", src:"career-world-2000.js?v=1", sq:"FXI_SQ00", dir:"career-squads-2000/", sqv:1, base:1998, label:"2000", subs:3, paid:true, year:"1999-2000",
+  2006:{w:"FXI_WORLD06", src:"career-world-2006.js?v=3", sq:"FXI_SQ06", dir:"career-squads-2006/", sqv:3, base:2005, label:"2006", subs:3},
+  1990:{w:"FXI_WORLD90", src:"career-world-1990.js?v=1", sq:"FXI_SQ90", dir:"career-squads-1990/", sqv:2, base:1988, label:"1990", subs:2},
+  2000:{w:"FXI_WORLD00", src:"career-world-2000.js?v=1", sq:"FXI_SQ00", dir:"career-squads-2000/", sqv:2, base:1998, label:"2000", subs:3, paid:true, year:"1999-2000",
     blurb:"Zidane's Juventus, Figo and Rivaldo at Barcelona, Raúl's Madrid, the Treble-winning Manchester United and Wenger's Arsenal. The wonderkids are the young players of 1999 who went on to become great (Cristiano Ronaldo, Iniesta, Rooney, Kaká, Ibrahimović…), from age 14."}
 };
 /* Career Pass seasons: one per season from 1990-91 to 2025-26, keyed 3000 + the year the season starts (4990 is 1990-91).
@@ -5350,7 +5350,7 @@ var CAREER_PASS_BUILT = [1990,1991,1992,1993,1994,1995,1996,1997,1998,2000,2001,
 var CAREER_PASS_BLURB = {"1990": "After Italia 90: Matthäus at Inter, Papin's Marseille, Red Star Belgrade, Arsenal's title side and the last season of West and East Germany's leagues side by side.","1991": "The first season of a united German league, Cruyff's Barcelona Dream Team, Sampdoria in the European Cup final and Leeds the last champions of England's old First Division.","1992": "The first Premier League season: Cantona's Manchester United, Capello's Milan, Van Basten's last season and Marseille in Munich.","1993": "Romário and Stoichkov at Barcelona, Milan's 4-0 in Athens, Blackburn's rise, and the new J.League with Zico and Lineker.","1994": "Ajax's young champions of Europe, Blackburn's Shearer and Sutton, Weah's PSG and Klinsmann's year at Tottenham.","1995": "The Bosman ruling, Juventus with Del Piero, Cantona's comeback, Ronaldo at PSV and the first MLS season.","1996": "Ronaldo at Barcelona, Zidane's first season at Juventus, Dortmund champions of Europe and Wenger's first season at Arsenal.","1997": "Ronaldo at Inter, Real Madrid's seventh European Cup, Arsenal's Double and France's World Cup players at their clubs.","1998": "Manchester United's Treble season, Vieri's year at Lazio, Rivaldo at Barcelona and Batistuta's Fiorentina.","1999": "Zidane's Juventus, Figo and Rivaldo at Barcelona, Raúl's Madrid, the Treble-winning Manchester United and Wenger's Arsenal.","2000": "Figo's move to Real Madrid, Bayern champions of Europe, Liverpool's cup treble and Roma's Scudetto with Totti and Batistuta.","2001": "Zidane's volley at Hampden, Arsenal's Double, Leverkusen's three second places and Ronaldinho's first season in Paris.","2002": "Ronaldo the Galáctico, Milan beat Juventus at Old Trafford, Henry at his best and Mourinho's Porto.","2003": "Arsenal's Invincibles, Mourinho's Porto champions of Europe, Abramovich's first Chelsea and Beckham at Real Madrid.","2004": "Mourinho's first Chelsea title, Liverpool's night in Istanbul, Ronaldinho's Barcelona and Adriano's Inter.","2005": "Barcelona's second European Cup, Chelsea champions again, a young Messi and Rooney and Ronaldo at United.","2007": "Ronaldo's 42 goals for United, Kaká's Ballon d'Or year, Torres' first Liverpool season and Messi's rise.","2008": "Guardiola's first Barcelona and the Treble, Ronaldo's last United season and Hoffenheim's autumn.","2009": "Mourinho's Treble with Inter, Ronaldo and Kaká at Real Madrid and Chelsea's Double.","2010": "Messi's Barcelona at their best, Mourinho at Real Madrid, Dortmund's young champions and Ibrahimović at Milan.","2011": "City's Agüero moment, Chelsea champions of Europe, Ronaldo's 100-point Madrid and Falcao at Atlético.","2012": "Bayern's Treble under Heynckes, Ferguson's last title, Bale at Tottenham and Neymar's last season at Santos.","2013": "Simeone's Atlético champions, Real Madrid's Décima, Suárez's 31 goals for Liverpool and Guardiola's first Bayern.","2014": "Barcelona's MSN Treble, Chelsea champions, James Rodríguez at Madrid and Juventus in Berlin.","2015": "Leicester City champions, Zidane's first Real Madrid side, Ronaldo and Bale, and Klopp's arrival at Liverpool.","2016": "Conte's Chelsea, Monaco's Mbappé, Real Madrid winning Europe again and Barcelona's comeback against PSG.","2017": "Guardiola's 100-point City, Neymar and Mbappé at PSG, Salah's 32 goals and Real Madrid's third European Cup in a row.","2018": "Liverpool's night against Barcelona and their sixth European Cup, City's domestic treble and Ajax's young side.","2019": "Liverpool champions of England, Bayern's Treble, and a season stopped and finished behind closed doors.","2020": "Empty stadiums, Lille champions of France, Atlético champions of Spain and Chelsea champions of Europe.","2021": "Messi at PSG, Ronaldo back at United, Real Madrid's comebacks and Benzema's Ballon d'Or season.","2022": "Haaland's first City season and the Treble, Napoli's Scudetto with Osimhen and Kvaratskhelia, and a winter World Cup.","2023": "Leverkusen unbeaten champions, Bellingham at Real Madrid, Arsenal's title race and Kane at Bayern.","2024": "Mbappé at Real Madrid, Liverpool champions under Slot, PSG champions of Europe and Yamal's rise.","2025": "The 2025-26 season, with every club's squad as it was that season."};
 CAREER_PASS_BUILT.forEach(function(y){
   var lab = y+"-"+(y===1999 ? "2000" : String((y+1)%100).padStart(2, "0"));
-  CAREER_ERAS[3000+y] = {w:"FXI_W"+y, src:"career-world-s"+y+".js?v=1", sq:"FXI_SQ"+y, dir:"career-squads-s"+y+"/", sqv:1, base:y-1,
+  CAREER_ERAS[3000+y] = {w:"FXI_W"+y, src:"career-world-s"+y+".js?v=2", sq:"FXI_SQ"+y, dir:"career-squads-s"+y+"/", sqv:2, base:y-1,
     label:lab, year:lab, subs:y>=2020 ? 5 : y>=1995 ? 3 : 2, paid:true, sy:y, blurb:CAREER_PASS_BLURB[y] || ""};
 });
 /* Eras marked paid:true need the Career Pass (Store). 2026, 2006 and 1990 stay free. */
@@ -5745,6 +5745,41 @@ function careerWorldSquad(c, club, rating){
 }
 /* A club's players from its real squad list (career-squads/<country>.js):
    [name, flag, G/D/M/F, shirt number, Football XI rating or 0, birth year]. */
+/* The past seasons' squad lists were corrected and re-ordered (sq:2). A player's
+   key holds his place in the list, so careers begun before that keep their own
+   players under "ow:" keys, and those players are matched by name instead. */
+function careerSqMigrate(c){
+  if(!c || !c.era || c.sq===2) return c;
+  c = JSON.parse(JSON.stringify(c).replace(/"w:(\d+:\d+:\d+")/g, '"ow:$1'));
+  c.sq = 2;
+  lsSet(CAREER_SLOT_PREFIX+c.id, c);
+  return c;
+}
+function careerOwnedOld(){
+  if(!career || !career.era) return null;
+  var set = null;
+  career.squad.concat((career.loanedOut || []).map(function(x){ return x.p; })).forEach(function(p){
+    if(String(p.k).indexOf("ow:")===0){ set = set || {}; set[careerNorm(p.n)+p.nat] = true; if(p.n2) set[careerNorm(p.n2)+p.nat] = true; } });
+  return set;
+}
+/* Those older careers also get the corrected ratings (upwards only), once per player. */
+function careerSqUpgrade(){
+  if(!career || !career.era) return;
+  var ch = false;
+  career.squad.concat((career.loanedOut || []).map(function(x){ return x.p; })).forEach(function(p){
+    if(p.up || String(p.k).indexOf("ow:")!==0) return;
+    var k = p.k.split(":"), sq = careerSq()[+k[1]]; if(!sq) return;
+    p.up = 1; ch = true;
+    if((career.history || []).length && careerAge(p)>31) return;
+    var n = careerNorm(p.n), rows = sq[k[2]] || [];
+    var hit = rows.filter(function(a){ return careerNorm(a[0])===n; })[0] || rows.filter(function(a){
+      return a[4] && a[1]===p.nat && a[5] && Math.abs(a[5]-p.born)<=1 && n.length>3 && careerNorm(a[0]).indexOf(n)===0; })[0];
+    if(!hit || !hit[4]) return;
+    if(careerNorm(hit[0])!==n) p.n2 = hit[0];
+    if(hit[4]>p.rating){ p.rating = hit[4]; if(p.pot && p.pot<p.rating) p.pot = p.rating; }
+  });
+  if(ch){ _careerTeamCache = {}; _careerMarket = null; saveCareer(); }
+}
 function careerWorldRows(c, club, rating){
   var sq = careerSq()[c.i] && careerSq()[c.i][club.id];
   if(!sq) return null;
@@ -5772,6 +5807,8 @@ function careerWorldRows(c, club, rating){
     q.born = b;
     return q;
   });
+  var mine = careerOwnedOld();
+  if(mine) list = list.filter(function(p){ return !mine[careerNorm(p.n)+p.nat]; });
   var wk = careerWkAtClub(club.n, c.i);
   if(wk.length){
     var wkN = {}; wk.forEach(function(p){ wkN[careerNorm(p.n)] = true; });
@@ -6557,7 +6594,7 @@ function careerStart(ci, clubId){
   var pyr = c.tiers.map(function(t){ return t.groups.map(function(g){ return g.slice(); }); });
   if(careerIndex().slots.length>=CAREER_SLOTS) return;
   career = {v:2, era:state.careerEra || 0, country:ci, club:clubId, name:club.n, season:1, money:0, cm:0, cmShared:true, seasonMoney:0, formation:"4-3-3", pendingRound:null,
-    pyr:pyr, rt:{}, taken:{}, won:{}, history:[], trophies:[], squad:[], tier:club.home, group:0, coaches:{}};
+    sq:2, pyr:pyr, rt:{}, taken:{}, won:{}, history:[], trophies:[], squad:[], tier:club.home, group:0, coaches:{}};
   state.careerNew = false; state.careerMenu = false;
   careerEnterGroup();
   career.squad = careerRosterFresh(clubId);
@@ -6636,6 +6673,7 @@ function loadCareer(id){
   var c = lsGet(CAREER_SLOT_PREFIX+id);
   if(!(c && c.v===2 && Array.isArray(c.pyr))) return null;
   c.id = id;
+  c = careerSqMigrate(c);
   /* fix positions set by hand in squads saved before the change */
   if(c.era) (c.squad || []).concat((c.loanedOut || []).map(function(x){ return x.p; })).forEach(function(p){ var pf = careerPosFix(p.n, c.era); if(pf) p.pos = pf.slice(); });
   /* players saved without a birth year (no record of it): an estimated age */
@@ -7864,6 +7902,7 @@ function renderCareer(root){
   if(!career && !state.careerMenu && !state.careerNew) career = loadCareer();
   if(!career && !state.careerNew && (state.careerMenu || careerIndex().slots.length)){ app.innerHTML = topbarHTML()+careerMenuHTML()+siteFooterHTML(); root.appendChild(app); return; }
   if(career && !careerSquadsReady(career.country)){ app.innerHTML = topbarHTML()+careerLoadingHTML()+siteFooterHTML(); root.appendChild(app); return; }
+  careerSqUpgrade();
   if(!career && !state.careerEraPicked){ app.innerHTML = topbarHTML()+careerEraHTML()+siteFooterHTML(); root.appendChild(app); return; }
   if(!career){ app.innerHTML = topbarHTML()+careerSetupHTML()+siteFooterHTML(); root.appendChild(app); careerBindSearch(app); return; }
   if(!career.cups && !career.seasonOver){ careerSetupCups(); saveCareer(); }
