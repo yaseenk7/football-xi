@@ -784,7 +784,8 @@
   .btn-sell{background:#f2b33d;color:#1d1400;border-color:#d99a1f;font-weight:700;}
   .btn-sell:disabled{opacity:.5;}
   .roles-card{margin-top:14px;}
-  .car-job{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line, #e5e1d6);}.car-job .btn{flex:0 0 auto;}
+  .ach-list{list-style:none;margin:12px 0 0;padding:0;}.ach-list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line, #e5e1d6);opacity:.6;}.ach-list li.on{opacity:1;}.ach-icon{font-size:26px;width:34px;text-align:center;}.ach-rw{font-weight:800;color:#8a6d00;white-space:nowrap;}.ach-list .grow{flex:1;}
+.car-job{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line, #e5e1d6);}.car-job .btn{flex:0 0 auto;}
 .car-con-end{color:#b42318;font-weight:700;}
 .car-inj{font-size:12px;font-weight:700;color:#b42318;white-space:nowrap;}.car-form{font-size:11px;font-weight:800;}.car-form.up{color:#1f8a4c;}.car-form.down{color:#b42318;}
 .tactic-box{padding-bottom:12px;margin-bottom:6px;border-bottom:1px solid var(--line, rgba(0,0,0,.08));}
@@ -2505,6 +2506,13 @@ function renderHome(root){
         '<p>CM Coin packs, the Career Pass with every new career era, Skip season and No ads. The whole game stays free to play.</p>'+
         '<span class="mc-cta">Open the Store →</span>'+
         '<span class="mc-stat">'+(iapHas("career_pass") || iapHas("skip_season") || iapHas("no_ads") ? 'You own '+["career_pass","skip_season","no_ads"].filter(iapHas).map(function(k){ return IAP_ITEMS[k].name; }).join(', ') : 'From £0.79')+'</span>'+
+      '</button>'+
+      '<button class="mode-card" data-action="go-achievements">'+
+        '<span class="mc-icon">🏅</span>'+
+        '<h3>Achievements</h3>'+
+        '<p>Win trophies, sell stars, bring through academy kids and more. Every achievement pays XI Coins.</p>'+
+        '<span class="mc-cta">See achievements →</span>'+
+        '<span class="mc-stat">'+(function(){ var g = achLoad(); return ACHIEVEMENTS.filter(function(a){ return g[a[0]]; }).length; })()+'/'+ACHIEVEMENTS.length+' unlocked</span>'+
       '</button>'+
       '<button class="mode-card" data-action="go-shop">'+
         '<span class="mc-icon">💰</span>'+
@@ -6109,6 +6117,7 @@ function careerBidAnswer(ch){
     career.squad = career.squad.filter(function(x){ return x.k!==b.k; });
     if(career.xi) career.xi = career.xi.map(function(k){ return k===b.k ? null : k; });
     career.money += b.fee; career.bid = null; career.bidNews = p.n+" joined "+b.club+" for "+fmtMoney(b.fee)+".";
+    if(b.fee>=1e8) career.bigSale = true;
     career.sold = (career.sold || 0)+1;
   } else if(ch==="more"){
     if(Math.random()<0.55){ b.fee = careerRoundMoney(b.fee*(1.1+Math.random()*0.1)); b.asked = true; career.bidNews = b.club+" raised their offer to "+fmtMoney(b.fee)+"."; }
@@ -7494,6 +7503,7 @@ function careerSell(key){
     if(career.xi) career.xi = career.xi.map(function(k){ return k===key ? null : k; });
     state.careerSel = null;
     career.money += price;
+    if(price>=1e8) career.bigSale = true;
     saveCareer(); render();
   });
 }
@@ -8723,9 +8733,59 @@ function careerSkipSeason(){
   })();
 }
 
+/* ---------- achievements ----------
+   Unlocked once on this device, each with an XI Coin reward. Checked after
+   every screen change from what's already saved, so nothing else needs to
+   report them. */
+var ACH_KEY = "fxi_achievements_v1";
+function careerTitles(c){ return (c.trophies || []).filter(function(t){ return !t.cup; }).length; }
+var ACHIEVEMENTS = [
+  ["win1", "🥅", "First win", "Win a Match Day match.", 50, function(){ return matchRecord.some(function(r){ return matchResultCode(r)==="W"; }); }],
+  ["win25", "🔥", "Winning habit", "Win 25 Match Day matches.", 250, function(){ return matchRecord.filter(function(r){ return matchResultCode(r)==="W"; }).length>=25; }],
+  ["silver", "🥈", "Moving up", "Reach Silver rank.", 150, function(){ return (rankState().tier || 0)>=3; }],
+  ["cards50", "🎴", "Collector", "Own 50 cards.", 100, function(){ return state.collection.length>=50; }],
+  ["cards200", "🗂️", "Super collector", "Own 200 cards.", 300, function(){ return state.collection.length>=200; }],
+  ["xi", "🧩", "Full XI", "Fill all 11 spots in My Squad.", 50, function(){ return Object.keys(state.mySquad.assignments || {}).length>=11; }],
+  ["trophy", "🏆", "First trophy", "Win any trophy in Career.", 150, function(c){ return c && (c.trophies || []).length>=1; }],
+  ["champ", "👑", "Champions", "Win a league title in Career.", 200, function(c){ return c && careerTitles(c)>=1; }],
+  ["double", "🥇", "The double", "Win the league and a cup in the same Career season.", 300, function(c){ if(!c) return false; var by = {}; (c.trophies || []).forEach(function(t){ var s = by[t.season] || (by[t.season] = {l:0, c:0}); if(t.cup) s.c++; else s.l++; }); return Object.keys(by).some(function(k){ return by[k].l && by[k].c; }); }],
+  ["treble", "💎", "The treble", "Win three trophies in one Career season.", 500, function(c){ if(!c) return false; var by = {}; (c.trophies || []).forEach(function(t){ by[t.season] = (by[t.season] || 0)+1; }); return Object.keys(by).some(function(k){ return by[k]>=3; }); }],
+  ["up2", "⬆️", "On the rise", "Win promotion twice in one Career.", 250, function(c){ return c && (c.history || []).filter(function(h){ return h.moved==="up"; }).length>=2; }],
+  ["board", "🏛️", "Board's favourite", "Earn a board bonus by beating expectations.", 100, function(c){ return c && (c.history || []).some(function(h){ return h.board>0; }); }],
+  ["poty", "🏅", "Player of the Season", "One of your players wins Player of the Season.", 200, function(c){ return c && (c.history || []).some(function(h){ return h.awards && h.awards.pots && h.awards.pots.mine; }); }],
+  ["youth", "🎓", "Academy graduate", "Sign 3 players from your youth academy.", 100, function(c){ return c && (c.youthSigned || 0)>=3; }],
+  ["sale100", "💰", "Big sale", "Sell a player for €100M or more in Career.", 200, function(c){ return c && !!c.bigSale; }],
+  ["comeback", "🔄", "Comeback", "Get sacked, take a new job, then win a trophy there.", 300, function(c){ return c && (c.jobs || []).length>0 && (c.trophies || []).some(function(t){ return t.season>c.jobs[c.jobs.length-1].season; }); }],
+  ["ten", "📅", "Long-serving manager", "Reach your 10th season in one Career.", 300, function(c){ return c && c.season>=10; }]
+];
+function achLoad(){ return lsGet(ACH_KEY) || {}; }
+function achCheck(){
+  var got = achLoad(), c = (typeof career!=="undefined" && career) || null, fresh = [];
+  ACHIEVEMENTS.forEach(function(a){
+    if(got[a[0]]) return;
+    var ok = false; try{ ok = !!a[5](c); }catch(e){}
+    if(ok){ got[a[0]] = Date.now(); fresh.push(a); }
+  });
+  if(!fresh.length) return;
+  lsSet(ACH_KEY, got);
+  var coins = fresh.reduce(function(s, a){ return s+a[4]; }, 0);
+  state.coins += coins; saveCoins(state.coins);
+  iapFlash(fresh.length===1 ? fresh[0][1]+" Achievement: "+fresh[0][2]+" · +"+fresh[0][4]+" XI Coins" : "🏅 "+fresh.length+" achievements unlocked · +"+coins+" XI Coins");
+  setTimeout(function(){ var cb = document.querySelector(".coin-badge .num"); if(cb) cb.textContent = state.coins.toLocaleString(); }, 0);
+}
+function renderAchievements(root){
+  var got = achLoad(), n = ACHIEVEMENTS.filter(function(a){ return got[a[0]]; }).length;
+  var app = el('<div class="shell"></div>');
+  app.innerHTML = topbarHTML()+'<div class="card mcard"><h2>🏅 Achievements</h2><p class="section-note">'+n+' of '+ACHIEVEMENTS.length+' unlocked. Each one gives you XI Coins to spend in the Shop.</p><ul class="ach-list">'+
+    ACHIEVEMENTS.map(function(a){ var on = got[a[0]];
+      return '<li class="'+(on ? 'on' : '')+'"><span class="ach-icon">'+(on ? a[1] : '🔒')+'</span><span class="grow"><b>'+esc(a[2])+'</b><br><span class="section-note">'+esc(a[3])+'</span></span><span class="ach-rw">'+(on ? '✓' : '+'+a[4])+'</span></li>';
+    }).join('')+'</ul></div>'+siteFooterHTML();
+  root.appendChild(app);
+}
 function render(){
   var _t0 = performance.now();
   try{ renderInner(); } finally { trkRender(_lastTrackedScreen, performance.now()-_t0); }
+  try{ achCheck(); }catch(e){}
 }
 function renderInner(){
   var root = document.getElementById("app");
@@ -8741,6 +8801,7 @@ function renderInner(){
   else if(state.screen==="mysquad") renderMySquad(root);
   else if(state.screen==="ucl") renderUCL(root);
   else if(state.screen==="shop") renderShop(root);
+  else if(state.screen==="achievements") renderAchievements(root);
   else if(state.screen==="store") renderStore(root);
   else if(state.screen==="career") renderCareer(root);
   else if(state.screen==="match") renderMatch(root);
@@ -8833,6 +8894,7 @@ document.getElementById("app").addEventListener("click", function(e){
     case "squad-cancel-pick": state.squadPickingSlotIdx=null; render(); break;
     case "reset-collection": resetCollection(); break;
     case "go-shop": state.screen="shop"; render(); break;
+    case "go-achievements": state.screen="achievements"; render(); window.scrollTo(0, 0); break;
     case "go-store": state.screen="store"; render(); window.scrollTo(0, 0); break;
     case "iap-buy": iapBuy(t.getAttribute("data-id")); break;
     case "iap-restore": iapRestore(); break;
