@@ -1964,6 +1964,7 @@ function loadCoins(){
   }catch(e){ return 0; }
 }
 function saveCoins(n){
+  if(iapSpecial()){ state.coins = SPECIAL_COINS; return; } /* never runs out; the real balance stays as it was */
   try{ window.localStorage.setItem(COINS_KEY, JSON.stringify(n)); }catch(e){}
 }
 function coinIcon(sizePx){
@@ -2644,7 +2645,7 @@ function topbarHTML(){
     ? '<div class="topbar-meta">Spin. Scout.<br>Build your XI.</div>'
     : '<button class="home-link" data-action="go-home">🏠 Home</button>';
   var storeBtn = state.screen==="store" ? '' : '<button class="store-link" data-action="go-store" aria-label="Store">🛒 Store</button>';
-  var coinBadge = '<div class="coin-badge" title="XI Coins">'+coinIcon(18)+'<span class="num">'+state.coins.toLocaleString()+'</span></div>';
+  var coinBadge = '<div class="coin-badge" title="XI Coins">'+coinIcon(18)+'<span class="num">'+coinNum(state.coins)+'</span></div>';
   return '<div class="topbar">'+
     '<button class="wordmark" data-action="go-home"><span class="ball">⚽</span><h1>Football XI</h1></button>'+
     '<div class="topbar-right">'+rankChipHTML()+nameChipHTML()+coinBadge+storeBtn+right+'</div>'+
@@ -4743,6 +4744,7 @@ function afterSignIn(user){
       if(state.screen==="welcome") state.screen = "home";
       startOnlineLoops();
       iapAdsOff(iapHas("no_ads"));
+      iapSpecialLoad();
       if(iapKey() && (Object.keys(iapEnt()).length || (lsGet(IAP_CREDIT_KEY) || []).length)) setTimeout(iapInit, 2500);
       render();
     });
@@ -5477,7 +5479,7 @@ function fmtMoney(x){
 }
 function moneyHTML(x){ return '<span class="money num">'+fmtMoney(x)+'</span>'; }
 function cmIcon(){ return '<span class="cm-coin">CM</span>'; }
-function fmtCM(x){ return cmIcon()+'<span class="num">'+Math.round(x).toLocaleString()+'</span>'; }
+function fmtCM(x){ return cmIcon()+'<span class="num">'+coinNum(Math.round(x))+'</span>'; }
 /* CM Coins for winning a league for the first time: 30 for every league,
    whatever the country or division. */
 function careerTrophyCM(c, tier){ return CAREER_LEAGUE_CM; }
@@ -6603,8 +6605,8 @@ function careerWallet(){
   if(!w.won) w.won = {};
   return w;
 }
-function careerCM(){ return careerWallet().cm; }
-function careerAddCM(n){ var w = careerWallet(); w.cm = Math.max(0, w.cm+n); lsSet(CAREER_CM_KEY, w); }
+function careerCM(){ return iapSpecial() ? SPECIAL_COINS : careerWallet().cm; }
+function careerAddCM(n){ if(n<0 && iapSpecial()) return; var w = careerWallet(); w.cm = Math.max(0, w.cm+n); lsSet(CAREER_CM_KEY, w); }
 function careerWon(key){ return !!careerWallet().won[key]; }
 function careerSetWon(key){ var w = careerWallet(); w.won[key] = true; lsSet(CAREER_CM_KEY, w); }
 /* Older saves kept CM Coins inside the career: move them into the shared wallet once. */
@@ -8706,7 +8708,30 @@ function iapEnt(){
   var c = lsGet(IAP_ENT_KEY);
   return c && c.uid===iapUid() ? c.e : {};
 }
-function iapHas(k){ return !!iapEnt()[IAP_ITEMS[k].ent]; }
+function iapHas(k){ return iapSpecial() || !!iapEnt()[IAP_ITEMS[k].ent]; }
+/* Special accounts (the owner's own): every Store item and endless coins. The
+   list is on the server (supabase/update-5-special-accounts.sql) and an account
+   can only see itself on it. Rank is not touched. */
+var SPECIAL_KEY = "fxi_special_v1", SPECIAL_COINS = 999999999;
+function iapSpecial(){ return !!(iap && iap.special && iap.special===iapUid()); }
+function coinNum(n){ return n>=SPECIAL_COINS ? "∞" : n.toLocaleString(); }
+function iapSpecialSet(on){
+  var was = iapSpecial();
+  iap.special = on ? iapUid() : "";
+  if(on) lsSet(SPECIAL_KEY, {uid:iapUid()});
+  else { try{ localStorage.removeItem(SPECIAL_KEY); }catch(e){} }
+  if(was!==iapSpecial()) state.coins = on ? SPECIAL_COINS : loadCoins();
+  iapAdsOff(iapHas("no_ads"));
+  return was!==iapSpecial();
+}
+function iapSpecialLoad(){
+  var c = lsGet(SPECIAL_KEY);
+  if(c && c.uid===iapUid()) iapSpecialSet(true);
+  sb.from("special_accounts").select("id").eq("id", iapUid()).maybeSingle().then(function(r){
+    if(r.error) return; /* offline, or the list isn't set up: keep what we knew */
+    if(iapSpecialSet(!!r.data)) render();
+  });
+}
 function iapPrice(id, fallback){ return iap.price[id] || fallback; }
 function iapCoinsFor(id){ for(var i=0; i<IAP_COINS.length; i++) if(IAP_COINS[i][1]===id) return IAP_COINS[i][0]; return 0; }
 function iapAdsOff(on){
@@ -8723,7 +8748,7 @@ function iapApply(ci){
   Object.keys(act).forEach(function(k){ e[k] = true; });
   iap.ent = {uid:iapUid(), e:e};
   lsSet(IAP_ENT_KEY, iap.ent);
-  iapAdsOff(!!e.no_ads);
+  iapAdsOff(iapHas("no_ads"));
   var done = lsGet(IAP_CREDIT_KEY) || [], got = 0;
   (ci.nonSubscriptionTransactions || []).forEach(function(t){
     var n = iapCoinsFor(t.productIdentifier), tid = t.transactionIdentifier || t.storeTransactionId;
@@ -8964,7 +8989,7 @@ function achCheck(){
   var coins = fresh.reduce(function(s, a){ return s+a[4]; }, 0);
   state.coins += coins; saveCoins(state.coins);
   iapFlash(fresh.length===1 ? fresh[0][1]+" Achievement: "+fresh[0][2]+" · +"+fresh[0][4]+" XI Coins" : "🏅 "+fresh.length+" achievements unlocked · +"+coins+" XI Coins");
-  setTimeout(function(){ var cb = document.querySelector(".coin-badge .num"); if(cb) cb.textContent = state.coins.toLocaleString(); }, 0);
+  setTimeout(function(){ var cb = document.querySelector(".coin-badge .num"); if(cb) cb.textContent = coinNum(state.coins); }, 0);
 }
 function renderAchievements(root){
   var got = achLoad(), n = ACHIEVEMENTS.filter(function(a){ return got[a[0]]; }).length;
