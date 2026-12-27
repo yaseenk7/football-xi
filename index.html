@@ -782,6 +782,7 @@
   .iap-flash{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:95;background:#1d7a3a;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:90vw;text-align:center;}
   .iap-soon{display:flex;flex-direction:column;align-items:center;line-height:1.2;}
   .iap-soon small{font-size:11px;font-weight:600;opacity:.75;}
+  .car-skiprow{margin:-4px 0 16px;} .car-skiprow .btn{width:100%;}
   .btn-skip{background:#2b3a67;color:#fff;border-color:#1c2747;}
   .car-skipping{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;font-weight:800;}
   body.noads ins.adsbygoogle,body.noads .google-auto-placed,body.noads .adsbygoogle{display:none!important;}
@@ -6245,9 +6246,9 @@ function careerBidHTML(){
   var b = career.bid; if(!b || career.seasonOver) return '';
   var p = career.squad.filter(function(x){ return x.k===b.k; })[0]; if(!p){ career.bid = null; return ''; }
   var val = careerPlayerValue(p), pct = Math.round((b.fee/val-1)*100);
-  return '<div class="card mcard car-event"><h3>📩 Transfer offer</h3><p><b>'+esc(b.club)+'</b> offer <b>'+moneyHTML(b.fee)+'</b> for <b>'+p.nat+' '+esc(p.n)+'</b> ('+p.rating+').</p>'+
-    '<p class="section-note">His value is '+fmtMoney(val)+', so that\'s '+(pct>=0 ? pct+'% more' : (-pct)+'% less')+' than he\'s worth. He earns '+fmtWeek(p.wage || 0)+' a week.'+(b.asked ? ' They already raised their offer once.' : '')+'</p>'+
-    '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn btn-primary" data-action="career-bid" data-c="yes">Sell for '+fmtMoney(b.fee)+'</button>'+
+  return '<div class="card mcard car-event"><h3>📩 Transfer offer</h3><p><b>'+esc(b.club)+'</b> offer <b>'+'€'+moneyCommas(b.fee)+'</b> for <b>'+p.nat+' '+esc(p.n)+'</b> ('+p.rating+').</p>'+
+    '<p class="section-note">His value is '+'€'+moneyCommas(val)+', so that\'s '+(pct>=0 ? pct+'% more' : (-pct)+'% less')+' than he\'s worth. He earns '+fmtWeek(p.wage || 0)+' a week.'+(b.asked ? ' They already raised their offer once.' : '')+'</p>'+
+    '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn btn-primary" data-action="career-bid" data-c="yes">Sell for '+'€'+moneyCommas(b.fee)+'</button>'+
     (b.asked ? '' : '<button class="btn" data-action="career-bid" data-c="more">Ask for more</button>')+
     '<button class="btn btn-ghost" data-action="career-bid" data-c="no">Say no</button></div><p class="section-note">The offer lasts until your next match.</p></div>';
 }
@@ -7526,7 +7527,7 @@ function careerLoanYears(y, first){
   N.ask = careerLoanFee(p, N.years);
   N.want = careerFeeRound(N.ask*(0.95+u*0.25));
   N.counter = null; N.err = null;
-  N.log.push({w:"them", t:p.club+": "+p.n+" on loan for "+(N.years===2 ? "two seasons" : "one season")+"? A loan fee of about "+fmtMoney(N.ask)+". Make us an offer."});
+  N.log.push({w:"them", t:p.club+": "+p.n+" on loan for "+(N.years===2 ? "two seasons" : "one season")+"? A loan fee of about €"+moneyCommas(N.ask)+". Make us an offer."});
   if(!first) N.log = N.log.slice(-6);
   render();
 }
@@ -7571,6 +7572,26 @@ function careerParseMoney(txt, ask){
   else if(v<1000) v *= ask>=1e6 ? 1e6 : 1e3; /* "82" means 82K (or 82M for big transfers) */
   return Math.round(v);
 }
+function moneyCommas(v){ return String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ","); }
+/* Commas while you type an offer: 45000000 becomes 45,000,000. */
+function careerMoneyTyped(txt){
+  var t = String(txt || "").replace(/[^\d.kmb]/gi, ""), m = t.match(/^(\d+)(.*)$/);
+  return m ? m[1].replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+$)/g, ",")+m[2] : t;
+}
+function careerNegPreview(txt){
+  var N = state.careerNeg, v = N && careerParseMoney(txt, N.ask);
+  return v ? 'You\'re offering <b class="num">€'+moneyCommas(v)+'</b> ('+fmtMoney(v)+')'+(v>career.money ? ' <span class="car-down">more than you have</span>' : '') : 'Type the amount: the commas are added for you.';
+}
+function careerNegBind(nof){
+  nof.addEventListener("input", function(){
+    /* keep the cursor after the same digit once the commas move */
+    var after = nof.value.slice(nof.selectionStart).replace(/,/g, "").length, v = careerMoneyTyped(nof.value), i = v.length;
+    while(after>0 && i>0){ i--; if(v[i]!==",") after--; }
+    if(v[i-1]===",") i--;
+    nof.value = v; nof.setSelectionRange(i, i);
+    var pv = document.getElementById("neg-preview"); if(pv) pv.innerHTML = careerNegPreview(v);
+  });
+}
 function careerBuy(key){
   if(!career) return;
   var p = careerMarket().filter(function(x){ return x.k===key; })[0];
@@ -7580,7 +7601,7 @@ function careerBuy(key){
   /* without a scout report you don't know what he's worth: bid blind */
   var blind = !careerPriceKnown(p);
   state.careerNeg = {k:key, n:p.n, rating:p.rating, club:p.free ? "his agent" : p.club, free:!!p.free, ask:ask, blind:blind, want:careerFeeRound(ask*(0.97+u*0.23)), counter:null, rounds:0, done:false,
-    log:[{w:"them", t:blind ? p.club+": you want "+p.n+"? Make us an offer." : (p.free ? p.n+"'s agent: his signing-on fee is worth about "+fmtMoney(ask)+"." : p.club+": "+p.n+"'s market value is "+fmtMoney(ask)+". Make us an offer.")}]};
+    log:[{w:"them", t:blind ? p.club+": you want "+p.n+"? Make us an offer." : (p.free ? p.n+"'s agent: his signing-on fee is worth about €"+moneyCommas(ask)+"." : p.club+": "+p.n+"'s market value is €"+moneyCommas(ask)+". Make us an offer.")}]};
   render();
 }
 function careerNegSign(price){
@@ -7598,16 +7619,16 @@ function careerNegSign(price){
   career.squad.push(np);
   _careerMarket = null;
   N.done = "signed"; N.paid = price;
-  N.log.push({w:"them", t:N.loan ? "Deal! "+p.n+" joins you on loan for "+(N.years===2 ? "two seasons" : "one season")+" ("+fmtMoney(price)+"). He goes back to "+p.club+" after "+careerSeasonLabel(career.season+N.years-1)+"." : "Deal! "+p.n+" joins you for "+fmtMoney(price)+"."});
+  N.log.push({w:"them", t:N.loan ? "Deal! "+p.n+" joins you on loan for "+(N.years===2 ? "two seasons" : "one season")+" ("+fmtMoney(price)+"). He goes back to "+p.club+" after "+careerSeasonLabel(career.season+N.years-1)+"." : "Deal! "+p.n+" joins you for €"+moneyCommas(price)+"."});
   saveCareer(); render();
 }
 function careerNegOffer(raw){
   var N = state.careerNeg; if(!N || N.done) return;
   var o = careerParseMoney(raw, N.ask);
-  if(!o){ N.err = "Type an amount, like 82k or 1.5m."; render(); return; }
-  if(o>career.money){ N.err = "You only have "+fmtMoney(career.money)+"."; render(); return; }
+  if(!o){ N.err = "Type an amount, like 1,500,000."; render(); return; }
+  if(o>career.money){ N.err = "You only have €"+moneyCommas(career.money)+"."; render(); return; }
   N.err = null; o = careerFeeRound(o);
-  N.log.push({w:"you", t:"You offer "+fmtMoney(o)+"."});
+  N.log.push({w:"you", t:"You offer €"+moneyCommas(o)+"."});
   N.rounds++;
   if(o>=N.want || (N.counter && o>=N.counter)){ careerNegSign(o); return; }
   if(N.rounds>=5 || (o<N.ask*0.6 && !N.blind)){
@@ -7618,8 +7639,8 @@ function careerNegOffer(raw){
   var c = N.counter ? Math.max(N.want, (N.counter+o)/2) : Math.max(N.want, N.want*1.05);
   c = careerFeeRound(c); if(c<=o) c = careerFeeRound(o*1.02+1000);
   N.counter = c;
-  if(N.blind && o<N.ask*0.6){ N.counter = careerFeeRound(Math.max(N.want, N.want*1.1)); N.log.push({w:"them", t:"Way too low! He's worth a lot more than that. We'd want "+fmtMoney(N.counter)+". ("+(5-N.rounds)+" offer"+(5-N.rounds===1 ? "" : "s")+" left)"}); render(); return; }
-  var lines = ["We want more than that. We'd take "+fmtMoney(c)+".", "Closer. "+fmtMoney(c)+" and we have a deal.", "Meet us at "+fmtMoney(c)+".", "Last chance: "+fmtMoney(c)+"."];
+  if(N.blind && o<N.ask*0.6){ N.counter = careerFeeRound(Math.max(N.want, N.want*1.1)); N.log.push({w:"them", t:"Way too low! He's worth a lot more than that. We'd want "+"€"+moneyCommas(N.counter)+". ("+(5-N.rounds)+" offer"+(5-N.rounds===1 ? "" : "s")+" left)"}); render(); return; }
+  var lines = ["We want more than that. We'd take "+"€"+moneyCommas(c)+".", "Closer. "+"€"+moneyCommas(c)+" and we have a deal.", "Meet us at "+"€"+moneyCommas(c)+".", "Last chance: "+"€"+moneyCommas(c)+"."];
   N.log.push({w:"them", t:lines[Math.min(lines.length-1, N.rounds-1)]+" ("+(5-N.rounds)+" offer"+(5-N.rounds===1 ? "" : "s")+" left)"});
   render();
 }
@@ -7632,13 +7653,14 @@ function careerNegHTML(){
   else {
     var sugg = N.counter ? N.counter : N.ask;
     body = (N.loan ? '<div class="neg-years"><span class="section-note">Loan length</span>'+[1, 2].map(function(y){ return '<button class="formation-chip'+(N.years===y ? ' active' : '')+'" data-action="career-neg-years" data-y="'+y+'">'+y+' season'+(y===2 ? 's' : '')+'</button>'; }).join("")+'</div>' : '')+
-      '<div class="neg-form"><input class="text-field" id="neg-offer" inputmode="decimal" placeholder="Your offer, e.g. '+esc(N.blind ? '500k or 2m' : fmtMoney(careerFeeRound(N.ask*0.95)).replace("€", "").toLowerCase())+'" value="">'+
+      '<div class="neg-form"><input class="text-field" id="neg-offer" inputmode="decimal" placeholder="Your offer, e.g. '+(N.blind ? '2,000,000' : moneyCommas(careerFeeRound(N.ask*0.95)))+'" value="">'+
       '<button class="btn btn-primary" data-action="career-neg-offer">Offer</button></div>'+
+      '<p class="section-note" id="neg-preview" aria-live="polite" style="margin:0 0 8px;">'+careerNegPreview("")+'</p>'+
       (N.err ? '<p class="section-note car-down">'+esc(N.err)+'</p>' : '')+
       '<div class="ucl-actions" style="justify-content:flex-start;">'+
-        (N.counter ? '<button class="btn" data-action="career-neg-accept"'+(career.money>=N.counter ? '' : ' disabled')+'>Accept '+fmtMoney(N.counter)+'</button>' : '')+
+        (N.counter ? '<button class="btn" data-action="career-neg-accept"'+(career.money>=N.counter ? '' : ' disabled')+'>Accept €'+moneyCommas(N.counter)+'</button>' : '')+
         '<button class="btn btn-ghost" data-action="career-neg-close">Walk away</button></div>'+
-      '<p class="section-note">'+(N.loan ? 'Loan fee about '+fmtMoney(N.ask)+' for '+N.years+' season'+(N.years===2 ? 's' : '')+' (the club may want more)' : N.blind ? 'Market value <b>?</b> (you haven\'t scouted him, so you don\'t know what he\'s worth)' : 'Market value '+fmtMoney(N.ask)+' (the club may want more)')+' · you have '+fmtMoney(career.money)+' · offers left: '+(5-N.rounds)+'</p>';
+      '<p class="section-note">'+(N.loan ? 'Loan fee about €'+moneyCommas(N.ask)+' for '+N.years+' season'+(N.years===2 ? 's' : '')+' (the club may want more)' : N.blind ? 'Market value <b>?</b> (you haven\'t scouted him, so you don\'t know what he\'s worth)' : 'Market value €'+moneyCommas(N.ask)+' (the club may want more)')+' · you have €'+moneyCommas(career.money)+' · offers left: '+(5-N.rounds)+'</p>';
   }
   return '<div class="neg-wrap" data-action="noop"><div class="neg-card card mcard"><h3>'+(N.loan ? 'Loan talks' : 'Transfer talks')+': '+esc(N.n)+' ('+N.rating+')</h3>'+
     '<p class="section-note">'+(N.free ? 'Free agent: you\'re agreeing a signing-on fee with his agent.' : 'Talking to '+esc(N.club)+'.')+'</p>'+
@@ -7981,12 +8003,12 @@ function renderCareer(root){
       '<div class="draft-id">'+careerCrestId(career.club, 34)+'<h2>'+esc(club.n)+'</h2><span class="formation-tag">'+c.flag+' '+esc(careerDivLabel(c, career.tier))+(c.tiers[career.tier].groups.length>1 ? ' · Group '+(career.group+1) : '')+' · '+careerSeasonLabel(career.season)+'</span></div>'+
       '<div class="head-actions"><span class="cm-balance car-money" title="Money: buys players">'+moneyHTML(career.money)+'</span><span class="cm-balance" title="CM Coins: from new trophies. Swap them for money in the CM Bank">'+fmtCM(careerCM())+'</span><button class="btn btn-ghost" data-action="career-quit">My careers</button></div>'+
     '</div>'+
-    '<div class="car-tabs">'+tabs+'</div>'+body+siteFooterHTML()+careerNegHTML()+careerProfileHTML();
+    '<div class="car-tabs">'+tabs+'</div>'+(career.seasonOver ? '' : '<div class="car-skiprow">'+careerSkipBtn()+'</div>')+body+siteFooterHTML()+careerNegHTML()+careerProfileHTML();
   root.appendChild(app);
   careerBindSearch(app);
   careerWarmUp();
   var nof = qs("#neg-offer", app);
-  if(nof){ nof.focus(); nof.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); careerNegOffer(nof.value); } }); }
+  if(nof){ careerNegBind(nof); nof.focus(); nof.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); careerNegOffer(nof.value); } }); }
 }
 function careerBindSearch(app){
   var q = qs("#car-search", app);
@@ -8134,16 +8156,15 @@ function careerOverviewHTML(){
   } else {
     var fx = careerUserFixture(career.round), you = careerTeam(career.club), S = careerScale(c, career.tier);
     var pay = '<p class="section-note" style="margin-top:8px;">No money per match: you\'re paid prize money at the end of the season, from '+fmtMoney(Math.round(S*0.4/1000)*1000)+' for last place to '+fmtMoney(Math.round(S*1.0/1000)*1000)+' for the title.</p>';
-    var simAll = '';
     if(fx && fx.opp>=0){
       var oid = career.teams[fx.opp], opp = careerTeam(oid);
       main = '<div class="card mcard car-next"><h3>Matchday '+(career.round+1)+' · '+(fx.home ? 'home' : 'away')+'</h3>'+
         '<div class="car-vs"><span>'+careerCrestId(career.club, 40)+'<b>'+esc(you.name)+'</b><small class="num">'+you.ovr+' OVR</small></span><em>vs</em>'+
         '<span>'+careerCrestId(oid, 40)+'<b>'+esc(opp.name)+'</b><small class="num">'+opp.ovr+' OVR</small></span></div>'+
-        '<div class="ucl-actions">'+careerSimBtn('btn btn-primary', '▶ Play match', 'career-play')+careerSimBtn('btn', '⏩ Quick sim')+careerSkipBtn()+'</div>'+pay+'</div>';
+        '<div class="ucl-actions">'+careerSimBtn('btn btn-primary', '▶ Play match', 'career-play')+careerSimBtn('btn', '⏩ Quick sim')+'</div>'+pay+'</div>';
     } else {
       main = '<div class="card mcard car-next"><h3>Matchday '+(career.round+1)+' · rest week</h3><p class="section-note">No match for your club this week.</p>'+
-        '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-sim">⏩ Play the matchday</button>'+simAll+careerSkipBtn()+'</div></div>';
+        '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-sim">⏩ Play the matchday</button>'+'</div></div>';
     }
   }
   if(career.coachNews && !career.coachEvent) main = '<div class="car-hint">📋 '+esc(career.coachNews)+'</div>'+main;
@@ -8796,7 +8817,7 @@ var IAP_ITEMS = {
   no_ads:{id:"fxi_no_ads", ent:"no_ads", icon:"🚫", name:"No ads", price:"£5.99",
     desc:"Turns off every ad in Football XI for good, on the website and in the app."},
   skip_season:{id:"fxi_skip_season", ent:"skip_season", icon:"⏭️", name:"Skip season", price:"£6.99",
-    desc:"A Skip to end of season button in every career: all your matches are played for you in a few seconds. Buy once, use it every season."}
+    desc:"A Skip to end of season button in every career: all your matches, cup ties and finals are played for you in a few seconds. Buy once, use it every season."}
 };
 var IAP_COINS = [[50,"fxi_cm_50","£0.79"],[175,"fxi_cm_175","£1.99"],[300,"fxi_cm_300","£2.99"],[500,"fxi_cm_500","£3.99"],
   [1000,"fxi_cm_1000","£6.99"],[2500,"fxi_cm_2500","£15.99"],[8000,"fxi_cm_8000","£40.99"]];
@@ -8981,22 +9002,29 @@ function careerSkipBtn(){
   if(!career || career.seasonOver) return '';
   return '<button class="btn btn-skip" data-action="career-skip">⏭️ Skip to end of season'+(iapHas("skip_season") ? '' : ' 🔒')+'</button>';
 }
+/* While skipping, a coach's question gets the careful answer: he stays, a pay
+   rise is paid if there's money for it, nothing else is spent. */
+function careerSkipCoach(){
+  var ev = career.coachEvent;
+  careerCoachEventChoose(ev.t==="wage" ? (career.money>=ev.amount ? "pay" : "refuse") : ev.t==="extra" ? "refuse" : "keep");
+  career.coachEvent = null;
+}
 function careerSkipSeason(){
   if(!career || career.seasonOver || state.careerSkipping) return;
-  state.careerSkipping = true;
+  state.careerSkipping = true; var news = [];
   var ov = document.createElement("div"); ov.className = "car-skipping"; ov.textContent = "⏭️ Skipping the season…"; document.body.appendChild(ov);
   function stop(){ state.careerSkipping = false; ov.remove(); }
   (function step(){
     if(!career || !state.careerSkipping){ stop(); return; }
-    for(var n=0; n<6 && !career.seasonOver && !career.coachEvent; n++){
+    for(var n=0; n<6 && !career.seasonOver; n++){
+      if(career.coachEvent){ careerSkipCoach(); if(career.coachNews) news.push(career.coachNews); }
       var ev = careerNextEvent();
       if(ev && !careerSquadsReady(careerRefParts(ev.opp).ci)){ setTimeout(step, 150); return; }
       careerStep();
     }
-    if(!career.seasonOver && !career.coachEvent){ setTimeout(step, 0); return; }
-    stop(); career.simUntil = 0; state.careerTab = "overview";
+    if(!career.seasonOver){ setTimeout(step, 0); return; }
+    stop(); career.simUntil = 0; career.coachEvent = null; if(news.length) career.coachNews = news.join(' '); state.careerTab = "overview";
     saveCareer(); render(); window.scrollTo(0, 0);
-    if(career.coachEvent) iapFlash("Skip paused: your coach needs an answer. Answer him, then tap Skip again.");
   })();
 }
 
@@ -9226,7 +9254,7 @@ document.getElementById("app").addEventListener("click", function(e){
     case "iap-retry": iap.state = ""; render(); break;
     case "career-skip":
       if(!iapHas("skip_season")){ state.screen = "store"; render(); window.scrollTo(0, 0); break; }
-      askConfirm("Skip to the end of the season? All your remaining matches and cup ties are played for you.", careerSkipSeason); break;
+      askConfirm("Skip to the end of the season? All your remaining matches, cup ties and finals are played for you. If a coach asks for something, he stays: a pay rise is paid if you can afford it, and extra training is turned down.", careerSkipSeason); break;
     case "go-career": career = loadCareer(); state.careerMenu = false; state.careerNew = false; state.screen="career"; render(); break;
     case "career-open": careerOpen(t.getAttribute("data-id")); break;
     case "career-cev": careerCoachEventChoose(t.getAttribute("data-c")); break;
