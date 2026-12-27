@@ -5654,7 +5654,7 @@ function careerFreeAgents(){
 function careerReleaseFreeAgents(gone){
   var keep = (career.freePool || []).filter(function(p){ return p.season>=career.season; }), add = [];
   (gone || []).forEach(function(p){ var q = Object.assign({}, p, {k:"fa:"+career.season+":"+p.k, club:"Free agent", was:careerClub(career.club).n, free:true, season:career.season});
-    delete q.con; delete q.wage; delete q.inj; delete q.injName; delete q.form; delete q.fv; add.push(q); });
+    delete q.con; delete q.wage; delete q.inj; delete q.injName; delete q.back; delete q.form; delete q.fv; add.push(q); });
   try{
     var base = careerTierBase(careerCountry(), career.tier), R = careerRand(careerHash("rel|"+(career.id || "")+"|"+career.season));
     var m = careerMarket().filter(function(p){ return !p.free && !p.wonder && p.club && p.rating>=base-10; });
@@ -5965,6 +5965,54 @@ function careerSubs(inXI){
   rest.forEach(function(p){ if(!used[p.k] && out.length<CAREER_SUBS){ used[p.k] = true; out.push(p.k); } });
   return out;
 }
+/* An injured starter drops to the reserves and someone stands in for him. When
+   he's fit he goes straight back in, and the stand-in goes back to the bench.
+   p.back remembers his place: {i: his slot, f: the formation, xi: that team},
+   {sub:1} if he was only standing in for another injured player, {auto:1} if
+   you've since asked for the best XI. */
+function careerInjuredOut(p, xi){
+  var i = xi.indexOf(p.k);
+  var standIn = career.squad.some(function(q){ return q!==p && q.inj && q.back && q.back.xi && q.back.f===career.formation && q.back.xi.indexOf(p.k)===-1 && q.back.i===i; });
+  p.back = i<0 || standIn ? {sub:1} : {i:i, f:career.formation, xi:xi.slice()};
+}
+function careerToBench(k){
+  if(!k || !career.subs) return;
+  var byK = {}; career.squad.forEach(function(p){ byK[p.k] = p; });
+  var subs = careerSubs(); if(!byK[k] || subs.indexOf(k)!==-1) return;
+  if(subs.length<CAREER_SUBS) subs.push(k);
+  else {
+    var gk = byK[k].pos[0]==="GK", worst = -1;
+    subs.forEach(function(q, i){ if((byK[q].pos[0]==="GK")===gk && (worst<0 || byK[q].rating<byK[subs[worst]].rating)) worst = i; });
+    if(worst<0) return;
+    subs[worst] = k;
+  }
+  career.subs = subs;
+}
+function careerBackFromInjury(p){
+  var bk = p.back; delete p.back; _careerTeamCache = {};
+  if(bk && bk.auto) return false;
+  if(bk && bk.sub){ careerToBench(p.k); return false; }
+  var xi = careerTeam(career.club).players.map(function(x){ return x.k || null; });
+  if(xi.indexOf(p.k)!==-1) return true;
+  var out = null;
+  if(bk && bk.f===career.formation && bk.i<xi.length){
+    /* players who moved over to cover for him go back to their own places too */
+    var i = bk.i, k = p.k, n = 0;
+    do { out = xi[i]; xi[i] = k; k = out; i = out ? bk.xi.indexOf(out) : -1; } while(i>=0 && i!==bk.i && ++n<xi.length);
+  } else {
+    /* the formation has changed since: the place that suits him best */
+    var byK = {}, best = -1, score = 0; career.squad.forEach(function(q){ byK[q.k] = q; });
+    careerSlots().forEach(function(sl, j){
+      var q = byK[xi[j]], sc = careerFitPenalty(p, sl.pos)*100+(q ? q.rating : 0);
+      if(best<0 || sc<score){ best = j; score = sc; } });
+    var was = byK[xi[best]];
+    if(careerFitPenalty(p, careerSlots()[best].pos)>5 || (!bk && was && was.rating>p.rating)){ careerToBench(p.k); return false; }
+    out = xi[best]; xi[best] = p.k;
+  }
+  career.xi = xi; _careerTeamCache = {};
+  careerToBench(out);
+  return true;
+}
 /* Substitutions in a match: 2 in 1989-90, 3 in the 2006 career, 5 today. */
 function careerSubsMax(){ return careerEraInfo().subs; }
 function careerBenchEntry(p){ return {k:p.k, n:p.n, pos:p.pos.slice(), rating:p.rating}; }
@@ -5996,6 +6044,12 @@ function careerLineupMove(from, to){
   function put(loc, k){ if(loc[0]==="x") xi[+loc.slice(1)] = k; else if(loc[0]==="s") subs[+loc.slice(1)] = k; }
   var a = get(from), b = get(to);
   if(!a) return false;
+  /* an injured player can't play yet: this is the place he takes when he's fit */
+  var hurt = career.squad.filter(function(p){ return p.k===a && p.inj; })[0];
+  if(hurt && from[0]==="r" && to[0]!=="r"){
+    hurt.back = to[0]==="x" ? {i:+to.slice(1), f:career.formation, xi:xi.map(function(k, i){ return i===+to.slice(1) ? a : k; })} : {sub:1};
+    state.careerSel = null; saveCareer(); render(); return true;
+  }
   if(to==="r"){ if(from[0]!=="s") return false; put(from, null); }
   else if(to[0]==="r"){ return false; }
   else if(from[0]==="r"){ if(!b && to[0]==="x") return false; put(to, a); }
@@ -6132,9 +6186,10 @@ var CAREER_INJURIES = [["a knock",1,2],["a twisted ankle",2,3],["a hamstring str
 function careerAfterMyMatch(gf, ga){
   var cs = lsGet(CSTATS_KEY) || {p:0, w:0, g:0}; cs.p++; if(gf>ga) cs.w++; cs.g += gf;
   if(!ga) cs.cs = (cs.cs || 0)+1; if(gf-ga>=3) cs.big = (cs.big || 0)+1; lsSet(CSTATS_KEY, cs);
-  var starters = careerStarterKeys(), res = gf>ga ? 1 : gf<ga ? -1 : 0, news = [];
+  var starters = careerStarterKeys(), res = gf>ga ? 1 : gf<ga ? -1 : 0, news = [], fit = [], hurt = [];
+  var xiNow = careerTeam(career.club).players.map(function(x){ return x.k || null; });
   career.squad.forEach(function(p){
-    if(p.inj){ p.inj--; if(!p.inj){ delete p.inj; delete p.injName; news.push({n:p.n, back:true}); } return; }
+    if(p.inj){ p.inj--; if(!p.inj){ delete p.inj; delete p.injName; fit.push(p); } return; }
     if(!starters[p.k]){ if(p.fv){ p.fv = Math.round(p.fv*0.8*100)/100; var bf = Math.max(-2, Math.min(2, Math.round(p.fv*2))); if(bf) p.form = bf; else delete p.form; } return; }
     /* each player's own run of games: the result counts a little, his own day counts more */
     var noise = (Math.random()+Math.random()+Math.random()-1.5)*3;
@@ -6145,9 +6200,12 @@ function careerAfterMyMatch(gf, ga){
     if(Math.random()<chance){
       var t = CAREER_INJURIES[Math.floor(Math.random()*CAREER_INJURIES.length)];
       p.inj = t[1]+Math.floor(Math.random()*(t[2]-t[1]+1)); p.injName = t[0];
+      hurt.push(p);
       news.push({n:p.n, inj:p.inj, what:t[0]});
     }
   });
+  hurt.forEach(function(p){ careerInjuredOut(p, xiNow); });
+  fit.forEach(function(p){ news.push({n:p.n, back:true, xi:careerBackFromInjury(p)}); });
   career.injNews = news;
   career.academy = null;
   career.bidNews = null;
@@ -6213,7 +6271,7 @@ function careerBidAnswer(ch){
 function careerFormIcon(p){ return p.inj ? '<span class="car-inj" title="Injured">🤕 out '+p.inj+'</span>' : p.form>0 ? '<span class="car-form up" title="In form">'+(p.form>1 ? '▲▲' : '▲')+'</span>' : p.form<0 ? '<span class="car-form down" title="Out of form">'+(p.form<-1 ? '▼▼' : '▼')+'</span>' : ''; }
 function careerInjNewsHTML(){
   var n = career.injNews || []; if(!n.length) return '';
-  return '<div class="car-hint">'+n.map(function(x){ return x.back ? '✅ <b>'+esc(x.n)+'</b> is fit again.' : '🤕 <b>'+esc(x.n)+'</b> has '+esc(x.what)+' and is out for '+x.inj+' match'+(x.inj===1 ? '' : 'es')+'.'; }).join('<br>')+'</div>';
+  return '<div class="car-hint">'+n.map(function(x){ return x.back ? '✅ <b>'+esc(x.n)+'</b> is fit again'+(x.xi ? ' and back in your starting XI' : '')+'.' : '🤕 <b>'+esc(x.n)+'</b> has '+esc(x.what)+' and is out for '+x.inj+' match'+(x.inj===1 ? '' : 'es')+'. He\'s in the reserves until he\'s fit.'; }).join('<br>')+'</div>';
 }
 function careerPlayRound(userM){
   if(!career || career.seasonOver || career.round>=career.fixtures.length) return;
@@ -6452,7 +6510,10 @@ function careerEnterGroup(){
   }
   career.fixtures = careerFixtures(career.teams.length);
   career.round = 0; career.results = []; career.scorers = {}; career.seasonOver = null; career.last = null; career.seasonMoney = 0;
-  career.injNews = null; career.bid = null; career.bidNews = null; (career.squad || []).forEach(function(p){ delete p.inj; delete p.injName; delete p.form; delete p.fv; });
+  career.injNews = null; career.bid = null; career.bidNews = null; 
+  var healed = (career.squad || []).filter(function(p){ return p.inj; });
+  (career.squad || []).forEach(function(p){ delete p.inj; delete p.injName; delete p.form; delete p.fv; });
+  healed.forEach(careerBackFromInjury);
   career.cups = null; career.cupNews = []; career.pendingCup = null; _careerRefOvr = {};
   _careerTeamCache = {};
 }
@@ -7478,7 +7539,7 @@ function careerLoanOut(key, years){
   askConfirm("Loan "+p.n+" ("+p.rating+") out for "+(years===2 ? "two seasons" : "one season")+"? The other club pays you "+fmtMoney(fee)+" and he plays every week, so he grows like a starter. He comes back in "+careerSeasonLabel(career.season+years)+".", function(){
     career.squad = career.squad.filter(function(x){ return x.k!==key; });
     if(career.xi) career.xi = career.xi.map(function(k){ return k===key ? null : k; });
-    career.loanedOut = (career.loanedOut || []).concat([{p:p, season:career.season+years-1}]);
+    delete p.back; career.loanedOut = (career.loanedOut || []).concat([{p:p, season:career.season+years-1}]);
     career.money += fee;
     state.careerSel = null; state.careerLoanOut = null;
     saveCareer(); render();
@@ -8469,7 +8530,7 @@ function careerSquadHTML(){
     var on = sel===loc, starter = !!inXI[p.k];
     return '<li class="car-slot car-drow'+(on ? ' sel' : '')+(sel && !on ? ' car-target' : '')+'" data-drop="'+loc+'">'+
       '<span class="car-handle" data-drag="'+loc+'" data-dname="'+esc(p.n)+'" title="Drag">⠿</span>'+
-      '<span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+careerProfLink(p, p.nat+' '+esc(p.n))+'</b> '+careerFormIcon(p)+'<br><span class="section-note">'+p.pos.join(" · ")+(careerAge(p) ? ' · age '+careerAge(p) : '')+' · '+careerPotTag(p)+careerContractTag(p)+'</span></span><b class="num">'+p.rating+'</b>'+
+      '<span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+careerProfLink(p, p.nat+' '+esc(p.n))+'</b> '+careerFormIcon(p)+(p.inj && p.back && p.back.xi ? ' <span class="section-note">↩ starts when fit</span>' : '')+'<br><span class="section-note">'+p.pos.join(" · ")+(careerAge(p) ? ' · age '+careerAge(p) : '')+' · '+careerPotTag(p)+careerContractTag(p)+'</span></span><b class="num">'+p.rating+'</b>'+
       '<div class="car-acts"><button class="btn'+(sel && !on ? ' btn-primary' : '')+'" data-action="career-lu" data-loc="'+loc+'">'+(on ? 'Cancel' : sel ? 'Here' : 'Move')+'</button>'+(extra || '')+'</div></li>';
   }
   function sellLoan(p){
@@ -9208,7 +9269,7 @@ document.getElementById("app").addEventListener("click", function(e){
         saveCareer(); render();
       } break;
     case "career-slotpos-reset": if(career){ career.xi = careerTeam(career.club).players.map(function(p){ return p.k || null; }); career.slotPos = null; career.slotXY = null; state.careerSel = null; saveCareer(); render(); } break;
-    case "career-auto": if(career){ career.xi = null; career.subs = null; state.careerSel = null; saveCareer(); render(); } break;
+    case "career-auto": if(career){ career.xi = null; career.subs = null; career.squad.forEach(function(p){ if(p.inj) p.back = {auto:1}; }); state.careerSel = null; saveCareer(); render(); } break;
     case "career-buy": careerBuy(t.getAttribute("data-key")); break;
     case "career-scout": careerScoutPlayer(t.getAttribute("data-key")); break;
     case "career-scout-hire": careerHireScout(t.getAttribute("data-id")); break;
