@@ -6056,6 +6056,7 @@ function careerAfterMyMatch(gf, ga){
     }
   });
   career.injNews = news;
+  career.academy = null;
   career.bidNews = null;
   careerBidMaybe();
   _careerTeamCache = {};
@@ -6438,6 +6439,38 @@ function careerSackedHTML(){
       return '<div class="car-job"><div><b>'+esc(cl.n)+'</b><br><span class="section-note">'+esc(careerCountry().tiers[o.t].name)+'</span></div><button class="btn btn-primary" data-action="career-job" data-id="'+o.id+'">Take the job</button></div>';
     }).join('')+'<p class="section-note">Your trophies and history stay with you. Or start again: <button class="btn btn-ghost" data-action="career-menu">My careers</button></p></div>';
 }
+/* ---------- youth academy ----------
+   Every summer your academy has 3 teenagers ready for the first team. Most
+   become squad players; now and then one has the potential of a star.
+   Signing one costs nothing (a small wage); the rest are released. */
+function careerAcademyIntake(){
+  var c = careerCountry(), w = careerWorld(), base = careerTierBase(c, career.tier), out = [];
+  var R = careerRand(careerHash("acad|"+(career.id || "")+"|"+career.season+"|"+career.club));
+  var pool = w.names[c.region], posList = CAREER_GEN_POS;
+  for(var i=0; i<3; i++){
+    var age = 16+Math.floor(R()*2), r = Math.round(base-14+R()*8), u = R();
+    var pot = u<0.02 ? 90+Math.floor(R()*6) : u<0.1 ? 84+Math.floor(R()*6) : Math.round(Math.min(r+3+R()*10, base+3));
+    var n = pool[0][Math.floor(R()*pool[0].length)]+" "+pool[1][Math.floor(R()*pool[1].length)];
+    out.push({k:"y:"+career.season+":"+i+":"+(career.id || ""), n:n, nat:c.flag, pos:posList[Math.floor(R()*posList.length)].slice(), rating:Math.max(35, Math.min(80, r)),
+      born:careerYear()-age, pot:Math.min(CAREER_POT_MAX, Math.max(r+4, pot)), academy:true});
+  }
+  return out;
+}
+function careerAcademyHTML(){
+  var a = career.academy; if(!a || !a.length) return '';
+  return '<div class="card mcard" id="car-academy"><h3>🎓 Youth academy</h3><p class="section-note">This summer\'s best teenagers from your academy. Sign the ones you want (free, '+fmtMoney(careerWage({rating:60}))+' a season); the rest are released after your first match.</p>'+
+    a.map(function(p){ return '<div class="car-job"><div><b>'+p.nat+' '+esc(p.n)+'</b> <span class="pos-tag">'+p.pos[0]+'</span><br><span class="section-note">age '+careerAge(p)+' · rated '+p.rating+' · '+careerPotTag(p)+'</span></div>'+
+      '<div class="car-acts"><button class="btn btn-primary" data-action="career-acad" data-k="'+esc(p.k)+'"'+(career.squad.length>=CAREER_SQUAD_MAX ? ' disabled' : '')+'>Sign</button></div></div>'; }).join('')+'</div>';
+}
+function careerAcademySign(k){
+  var a = career.academy || [], p = a.filter(function(x){ return x.k===k; })[0];
+  if(!p || career.squad.length>=CAREER_SQUAD_MAX) return;
+  career.academy = a.filter(function(x){ return x.k!==k; });
+  p.con = career.season+3; p.wage = careerWage({rating:Math.max(60, p.rating)});
+  career.taken[p.k] = true; career.squad.push(p);
+  career.youthSigned = (career.youthSigned || 0)+1;
+  saveCareer(); render();
+}
 function careerNextSeason(){
   if(!career || !career.seasonOver) return;
   var old = career.pyr;
@@ -6447,6 +6480,7 @@ function careerNextSeason(){
   var oldTier = career.tier;
   career.season++;
   var back = careerLoansEnd(), gone = careerContractsEnd();
+  career.academy = careerAcademyIntake();
   career.coachNews = (back.length ? 'Back from loan: '+back.join(', ')+'. ' : '')+(gone.length ? 'Contract ran out, left for free: '+gone.join(', ')+'.' : '') || null;
   careerEnterGroup();
   /* a new division: the board changes your wage budget to match */
@@ -6466,6 +6500,7 @@ function careerStart(ci, clubId){
   state.careerNew = false; state.careerMenu = false;
   careerEnterGroup();
   career.squad = careerRosterFresh(clubId);
+  career.academy = careerAcademyIntake();
   var ovr = careerOvr(clubId), base = careerTierBase(c, career.tier);
   career.money = Math.round(careerScale(c, career.tier)*0.5*Math.pow(1.12, ovr-base)/10000)*10000;
   careerSetupCups();
@@ -7949,6 +7984,7 @@ function careerOverviewHTML(){
   }
   if(career.coachNews && !career.coachEvent) main = '<div class="car-hint">📋 '+esc(career.coachNews)+'</div>'+main;
   if(career.scoutNews && career.scoutNews.length) main = '<div class="car-hint">🔍 Scout report ready: '+career.scoutNews.map(esc).join(', ')+'. <button class="btn" data-action="career-tab" data-tab="scouting">See reports</button></div>'+main;
+  if(!career.seasonOver && career.academy && career.academy.length && career.round===0) main = '<div class="car-hint">🎓 Your youth academy has '+career.academy.length+' new teenagers ready. <button class="btn" data-action="career-acad-go">See them</button></div>'+main;
   if(!career.seasonOver) main = careerInjNewsHTML()+(career.bidNews ? '<div class="car-hint">📩 '+esc(career.bidNews)+'</div>' : '')+careerBidHTML()+main;
   var last = "";
   if(career.last && career.last.cup && !career.seasonOver){
@@ -8267,6 +8303,7 @@ function careerSquadHTML(){
       (lent ? '<h3 style="margin-top:14px;">Loaned out</h3><ul class="car-list">'+lent+'</ul>' : '')+
       '<p class="section-note">Loan out a sub or reserve and he plays every week at another club, so he grows like a starter, and comes back when the loan ends. Loans last 1 or 2 seasons. Players you loaned in go back to their club when the loan ends and can\'t be sold.</p>'+
       '</div>'+
+    careerAcademyHTML()+
     careerContractsCardHTML()+
     rolesHTML("career", careerSlots(), you.players.map(function(p){ return p.n; }), career.slotRole || [], career.tactic)+
     careerSellCardHTML(canSell, inXI, onSub);
@@ -8859,6 +8896,8 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-sell": careerSell(t.getAttribute("data-key")); break;
     case "career-contracts": state.careerTab = "squad"; render(); setTimeout(function(){ var el = document.getElementById("car-contracts"); if(el) el.scrollIntoView({block:"start"}); }, 50); break;
     case "career-bid": careerBidAnswer(t.getAttribute("data-c")); break;
+    case "career-acad": careerAcademySign(t.getAttribute("data-k")); break;
+    case "career-acad-go": state.careerTab = "squad"; render(); setTimeout(function(){ var el = document.getElementById("car-academy"); if(el) el.scrollIntoView({block:"start"}); }, 50); break;
     case "career-renew": careerRenew(t.getAttribute("data-key")); break;
       case "tactic-set":
       var tctx = t.getAttribute("data-ctx"), tk2 = t.getAttribute("data-t");
