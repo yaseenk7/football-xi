@@ -1,0 +1,1 @@
+window.FXI_SQ1996=window.FXI_SQ1996||{};FXI_SQ1996[31]={"0":[["Iliyan Kiryakov","🇧🇬","D",0,0,1967,72],["Siniša Gogić","🇨🇾","F",0,0,1963]],"1":[["Stefanos Voskaridis","🇨🇾","F",0,0,1980]],"10":[["Nuro Tualibudane","🇲🇿","F",0,0,1973]]};

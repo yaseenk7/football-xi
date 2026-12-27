@@ -1,0 +1,1 @@
+window.FXI_SQ1990=window.FXI_SQ1990||{};FXI_SQ1990[23]={"0":[["Tommy Dunne","🇮🇪","D",0,0,1972,74]],"2":[["Curtis Fleming","🇮🇪","D",0,0,1968,74]],"5":[["Barry O'Connor","🇮🇪","D",0,0,1972,74],["Neil Poutch","🇮🇪","M",0,0,1969,74]],"8":[["John Connolly","🇮🇪","G",0,0,1971,74],["Keith Brady","🇮🇪","G",0,0,1971,74],["Liam Dunne","🇮🇪","M",0,0,1971,74]]};

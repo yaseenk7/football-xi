@@ -1,0 +1,1 @@
+window.FXI_SQ1996=window.FXI_SQ1996||{};FXI_SQ1996[28]={"4":[["Noel Bailie","🇬🇧","D",0,0,1971],["Stephen Beatty","🇬🇧","M",0,0,1969],["Dessie Gorman","🇮🇪","F",0,0,1973,74]],"7":[["Paul Gray","🇬🇧","F",0,0,1970]]};

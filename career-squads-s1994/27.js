@@ -1,0 +1,1 @@
+window.FXI_SQ1994=window.FXI_SQ1994||{};FXI_SQ1994[27]={"2":[["Richard Haig","🏴󠁧󠁢󠁷󠁬󠁳󠁿","F",0,0,1970]],"6":[["Jonathan Coates","🏴󠁧󠁢󠁷󠁬󠁳󠁿","M",0,0,1975],["Morrys Scott","🏴󠁧󠁢󠁷󠁬󠁳󠁿","F",0,0,1970],["Mark Walton","🏴󠁧󠁢󠁷󠁬󠁳󠁿","G",0,0,1969]],"9":[["Dudley Lewis","🏴󠁧󠁢󠁷󠁬󠁳󠁿","D",0,0,1962]],"12":[["Jason Gummer","🏴󠁧󠁢󠁷󠁬󠁳󠁿","M",0,0,1967]]};

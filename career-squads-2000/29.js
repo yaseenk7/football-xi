@@ -1,0 +1,1 @@
+window.FXI_SQ00=window.FXI_SQ00||{};FXI_SQ00[29]={"0":[["Marko Simeunovič","🇸🇮","G",0,0,1967,72],["Marinko Galič","🇸🇮","D",0,0,1970,72],["Amir Karič","🇸🇮","D",0,0,1973,72]],"1":[["Anton Žlogar","🇸🇮","M",0,0,1977,72]],"6":[["Milan Osterc","🇸🇮","F",0,0,1975,72]],"9":[["Dejan Nemec","🇸🇮","G",0,0,1977,72]]};

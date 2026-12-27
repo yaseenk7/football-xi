@@ -1,0 +1,1 @@
+window.FXI_SQ1990=window.FXI_SQ1990||{};FXI_SQ1990[24]={"2":[["Peter Kennedy","🇬🇧","D",0,0,1973]],"6":[["David Jeffrey","🇬🇧","D",0,0,1963],["Stephen Baxter","🇬🇧","F",0,0,1968],["Noel Bailie","🇬🇧","D",0,0,1971],["Stephen Beatty","🇬🇧","M",0,0,1969]]};

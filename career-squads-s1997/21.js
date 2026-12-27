@@ -1,0 +1,1 @@
+window.FXI_SQ1997=window.FXI_SQ1997||{};FXI_SQ1997[21]={"1":[["Goran Gutalj","🇸🇮","F",0,0,1969,72]],"2":[["Aleksandar Đorđević","🇸🇮","D",0,0,1968,72]],"5":[["Roland Njume Ntoko","🇨🇲","M",0,0,1972,74]]};
