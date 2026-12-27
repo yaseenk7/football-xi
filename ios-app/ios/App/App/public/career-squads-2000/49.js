@@ -1,0 +1,1 @@
+window.FXI_SQ00=window.FXI_SQ00||{};FXI_SQ00[49]={"0":[["Dieudonné Londo","🇬🇦","M",0,0,1976],["Mustapha Chadili","🇲🇦","G",0,0,1973]],"2":[["Abderrafie Gassi","🇲🇦","G",0,0,1972],["Abdelkader El Brazi","🇲🇦","G",0,0,1964]],"4":[["Youssef Mariana","🇲🇦","M",0,0,1974]],"6":[["Omar Diallo","🇸🇳","G",0,0,1972]],"9":[["Rachid Rokki","🇲🇦","F",0,0,1974]]};

@@ -1,0 +1,1 @@
+window.FXI_SQ2001=window.FXI_SQ2001||{};FXI_SQ2001[16]={"0":[["Paweł Sibik","🇵🇱","M",0,0,1971,72]],"1":[["Arkadiusz Głowacki","🇵🇱","D",0,0,1979,72],["Maciej Żurawski","🇵🇱","F",0,0,1976,72],["Igor Sypniewski","🇵🇱","F",0,0,1974,72]],"4":[["Zbigniew Szewczyk","🇵🇱","M",0,0,1967,72]],"7":[["Arkadiusz Bąk","🇵🇱","M",0,0,1974,72],["Jacek Chańko","🇵🇱","D",0,0,1974,72]]};

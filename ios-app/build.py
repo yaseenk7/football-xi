@@ -15,9 +15,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.dirname(HERE)
 WWW = os.path.join(HERE, "www")
 
-COPY = ["index.html", "about.html", "privacy.html", "config.js", "vendor",
-        "career-world.js", "career-world-2006.js", "career-world-1990.js",
-        "career-squads", "career-squads-2006", "career-squads-1990"]
+COPY = ["index.html", "about.html", "privacy.html", "config.js", "vendor"]
+# every career era: its world file and its squads folder (career-world-s1995.js, career-squads-s1995 ...)
+COPY += sorted(n for n in os.listdir(SITE) if re.match(r"career-(world(-[a-z0-9]+)?\.js|squads(-[a-z0-9]+)?)$", n))
 
 APP_CSS = ("<style id=\"fxi-app\">"
            "body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}"
