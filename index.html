@@ -6461,7 +6461,7 @@ function careerEndSeason(){
      every place better than that, and the title, means more money for next season */
   var expPos = careerExpectedPos(), board = 0;
   if(expPos && pos<expPos) board += S*0.06*(expPos-pos);
-  if(pos===1) board += S*0.3;
+  if(pos===1) board += S*0.05;
   board = Math.round(board/1000)*1000;
   careerContractsSweep();
   var wageOver = Math.max(0, Math.round((careerWageBill()-career.wageCap)/1000)*1000);
@@ -6974,6 +6974,8 @@ var CAREER_LEAGUES_CUP = ["lgc","Leagues Cup",32];
 var CAREER_CUP_CM = {ucl:35, uel:25, uecl:20, lib:35, sud:25, ccc:30, lgc:20, acle:30, acl2:20, acgl:15, cafcl:30, cafcc:20,
   usc:10, recopa:10, cafsc:10, chlg:10, intc:35, cwc:45, dom:15, lcup:10, sup:5};
 /* Cup prize money for the winner, as a share of a top-division season's typical spending money; the runner-up gets half. */
+/* Trophies pay only a small bonus: a fifth of the shares below. The game never says how much each one pays. */
+var CAREER_TROPHY_CUT = 0.2;
 var CAREER_CUP_PRIZE = {ucl:1.5, uel:0.6, uecl:0.35, lib:0.8, sud:0.4, ccc:0.5, lgc:0.3, acle:0.8, acl2:0.4, acgl:0.25, cafcl:0.6, cafcc:0.3,
   usc:0.1, recopa:0.1, cafsc:0.1, chlg:0.1, intc:0.5, cwc:2, dom:0.15, lcup:0.08, sup:0.04};
 var CAREER_LEAGUE_CM = 25;
@@ -7192,7 +7194,7 @@ function careerPlayCupRound(cup, mine){
 function careerCupWon(cup){
   var c = careerCountry(), me = careerRef(career.country, career.club), base = careerScale(c, 0);
   if(cup.winner===me || cup.runnerUp===me){
-    var money = Math.round(base*cup.prize*(cup.winner===me ? 1 : 0.5)/10000)*10000;
+    var money = Math.round(base*cup.prize*CAREER_TROPHY_CUT*(cup.winner===me ? 1 : 0.5)/10000)*10000;
     career.money += money; career.seasonMoney = (career.seasonMoney || 0)+money;
     (career.cupNews = career.cupNews || []).push({name:cup.name, won:cup.winner===me, money:money});
   }
@@ -7298,8 +7300,7 @@ function careerCupNextCardHTML(ev){
     '<div class="car-vs"><span>'+careerCrestId(career.club, 40)+'<b>'+esc(you.name)+'</b><small class="num">'+you.ovr+' OVR</small></span><em>vs</em>'+
     '<span>'+careerRefCrest(ev.opp, 40)+'<b>'+careerRefLabel(ev.opp)+'</b><small class="num">'+(opp ? opp.ovr+' OVR' : 'loading…')+'</small></span></div>'+
     '<div class="ucl-actions">'+careerSimBtn('btn btn-primary', '▶ Play match', 'career-play', !ready)+careerSimBtn('btn', '⏩ Quick sim')+'</div>'+
-    '<p class="section-note" style="margin-top:8px;">Knockout: one match, and a draw goes to penalties. No money per match: win the cup for '+fmtMoney(Math.round(careerScale(careerCountry(), 0)*ev.cup.prize/10000)*10000)+
-      (careerWon(careerCupWonKey(ev.cup)) ? '' : ' and '+fmtCM(ev.cup.cm)+' CM Coins')+'.</p></div>';
+    '<p class="section-note" style="margin-top:8px;">Knockout: one match, and a draw goes to penalties.</p></div>';
 }
 function careerCupWonKey(cup){ return "cup|"+(cup.kind==="dom" ? careerCountry().name+"|" : "")+cup.key; }
 function careerMyCupsHTML(){
@@ -7331,7 +7332,7 @@ function careerTrophyGridHTML(){
     var first = careerWon(t.key);
     return '<div class="car-trophy'+(t.won ? ' won' : '')+'"><div class="ct-cup">🏆</div><b>'+esc(t.name)+'</b><span class="section-note">'+esc(t.sub)+'</span>'+
       (t.won ? '<span class="ct-won">Won ×'+t.won+'</span>' : '')+
-      (first ? '<span class="section-note">CM Coins earned</span>' : '<span class="cm-balance">+'+fmtCM(t.cm)+'</span>')+'</div>';
+      (first ? '<span class="section-note">CM Coins earned</span>' : '<span class="section-note">Not won yet</span>')+'</div>';
   }).join("")+'</div>';
 }
 /* The Cups tab: every cup this season, round by round. */
@@ -7360,7 +7361,7 @@ function careerCupsHTML(){
   }
   var head = sel.winner ? '<p class="section-note">🏆 Winners: <b>'+careerRefLabel(sel.winner)+'</b></p>' : '';
   return '<div class="card mcard"><h3>Cups · '+careerSeasonLabel(career.season)+'</h3><div class="car-tabs">'+chips+'</div></div>'+
-    '<div class="card mcard"><h3>🏆 '+esc(sel.name)+'</h3><p class="section-note">'+sel.size+' clubs'+(careerCupEntered(sel) ? ' · you\'re in it' : '')+(careerWon(careerCupWonKey(sel)) ? '' : ' · first win: '+fmtCM(sel.cm)+' CM Coins')+'</p>'+head+rounds.join("")+'</div>';
+    '<div class="card mcard"><h3>🏆 '+esc(sel.name)+'</h3><p class="section-note">'+sel.size+' clubs'+(careerCupEntered(sel) ? ' · you\'re in it' : '')+(careerWon(careerCupWonKey(sel)) ? '' : ' · win it for the first time to earn CM Coins')+'</p>'+head+rounds.join("")+'</div>';
 }
 
 /* ---------- career actions ---------- */
@@ -8233,8 +8234,8 @@ function careerSetupHTML(){
   var head = '<div class="draft-head"><div class="draft-id"><h2>Career</h2><span class="formation-tag">Start a new career</span></div>'+
     '<div class="head-actions"><button class="btn btn-ghost" data-action="career-era-back">'+(careerIsOld() ? '← '+careerEraInfo().label+' career' : '← This season')+'</button>'+(nSlots ? '<button class="btn btn-ghost" data-action="career-menu">← Your careers</button>' : '')+'</div></div>';
   var intro = '<div class="card mcard"><h3>How it works</h3><p class="section-note">'+(careerEraNow()===1990 ? '<b>1990 career:</b> every club as it was in the 1989-90 season (or 1989 where the season runs through the calendar year), with the real players of the time. Pick any club in 46 countries, about 1,300 clubs, from West Germany and the Soviet Union to Yugoslavia. Only 2 substitutes a match, like in 1990. ' : careerEraInfo().sy ? '<b>'+careerEraInfo().year+' career (Career Pass):</b> every club as it was in the '+careerEraInfo().year+' season (or '+(careerEraInfo().sy+1)+' where the season runs through the calendar year), with the real players of the time. Pick any club in '+(window[careerEraInfo().w] ? window[careerEraInfo().w].c.length : 'about 50')+' countries. '+careerEraInfo().subs+' substitutes a match. ' : careerEraNow()===2000 ? '<b>2000 career (Career Pass):</b> every club as it was in the 1999-2000 season (or 1999 where the season runs through the calendar year), with the real players of the time. Pick any club in 51 countries, from FR Yugoslavia to Japan. 3 substitutes a match. ' : careerIsOld() ? '<b>2006 career:</b> every club and squad as it was in the 2006-07 season (or 2006 where the season runs through the calendar year). Pick any club in 50 countries, about 2,100 clubs. ' : 'Pick any club in 50 countries, from the top division right down to the lowest one, about 5,000 real clubs. ')+
-    '<b>Money</b> buys players: you start with your club\'s budget, earn more from end-of-season prize money (the higher you finish, the more you get) and cup prizes, and get most of a player\'s value back when you sell. '+
-    '<b>CM Coins</b> come from trophies, and only the first time you win each one: 25 for any league title, 35 for the Champions League. Play your country\'s cups too (like the FA Cup, Carabao Cup and Community Shield), and finish high enough to play in your continent\'s cups. Swap them for money in the CM Bank. '+
+    '<b>Money</b> buys players: you start with your club\'s budget, earn more from end-of-season prize money (the higher you finish, the more you get), and get most of a player\'s value back when you sell. '+
+    '<b>CM Coins</b> come from trophies, and only the first time you win each one. Play your country\'s cups too (like the FA Cup, Carabao Cup and Community Shield), and finish high enough to play in your continent\'s cups. Swap them for money in the CM Bank. '+
     'The top clubs of every division go up each season and the bottom ones go down.</p>'+
     (hasOld ? '<p class="section-note">Your old career (from the first version of Career mode) can\'t move over to the new one, so this is a fresh start.</p>' : '')+
     '<input class="text-field" id="car-club-search" type="text" placeholder="Search for any club" value="'+esc(state.careerClubQuery || "")+'" style="margin-top:10px;">'+
@@ -8266,7 +8267,7 @@ function careerSetupHTML(){
   return head+'<div class="card mcard"><div class="car-pick-head">'+back+'<h3>'+c.flag+' '+esc(c.name)+'</h3></div>'+
     '<div class="car-tabs">'+divs+'</div>'+groups+
     '<p class="section-note" style="margin:8px 0;">Division '+(t+1)+' of '+c.tiers.length+' · '+tier.groups.reduce(function(s, x){ return s+x.length; }, 0)+' clubs'+
-      ' · win it for the first time: '+fmtCM(careerTrophyCM(c, t))+' CM Coins · typical budget '+fmtMoney(S*0.5)+'</p>'+
+      ' · typical budget '+fmtMoney(S*0.5)+'</p>'+
     '<ul class="car-list">'+rows+'</ul></div>';
 }
 /* Club level and starting budget before the career starts, for the setup list. */
@@ -8318,10 +8319,10 @@ function careerOverviewHTML(){
       (function(){ var e = career.squad.filter(function(p){ return !p.loan && p.con!=null && p.con<=career.season; });
         return e.length ? '<div class="car-hint" style="position:static;margin:10px 0;">📝 Contracts ending: <b>'+e.map(function(p){ return esc(p.n); }).join(', ')+'</b>. Renew them now or they leave for free. <button class="btn" data-action="career-contracts">Contracts</button></div>' : ''; })()+
       (so.wageOver ? '<div class="ucl-reward" style="color:#b42318;">💸 Wages over budget −'+moneyHTML(so.wageOver)+'</div>' : '')+
-      (so.board ? '<div class="ucl-reward">🏛️ Board bonus '+moneyHTML(so.board)+' <span class="section-note">'+(so.pos===1 ? 'for winning the league' : 'for finishing '+ordinal(so.pos))+(so.exp && so.pos<so.exp ? ' when they expected '+ordinal(so.exp) : '')+'</span></div>' : (so.exp ? '<div class="section-note">'+(so.exp===1 ? 'The board expected you to win the league. Win it next season for a board bonus.' : 'The board expected you to finish '+ordinal(so.exp)+'. Finish higher next season for a board bonus.')+'</div>' : ''))+
+      (so.board ? '<div class="ucl-reward">🏛️ Board bonus'+(so.pos===1 ? '' : ' '+moneyHTML(so.board))+' <span class="section-note">'+(so.pos===1 ? 'for winning the league' : 'for finishing '+ordinal(so.pos))+(so.exp && so.pos<so.exp ? ' when they expected '+ordinal(so.exp) : '')+'</span></div>' : (so.exp ? '<div class="section-note">'+(so.exp===1 ? 'The board expected you to win the league. Win it next season for a board bonus.' : 'The board expected you to finish '+ordinal(so.exp)+'. Finish higher next season for a board bonus.')+'</div>' : ''))+
       (career.growth && career.growth.season===career.season && career.growth.list.length ? '<div class="section-note" style="margin-top:6px;">📈 Player growth: '+career.growth.list.slice(0, 3).map(function(x){ return esc(x.n)+' '+x.from+'→'+x.to; }).join(', ')+(career.growth.list.length>3 ? ' and more' : '')+'. <a href="#" data-action="career-tab" data-tab="potential">See all</a></div>' : '')+
-      (so.cups || []).map(function(x){ return '<div class="ucl-reward">'+(x.won ? '🏆 '+esc(x.name)+' winners! +'+moneyHTML(x.money)+(x.cm ? ' · +'+fmtCM(x.cm)+' CM Coins' : '') : esc(x.name)+' runners-up · +'+moneyHTML(x.money))+'</div>'; }).join("")+
-      (so.trophy ? '<div class="ucl-reward">'+(so.trophy.cm ? '+'+fmtCM(so.trophy.cm)+' CM Coins for your first '+esc(so.trophy.name)+' title!' : 'You\'ve won the '+esc(so.trophy.name)+' before, so no CM Coins this time. Win a new trophy for more.')+'</div>' : '')+
+      (so.cups || []).map(function(x){ return '<div class="ucl-reward">'+(x.won ? '🏆 '+esc(x.name)+' winners!' : esc(x.name)+' runners-up')+'</div>'; }).join("")+
+      (so.trophy ? '<div class="ucl-reward">'+(so.trophy.cm ? 'You earned CM Coins for your first '+esc(so.trophy.name)+' title!' : 'You\'ve won the '+esc(so.trophy.name)+' before, so no CM Coins this time. Win a new trophy for more.')+'</div>' : '')+
     '</div>'+
     (so.warn ? '<div class="car-hint" style="position:static;margin:10px 0;">⚠️ <b>The board is not happy.</b> They expected you to finish '+ordinal(so.exp)+'. Do much better next season or you\'ll be sacked.</div>' : '')+
     (so.sacked ? careerSackedHTML() : '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-next">Start season '+careerSeasonLabel(career.season+1)+'</button><button class="btn" data-action="career-tab" data-tab="leagues">See every division</button><button class="btn" data-action="career-tab" data-tab="transfers">Transfers</button></div>');
@@ -8331,7 +8332,7 @@ function careerOverviewHTML(){
     main = careerCupNextCardHTML(careerNextEvent());
   } else {
     var fx = careerUserFixture(career.round), you = careerTeam(career.club), S = careerScale(c, career.tier);
-    var pay = '<p class="section-note" style="margin-top:8px;">No money per match: you\'re paid prize money at the end of the season, from '+fmtMoney(Math.round(S*0.4/1000)*1000)+' for last place to '+fmtMoney(Math.round(S*1.0/1000)*1000)+' for the title.</p>';
+    var pay = '<p class="section-note" style="margin-top:8px;">No money per match: you\'re paid prize money at the end of the season. The higher you finish, the more you get.</p>';
     if(fx && fx.opp>=0){
       var oid = career.teams[fx.opp], opp = careerTeam(oid);
       main = '<div class="card mcard car-next"><h3>Matchday '+(career.round+1)+' · '+(fx.home ? 'home' : 'away')+'</h3>'+
@@ -8922,7 +8923,7 @@ function careerBankHTML(){
   }).join("")+'</div>';
   return '<div class="card mcard"><h3>CM Bank: exchange CM Coins for club money</h3>'+
     '<p class="section-note">You have '+fmtCM(careerCM())+' CM Coins (shared by all your careers) and '+moneyHTML(career.money)+'. Pick a pack: the bigger ones give you more money per coin.</p>'+packs+'<div class="ucl-actions"><button class="btn btn-primary" data-action="go-store">🛒 Get more CM Coins</button></div></div>'+
-    '<div class="card mcard"><h3>Trophies</h3><p class="section-note">Every league title is worth '+fmtCM(CAREER_LEAGUE_CM)+', the Champions League '+fmtCM(CAREER_CUP_CM.ucl)+'. You only earn CM Coins the first time you win each trophy, in any of your careers.</p>'+careerTrophyGridHTML()+'</div>';
+    '<div class="card mcard"><h3>Trophies</h3><p class="section-note">You only earn CM Coins the first time you win each trophy, in any of your careers.</p>'+careerTrophyGridHTML()+'</div>';
 }
 /* Every division of your country: who's in it, and last season's champions. */
 function careerLeaguesHTML(){
@@ -8972,7 +8973,7 @@ function careerFixturesHTML(){
 }
 function careerHistoryHTML(){
   var trophies = career.trophies.length
-    ? '<div class="car-trophies">'+career.trophies.map(function(t){ return '<span class="rbadge" style="background:#c9a227;color:#1a1a1a">🏆 '+esc(t.name)+' '+careerSeasonLabel(t.season)+(t.cm ? ' · +'+t.cm+' CM' : '')+'</span>'; }).join("")+'</div>'
+    ? '<div class="car-trophies">'+career.trophies.map(function(t){ return '<span class="rbadge" style="background:#c9a227;color:#1a1a1a">🏆 '+esc(t.name)+' '+careerSeasonLabel(t.season)+'</span>'; }).join("")+'</div>'
     : '<p class="section-note">No trophies yet. Win your league or a cup to fill the cabinet.</p>';
   var seasons = career.history.length ? '<ul class="car-list">'+career.history.slice().reverse().map(function(h){
     return '<li><span class="pos-tag">'+careerSeasonLabel(h.season)+'</span><span class="grow"><b>'+ordinal(h.pos)+'</b> of '+h.n+' in the '+esc(h.div)+' · '+h.pts+' pts ('+h.W+'W '+h.D+'D '+h.L+'L)'+(h.moved==="up" ? ' ⬆️' : h.moved==="down" ? ' ⬇️' : '')+(h.cups && h.cups.length ? '<br>🏆 '+h.cups.map(esc).join(', ') : '')+'<br><span class="section-note">Champions: '+esc(h.champ)+(h.top ? ' · Golden Boot: '+esc(h.top.n)+' ('+h.top.g+')' : '')+(h.awards ? '<br>'+careerAwardsLine(h.awards) : '')+'</span></span>'+
