@@ -5405,7 +5405,11 @@ function careerNorm(s){
 function careerLoadWorld(){
   if(careerWData() || _careerWorldLoading) return;
   _careerWorldLoading = true;
+  /* the real young stars of later years: runs before the world file, and the
+     game still works if it doesn't load */
+  if(careerIsOld() && !window.FXI_FUTURE){ var fs = document.createElement("script"); fs.async = false; fs.src = "career-world-future.js?v=1"; document.head.appendChild(fs); }
   var s = document.createElement("script");
+  s.async = false;
   s.src = careerEraInfo().src;
   s.onload = function(){ _careerWorldLoading = false; if(state.screen==="career") render(); };
   s.onerror = function(){ _careerWorldLoading = false; state.careerLoadError = true; if(state.screen==="career") render(); };
@@ -6720,6 +6724,7 @@ function careerNextSeason(){
   var leaving = career.squad.filter(function(p){ return !p.loan && p.con!=null && p.con<career.season; });
   var back = careerLoansEnd(), gone = careerContractsEnd();
   careerReleaseFreeAgents(leaving);
+  careerFutJoin();
   career.academy = careerAcademyIntake();
   career.coachNews = (back.length ? 'Back from loan: '+back.join(', ')+'. ' : '')+(gone.length ? 'Contract ran out, now free agents: '+gone.join(', ')+'.' : '') || null;
   careerEnterGroup();
@@ -7814,14 +7819,102 @@ function careerWkHome(){
 }
 /* Their 2006 club as it's named in the game (Son's school team is FC Seoul's). */
 var CAREER_WK_CLUB06 = {"Rot Weiss Ahlen":"Rot-Weiß Ahlen", "Vitória":"Vitória/BA", "Envigado":"Envigado FC", "Arab Contractors":"Al Mokawloon Al Arab", "Dongbuk High School":"FC Seoul"};
+/* ---------- future stars ----------
+   Every summer the real young stars of that year join the game at their first
+   clubs (Messi in 2003, Mbappé in 2014), from career-world-future.js. The ones
+   nobody signs grow up, peak and retire at about 38. When the real ones run
+   out (from about 2020) made-up wonderkids fill the gap. */
+var CAREER_FUT_MIN = 4;
+function careerFutStart(){ return careerBaseYear()+1; }
+function careerFutRating(r, pot, born, from, to, gk){
+  for(var y=from+1; y<=to; y++){
+    var a = y-born;
+    if(a<=24) r = Math.min(pot, r+Math.max(3, Math.round((pot-r)*0.3)));
+    else if(a<=27) r = Math.min(pot, r+Math.max(1, Math.round((pot-r)*0.2)));
+    else if(!gk && a>=30) r -= a>=34 ? 3 : a>=32 ? 2 : 1;
+    else if(gk && a>=34) r -= 2;
+  }
+  return Math.max(r, 40);
+}
+function careerFutMade(year, count){
+  var w = careerWorld(), R = careerRand(careerHash("fut|"+(career.id || "")+"|"+year)), out = [];
+  for(var i=0; i<count; i++){
+    var c = w.countries[Math.floor(R()*w.countries.length)], pool = w.names[c.region];
+    var lo = 88+Math.floor(R()*8), hi = Math.min(99, lo+4+Math.floor(R()*3)), r = 56+Math.floor(R()*8);
+    out.push({k:"mw:"+year+":"+i, n:pool[0][Math.floor(R()*pool[0].length)]+" "+pool[1][Math.floor(R()*pool[1].length)], nat:c.flag,
+      pos:CAREER_GEN_POS[Math.floor(R()*CAREER_GEN_POS.length)].slice(), born:year-16-Math.floor(R()*3), club:"Youth academy",
+      potLo:lo, potHi:hi, pot:lo+Math.floor(R()*(hi-lo+1)), rating:r, arr:year, made:true});
+  }
+  return out;
+}
+var _careerFut = null, _careerFutKey = "";
+/* everyone who has joined since the career started, as good as they are now */
+function careerFutAll(){
+  if(!career || !careerWorld()) return [];
+  var start = careerFutStart(), now = careerYear();
+  if(now<=start) return [];
+  var key = careerEraNow()+"|"+(career.id || "")+"|"+now+"|"+(window.FXI_FUTURE ? 1 : 0);
+  if(_careerFutKey===key) return _careerFut;
+  var out = [], perYear = {};
+  if(careerIsOld()) (window.FXI_FUTURE || []).forEach(function(a){
+    if(a[9]<=start || a[9]>now || a[10].indexOf(start)!==-1) return;
+    perYear[a[9]] = (perYear[a[9]] || 0)+1;
+    out.push({k:"w:"+a[0], n:a[0], nat:a[1], pos:a[2].slice(), born:a[3], club:a[4], potLo:a[5], potHi:a[6], pot:a[7], rating:a[8], arr:a[9]});
+  });
+  for(var y=Math.max(start+1, careerIsOld() ? 2020 : 0); y<=now; y++) out = out.concat(careerFutMade(y, Math.max(0, CAREER_FUT_MIN-(perYear[y] || 0))));
+  out = out.filter(function(p){
+    var age = now-p.born, gk = p.pos[0]==="GK";
+    if(age>(gk ? 40 : 37) || (p.made && age>21)) return false;
+    p.rating = careerFutRating(p.rating, p.pot, p.born, p.arr, now, gk);
+    if(age>=30) p.pot = p.potLo = p.potHi = p.rating;
+    p.fut = true; p.wonder = age<=21;
+    if(p.wonder && p.rating<=(p.made ? 64 : 60)) p.fee = p.made ? (75+(p.rating-56)*5)*1000 : Math.max(5, Math.min(15, Math.round(5+(p.rating-46)*10/14)))*1000;
+    return true;
+  });
+  _careerFutKey = key; _careerFut = out;
+  return out;
+}
+/* not the ones on the free agents list right now (they'd be there twice) */
+function careerFutOpen(){
+  var f = {};
+  (career && career.freePool || []).forEach(function(p){ if(p.season===career.season) f[String(p.k).replace(/^(fa:\d+:)+/, "")] = true; });
+  (career ? career.squad.concat((career.loanedOut || []).map(function(x){ return x.p; })) : []).forEach(function(p){ f[String(p.k).replace(/^(fa:\d+:)+/, "")] = true; });
+  return careerFutAll().filter(function(p){ return !f[p.k]; });
+}
+/* A new summer: the ones who grew up at your club join your squad for free. */
+function careerFutJoin(){
+  var from = career.futY || careerFutStart(), now = careerYear(), names = [];
+  careerWkAtClub(careerClub(career.club).n, career.country).filter(function(p){ return p.fut && p.arr>from && !career.taken[p.k]; })
+    .sort(function(a, b){ return b.pot-a.pot; }).forEach(function(p){
+      if(career.squad.length>=CAREER_SQUAD_MAX) return;
+      delete p.club; delete p.fee; delete p.arr; delete p.fut; if(!p.wonder) delete p.wonder;
+      p.con = career.season+3; p.wage = careerWage({rating:Math.max(60, p.rating)});
+      career.taken[p.k] = true; career.squad.push(p); names.push(p.n);
+    });
+  career.futY = now; career.futIn = names;
+  _careerTeamCache = {}; _careerMarket = null;
+}
+function careerFutNewsHTML(){
+  if(!career || career.seasonOver || career.round!==0 || career.season<2) return '';
+  var now = careerYear(), all = careerFutOpen().filter(function(p){ return p.arr===now && !career.taken[p.k]; }).sort(function(a, b){ return b.pot-a.pot; });
+  var mine = career.futIn || [];
+  if(!all.length && !mine.length) return '';
+  return '<div class="card mcard" id="car-fut"><h3>🌟 New wonderkids this summer</h3>'+
+    (mine.length ? '<p><b>'+mine.map(esc).join(', ')+'</b> came through at your club and joined your squad for free!</p>' : '')+
+    (all.length ? '<ul class="car-list">'+all.slice(0, 5).map(function(p){
+      return '<li><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+careerProfLink(p, p.nat+' '+esc(p.n))+'</b><br><span class="section-note">'+esc(p.club)+' · age '+careerAge(p)+' · POT '+careerPotRangeText(p)+'</span></span><b class="num">'+p.rating+'</b></li>'; }).join('')+'</ul>'+
+      '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn btn-primary" data-action="career-fut-go">Sign wonderkids</button></div>'+
+      (all.length>5 ? '<p class="section-note">And '+(all.length-5)+' more in Transfers.</p>' : '') : '')+'</div>';
+}
 var _careerWkByClub = null, _careerWkEra = null;
 function careerWkAtClub(clubName, ci){
   if(!careerIsOld()) return [];
-  if(!_careerWkByClub || _careerWkEra!==careerEraNow()){
-    _careerWkByClub = {}; _careerWkEra = careerEraNow();
+  var wkKey = careerEraNow()+"|"+(career ? (career.id || "")+"|"+careerYear() : "")+"|"+(window.FXI_FUTURE ? 1 : 0);
+  if(!_careerWkByClub || _careerWkEra!==wkKey){
+    _careerWkByClub = {}; _careerWkEra = wkKey;
     var w = careerWorld(), where = {};
     w.countries.forEach(function(c){ c.clubs.forEach(function(cl){ var k = careerNorm(cl.n); (where[k] = where[k] || []).push(c); }); });
-    careerWkOldAll().forEach(function(p){
+    careerWkOldAll().concat(careerFutAll()).forEach(function(p){
       var cands = where[careerNorm(CAREER_WK_CLUB06[p.club] || p.club)] || [];
       if(!cands.length) return;
       /* two clubs with that name (Racing): the one in his own country */
@@ -7830,7 +7923,9 @@ function careerWkAtClub(clubName, ci){
       (_careerWkByClub[key] = _careerWkByClub[key] || []).push(p);
     });
   }
-  return (_careerWkByClub[ci+"|"+careerNorm(clubName)] || []).map(function(p){ var q = {}; for(var k in p) q[k] = p[k]; q.pos = p.pos.slice(); return q; });
+  var here = _careerWkByClub[ci+"|"+careerNorm(clubName)] || [], open = null;
+  if(here.some(function(p){ return p.fut; })){ open = {}; careerFutOpen().forEach(function(p){ open[p.k] = true; }); }
+  return here.filter(function(p){ return !p.fut || open[p.k]; }).map(function(p){ var q = {}; for(var k in p) q[k] = p[k]; q.pos = p.pos.slice(); return q; });
 }
 function careerWkOldAll(){
   var w06 = careerWorld().wk || [];
@@ -7844,7 +7939,7 @@ function careerWkOldAll(){
 function careerWonderkids(){
   var w06 = careerIsOld() && careerWorld().wk;
   var mine = {}; if(career) career.squad.forEach(function(p){ mine[p.k] = true; });
-  if(w06) return careerWkOldAll().filter(function(p){ return !career.taken[p.k] && !mine[p.k]; });
+  if(w06) return careerWkOldAll().concat(careerFutOpen()).filter(function(p){ return !career.taken[p.k] && !mine[p.k]; });
   if(w06) return w06.map(function(w){
     /* [name, flag, positions, born, club, potLo, potHi, pot, rating] */
     /* the youngsters (rated 60 or less) are really cheap, €5K to €15K; the ones
@@ -7860,10 +7955,11 @@ function careerWonderkids(){
     var pot = lo+Math.floor(R()*(hi-lo+1));
     var fee = (75+(rating-57)*5)*1000; /* tied to rating: 57 = €75K, 61 = €95K, 65 = €115K */
     return {k:"w:"+w[0], n:w[0], nat:w[1], pos:w[2].slice(), rating:rating, born:2026-age, club:"Youth academy", wonder:true, pot:pot, potLo:lo, potHi:hi, fee:fee};
-  }).filter(function(p){ return !career.taken[p.k]; });
+  }).concat(careerFutOpen()).filter(function(p){ return !career.taken[p.k]; });
 }
 function careerWkKeep(p, q){
   if(p.wonder){ q.wonder = true; q.pot = p.pot; q.potLo = p.potLo; q.potHi = p.potHi; if(p.fee) q.fee = p.fee; }
+  else if(p.fut){ q.pot = p.pot; }
   return q;
 }
 function careerMarket(){
@@ -8250,6 +8346,7 @@ function careerOverviewHTML(){
   }
   if(career.coachNews && !career.coachEvent) main = '<div class="car-hint">📋 '+esc(career.coachNews)+'</div>'+main;
   if(career.scoutNews && career.scoutNews.length) main = '<div class="car-hint">🔍 Scout report ready: '+career.scoutNews.map(esc).join(', ')+'. <button class="btn" data-action="career-tab" data-tab="scouting">See reports</button></div>'+main;
+  main = careerFutNewsHTML()+main;
   if(!career.seasonOver && career.academy && career.academy.length && career.round===0) main = '<div class="car-hint">🎓 Your youth academy has '+career.academy.length+' new teenagers ready. <button class="btn" data-action="career-acad-go">See them</button></div>'+main;
   if(!career.seasonOver) main = careerInjNewsHTML()+(career.bidNews ? '<div class="car-hint">📩 '+esc(career.bidNews)+'</div>' : '')+careerBidHTML()+main;
   var last = "";
@@ -9401,6 +9498,7 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-bid": careerBidAnswer(t.getAttribute("data-c")); break;
     case "career-acad": careerAcademySign(t.getAttribute("data-k")); break;
     case "career-acad-go": state.careerTab = "academy"; render(); setTimeout(function(){ var el = document.getElementById("car-academy"); if(el) el.scrollIntoView({block:"start"}); }, 50); break;
+    case "career-fut-go": state.careerMF = {q:"", pos:"any", nat:"any", age:"u21", rmin:"any", price:"any", src:"wonder"}; careerOpenTab("transfers"); break;
     case "career-acad-up": careerAcadUpgrade(); break;
     case "career-renew": careerRenew(t.getAttribute("data-key")); break;
       case "tactic-set":
