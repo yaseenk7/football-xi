@@ -6621,7 +6621,7 @@ function careerTakeJob(id){
   career.squad.concat((career.loanedOut || []).map(function(x){ return x.p; })).forEach(function(p){ delete career.taken[p.k]; });
   career.club = id; career.name = careerClub(id).n;
   career.squad = careerRosterFresh(id);
-  career.xi = null; career.subs = null; career.slotRole = null; career.slotPos = null; career.slotXY = null; career.loanedOut = [];
+  career.xi = null; career.subs = null; career.slotRole = null; career.slotPos = null; career.slotXY = null; career.loanedOut = []; career.acadLv = 1;
   career.bid = null; career.wageCap = 0; career.warned = false; career.talksOff = null;
   career.jobs = (career.jobs || []).concat([{season:career.season, from:from, to:career.name}]);
   _careerTeamCache = {}; _careerMarket = null;
@@ -6641,14 +6641,37 @@ function careerSackedHTML(){
 /* ---------- youth academy ----------
    Every summer your academy has 3 teenagers ready for the first team. Most
    become squad players; now and then one has the potential of a star.
-   Signing one costs nothing (a small wage); the rest are released. */
+   Signing one costs nothing (a small wage); the rest are released.
+   The academy has 1 to 5 stars (career.acadLv). Upgrades cost money, more in
+   bigger divisions, and count from the next summer. The academy belongs to the
+   club, so a new job starts with that club's 1-star academy. */
+var CAREER_ACAD = [null,
+  {kids:3, up:0, star:0.02, good:0.10},
+  {kids:3, up:1, star:0.04, good:0.16, cost:0.10},
+  {kids:4, up:3, star:0.07, good:0.25, cost:0.20},
+  {kids:4, up:4, star:0.11, good:0.36, cost:0.40},
+  {kids:5, up:6, star:0.16, good:0.48, cost:0.70}];
+function careerAcadLv(){ return Math.max(1, Math.min(5, (career && career.acadLv) || 1)); }
+function careerAcadCost(lv){ return careerRoundMoney(careerScale(careerCountry(), career.tier)*CAREER_ACAD[lv].cost); }
+function careerAcadUpgrade(){
+  if(!career) return;
+  var lv = careerAcadLv()+1; if(lv>5) return;
+  var cost = careerAcadCost(lv); if(career.money<cost) return;
+  askConfirm("Upgrade your youth academy to "+lv+" stars for €"+moneyCommas(cost)+"? Better teenagers come through from next summer.", function(){
+    if(career.money<cost || careerAcadLv()!==lv-1) return;
+    career.money -= cost; career.acadLv = lv;
+    iapFlash("🎓 Your youth academy now has "+lv+" stars!");
+    saveCareer(); render();
+  });
+}
 function careerAcademyIntake(){
   var c = careerCountry(), w = careerWorld(), base = careerTierBase(c, career.tier), out = [];
   var R = careerRand(careerHash("acad|"+(career.id || "")+"|"+career.season+"|"+career.club));
   var pool = w.names[c.region], posList = CAREER_GEN_POS;
-  for(var i=0; i<3; i++){
-    var age = 16+Math.floor(R()*2), r = Math.round(base-14+R()*8), u = R();
-    var pot = u<0.02 ? 90+Math.floor(R()*6) : u<0.1 ? 84+Math.floor(R()*6) : Math.round(Math.min(r+3+R()*10, base+3));
+  var A = CAREER_ACAD[careerAcadLv()];
+  for(var i=0; i<A.kids; i++){
+    var age = 16+Math.floor(R()*2), r = Math.round(base-14+A.up+R()*8), u = R();
+    var pot = u<A.star ? 90+Math.floor(R()*6) : u<A.good ? 84+Math.floor(R()*6) : Math.round(Math.min(r+3+R()*10, base+3+A.up, 83));
     var n = pool[0][Math.floor(R()*pool[0].length)]+" "+pool[1][Math.floor(R()*pool[1].length)];
     out.push({k:"y:"+career.season+":"+i+":"+(career.id || ""), n:n, nat:c.flag, pos:posList[Math.floor(R()*posList.length)].slice(), rating:Math.max(35, Math.min(80, r)),
       born:careerYear()-age, pot:Math.min(CAREER_POT_MAX, Math.max(r+4, pot)), academy:true});
@@ -6656,10 +6679,26 @@ function careerAcademyIntake(){
   return out;
 }
 function careerAcademyHTML(){
-  var a = career.academy; if(!a || !a.length) return '';
-  return '<div class="card mcard" id="car-academy"><h3>🎓 Youth academy</h3><p class="section-note">This summer\'s best teenagers from your academy. Sign the ones you want (free, '+fmtWeek(careerWage({rating:60}))+' a week); the rest are released after your first match.</p>'+
+  var a = career.academy || [], lv = careerAcadLv(), A = CAREER_ACAD[lv], full = career.squad.length>=CAREER_SQUAD_MAX;
+  function pc(x){ return Math.round(x*100)+'%'; }
+  function row(label, now, next){ return '<li><span class="grow">'+label+'</span><b class="num">'+now+(next && next!==now ? ' <span class="car-up">→ '+next+'</span>' : '')+'</b></li>'; }
+  var N = CAREER_ACAD[lv+1], cost = N ? careerAcadCost(lv+1) : 0, ok = N && career.money>=cost;
+  var up = '<div class="card mcard" id="car-acadup"><h3>🎓 Your academy '+careerStarRow(lv)+'</h3>'+
+    '<p class="section-note">'+(N ? 'Upgrade it and better teenagers come through every summer. <span class="car-up">Green</span> is what you get with '+(lv+1)+' stars.' : 'Your academy is as good as it gets!')+'</p>'+
+    '<ul class="car-list">'+row('New teenagers every summer', A.kids, N && N.kids)+
+      (lv>1 || N ? row('Extra rating when they arrive', '+'+A.up, N && '+'+N.up) : '')+
+      row('Chance each one can reach 84 or more', pc(A.good), N && pc(N.good))+
+      row('Chance each one is a future superstar (90+)', pc(A.star), N && pc(N.star))+'</ul>'+
+    (N ? '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn btn-primary" data-action="career-acad-up"'+(ok ? '' : ' disabled')+'>Upgrade to '+(lv+1)+' stars · €'+moneyCommas(cost)+'</button></div>'+
+      '<p class="section-note">You have €'+moneyCommas(career.money)+'.'+(ok ? '' : ' You need €'+moneyCommas(cost-career.money)+' more.')+' The upgrade counts from next summer.</p>' : '')+'</div>';
+  var kids = '<div class="card mcard" id="car-academy"><h3>This summer\'s teenagers</h3>'+
+    (a.length ? '<p class="section-note">Sign the ones you want (free, '+fmtWeek(careerWage({rating:60}))+' a week); the rest are released after your first match.'+(full ? ' <span class="car-con-end">Your squad is full: sell or loan someone out first.</span>' : '')+'</p>'+
     a.map(function(p){ return '<div class="car-job"><div><b>'+p.nat+' '+esc(p.n)+'</b> <span class="pos-tag">'+p.pos[0]+'</span><br><span class="section-note">age '+careerAge(p)+' · rated '+p.rating+' · '+careerPotTag(p)+'</span></div>'+
-      '<div class="car-acts"><button class="btn btn-primary" data-action="career-acad" data-k="'+esc(p.k)+'"'+(career.squad.length>=CAREER_SQUAD_MAX ? ' disabled' : '')+'>Sign</button></div></div>'; }).join('')+'</div>';
+      '<div class="car-acts"><button class="btn btn-primary" data-action="career-acad" data-k="'+esc(p.k)+'"'+(full ? ' disabled' : '')+'>Sign</button></div></div>'; }).join('')
+      : '<p class="section-note">No one is waiting. The next group arrives when you start season '+careerSeasonLabel(career.season+1)+'.</p>')+'</div>';
+  var grads = career.squad.filter(function(p){ return p.academy; }).sort(function(x, y){ return y.rating-x.rating; });
+  return up+kids+(grads.length ? '<div class="card mcard"><h3>Academy players in your squad</h3><ul class="car-list">'+grads.map(function(p){
+    return '<li><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+careerProfLink(p, p.nat+' '+esc(p.n))+'</b><br><span class="section-note">age '+careerAge(p)+' · '+careerPotTag(p)+'</span></span><b class="num">'+p.rating+'</b></li>'; }).join('')+'</ul></div>' : '');
 }
 function careerAcademySign(k){
   var a = career.academy || [], p = a.filter(function(x){ return x.k===k; })[0];
@@ -8034,10 +8073,10 @@ function renderCareer(root){
   careerForfeitIfLeft();
   if(career.seasonOver && !career.seasonOver.sacked && career.conAsk!==career.season && careerConPopOpen(false)) saveCareer();
   var c = careerCountry(), club = careerClub(career.club), tab = state.careerTab || "overview";
-  var tabs = [["overview","🏠 Overview"],["squad","👕 Squad & sell"],["transfers","🔁 Transfers"],["wages","💸 Wages"],["table","📊 Table"],["fixtures","📅 Fixtures"],["cups","🏆 Cups"],["potential","📈 Potential"],["coaches","🧑‍🏫 Coaches"],["scouting","🔍 Scouting"],["bank","🏦 CM Bank"],["leagues","🌍 Leagues"],["history","📜 History"]].map(function(t){
+  var tabs = [["overview","🏠 Overview"],["squad","👕 Squad & sell"],["transfers","🔁 Transfers"],["wages","💸 Wages"],["table","📊 Table"],["fixtures","📅 Fixtures"],["cups","🏆 Cups"],["potential","📈 Potential"],["academy","🎓 Academy"],["coaches","🧑‍🏫 Coaches"],["scouting","🔍 Scouting"],["bank","🏦 CM Bank"],["leagues","🌍 Leagues"],["history","📜 History"]].map(function(t){
     return '<button class="formation-chip'+(t[0]===tab ? ' active' : '')+'" data-action="career-tab" data-tab="'+t[0]+'">'+t[1]+'</button>';
   }).join("");
-  var body = tab==="wages" ? careerWagesHTML() : tab==="table" ? careerTableHTML() : tab==="squad" ? careerSquadHTML() : tab==="potential" ? careerPotentialHTML() : tab==="coaches" ? careerCoachesHTML() : tab==="scouting" ? careerScoutingHTML() : tab==="transfers" ? careerTransfersHTML()
+  var body = tab==="wages" ? careerWagesHTML() : tab==="table" ? careerTableHTML() : tab==="squad" ? careerSquadHTML() : tab==="potential" ? careerPotentialHTML() : tab==="academy" ? careerAcademyHTML() : tab==="coaches" ? careerCoachesHTML() : tab==="scouting" ? careerScoutingHTML() : tab==="transfers" ? careerTransfersHTML()
     : tab==="bank" ? careerBankHTML() : tab==="leagues" ? careerLeaguesHTML()
     : tab==="fixtures" ? careerFixturesHTML() : tab==="history" ? careerHistoryHTML() : tab==="cups" ? careerCupsHTML() : careerOverviewHTML();
   app.innerHTML = topbarHTML()+
@@ -8620,7 +8659,6 @@ function careerSquadHTML(){
       (lent ? '<h3 style="margin-top:14px;">Loaned out</h3><ul class="car-list">'+lent+'</ul>' : '')+
       '<p class="section-note">Loan out a sub or reserve and he plays every week at another club, so he grows like a starter, and comes back when the loan ends. Loans last 1 or 2 seasons. Players you loaned in go back to their club when the loan ends and can\'t be sold.</p>'+
       '</div>'+
-    careerAcademyHTML()+
     careerContractsCardHTML()+
     rolesHTML("career", careerSlots(), you.players.map(function(p){ return p.n; }), career.slotRole || [], career.tactic)+
     careerSellCardHTML(canSell, inXI, onSub);
@@ -9362,7 +9400,8 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-prof-close": state.careerProf = null; render(); break;
     case "career-bid": careerBidAnswer(t.getAttribute("data-c")); break;
     case "career-acad": careerAcademySign(t.getAttribute("data-k")); break;
-    case "career-acad-go": state.careerTab = "squad"; render(); setTimeout(function(){ var el = document.getElementById("car-academy"); if(el) el.scrollIntoView({block:"start"}); }, 50); break;
+    case "career-acad-go": state.careerTab = "academy"; render(); setTimeout(function(){ var el = document.getElementById("car-academy"); if(el) el.scrollIntoView({block:"start"}); }, 50); break;
+    case "career-acad-up": careerAcadUpgrade(); break;
     case "career-renew": careerRenew(t.getAttribute("data-key")); break;
       case "tactic-set":
       var tctx = t.getAttribute("data-ctx"), tk2 = t.getAttribute("data-t");
