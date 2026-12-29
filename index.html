@@ -6455,7 +6455,7 @@ function careerEndSeason(){
   var pr = careerPromote(career.pyr, tables);
   var move = pr.moves[career.club];
   var S = careerScale(c, career.tier);
-  var prize = Math.round(S*(0.4+0.6*(n-pos)/Math.max(1, n-1))/1000)*1000;
+  var prize = Math.round(S*(0.4+0.35*(n-pos)/Math.max(1, n-1))/1000)*1000;
   var promoBonus = move && move.to<career.tier ? Math.round(careerScale(c, move.to)*0.25/1000)*1000 : 0;
   /* board bonus: the board expected you to finish where your squad ranks in the league;
      every place better than that, and the title, means more money for next season */
@@ -6463,6 +6463,9 @@ function careerEndSeason(){
   if(expPos && pos<expPos) board += S*0.06*(expPos-pos);
   if(pos===1) board += S*0.05;
   board = Math.round(board/1000)*1000;
+  /* the most a season can pay: league, board, promotion and every cup together */
+  var room = Math.max(0, CAREER_SEASON_MAX-careerCupEarned());
+  board = Math.min(board, room); promoBonus = Math.min(promoBonus, room-board); prize = Math.min(prize, room-board-promoBonus);
   careerContractsSweep();
   var wageOver = Math.max(0, Math.round((careerWageBill()-career.wageCap)/1000)*1000);
   career.money = Math.max(0, career.money+prize+promoBonus+board-wageOver);
@@ -6976,6 +6979,8 @@ var CAREER_CUP_CM = {ucl:35, uel:25, uecl:20, lib:35, sud:25, ccc:30, lgc:20, ac
 /* Cup prize money for the winner, as a share of a top-division season's typical spending money; the runner-up gets half. */
 /* Trophies pay only a small bonus: a fifth of the shares below. The game never says how much each one pays. */
 var CAREER_TROPHY_CUT = 0.2;
+var CAREER_SEASON_MAX = 150e6;
+function careerCupEarned(){ return (career.cupNews || []).reduce(function(t, x){ return t+(x.money || 0); }, 0); }
 var CAREER_CUP_PRIZE = {ucl:1.5, uel:0.6, uecl:0.35, lib:0.8, sud:0.4, ccc:0.5, lgc:0.3, acle:0.8, acl2:0.4, acgl:0.25, cafcl:0.6, cafcc:0.3,
   usc:0.1, recopa:0.1, cafsc:0.1, chlg:0.1, intc:0.5, cwc:2, dom:0.15, lcup:0.08, sup:0.04};
 var CAREER_LEAGUE_CM = 25;
@@ -7195,6 +7200,7 @@ function careerCupWon(cup){
   var c = careerCountry(), me = careerRef(career.country, career.club), base = careerScale(c, 0);
   if(cup.winner===me || cup.runnerUp===me){
     var money = Math.round(base*cup.prize*CAREER_TROPHY_CUT*(cup.winner===me ? 1 : 0.5)/10000)*10000;
+    money = Math.min(money, Math.max(0, CAREER_SEASON_MAX-careerCupEarned()));
     career.money += money; career.seasonMoney = (career.seasonMoney || 0)+money;
     (career.cupNews = career.cupNews || []).push({name:cup.name, won:cup.winner===me, money:money});
   }
