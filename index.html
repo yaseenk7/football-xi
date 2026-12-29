@@ -7902,7 +7902,7 @@ function careerFutNewsHTML(){
   return '<div class="card mcard" id="car-fut"><h3>🌟 New wonderkids</h3>'+
     (mine.length ? '<p><b>'+mine.map(esc).join(', ')+'</b> joined your squad for free!</p>' : '')+
     (all.length ? '<ul class="car-list">'+all.slice(0, 5).map(function(p){
-      return '<li><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+careerProfLink(p, p.nat+' '+esc(p.n))+'</b></span><b class="num">'+p.rating+'</b></li>'; }).join('')+'</ul>'+
+      return '<li><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+careerProfLink(p, p.nat+' '+esc(p.n))+'</b></span><span class="car-pot" title="Potential: the best overall he can reach">POT '+careerPotRangeText(p)+'</span><b class="num">'+p.rating+'</b></li>'; }).join('')+'</ul>'+
       '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn" data-action="career-fut-go">See all</button></div>' : '')+'</div>';
 }
 var _careerWkByClub = null, _careerWkEra = null;
