@@ -469,7 +469,7 @@
 
   /* ---------- Confirm modal (replaces native window.confirm, which the
      artifact sandbox blocks) ---------- */
-  .confirm-backdrop{position:fixed;inset:0;background:rgba(10,14,10,.5);z-index:95;display:flex;align-items:center;justify-content:center;padding:18px;}
+  .confirm-backdrop{position:fixed;inset:0;background:rgba(10,14,10,.5);z-index:950;display:flex;align-items:center;justify-content:center;padding:18px;}
   .confirm-box{width:340px;max-width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;}
   .confirm-box p{font-size:14px;color:var(--ink);line-height:1.5;margin-bottom:18px;}
   .confirm-actions{display:flex;gap:10px;justify-content:flex-end;}
@@ -616,7 +616,7 @@
   .car-free{color:#2f8f4e;}
   .car-event{border:2px solid var(--gold, #c9a227);}
   .car-event p{margin:4px 0 8px;}
-  .neg-wrap{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px;}
+  .neg-wrap{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:910;padding:16px;}
   .neg-card{width:min(460px,100%);max-height:90vh;overflow:auto;margin:0;}
   .neg-log{display:flex;flex-direction:column;gap:6px;margin:10px 0;}
   .neg-msg{padding:8px 11px;border-radius:12px;font-size:13.5px;max-width:85%;}
@@ -779,7 +779,7 @@
   .iap-coins{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:10px;}
   .iap-coin{border:1px solid var(--line,#ddd);border-radius:12px;padding:12px;text-align:center;display:flex;flex-direction:column;gap:6px;}
   .iap-coin .iap-cn{font-size:22px;font-weight:800;}
-  .iap-flash{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:95;background:#1d7a3a;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:90vw;text-align:center;}
+  .iap-flash{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:960;background:#1d7a3a;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:90vw;text-align:center;}
   .iap-soon{display:flex;flex-direction:column;align-items:center;line-height:1.2;}
   .iap-soon small{font-size:11px;font-weight:600;opacity:.75;}
   .conpop li{flex-wrap:wrap;} .conpop .grow{flex:1 1 0;min-width:0;} .conpop .car-acts{flex:0 0 100%;} .conpop .car-acts .btn{width:100%;}
@@ -7703,7 +7703,7 @@ function careerNegSign(price){
   if(!np.loan){ np.con = career.season+((careerAge(np) || 25)<=23 ? 4 : (careerAge(np) || 25)>=31 ? 1 : 3); np.wage = careerRoundMoney(careerWage(np)*1.1); }
   career.squad.push(np);
   _careerMarket = null;
-  N.done = "signed"; N.paid = price;
+  N.done = "signed"; N.paid = price; state.careerProf = null;
   N.log.push({w:"them", t:N.loan ? "Deal! "+p.n+" joins you on loan for "+(N.years===2 ? "two seasons" : "one season")+" ("+fmtMoney(price)+"). He goes back to "+p.club+" after "+careerSeasonLabel(career.season+N.years-1)+"." : "Deal! "+p.n+" joins you for €"+moneyCommas(price)+"."});
   saveCareer(); render();
 }
@@ -7899,12 +7899,11 @@ function careerFutNewsHTML(){
   var now = careerYear(), all = careerFutOpen().filter(function(p){ return p.arr===now && !career.taken[p.k]; }).sort(function(a, b){ return b.pot-a.pot; });
   var mine = career.futIn || [];
   if(!all.length && !mine.length) return '';
-  return '<div class="card mcard" id="car-fut"><h3>🌟 New wonderkids this summer</h3>'+
-    (mine.length ? '<p><b>'+mine.map(esc).join(', ')+'</b> came through at your club and joined your squad for free!</p>' : '')+
+  return '<div class="card mcard" id="car-fut"><h3>🌟 New wonderkids</h3>'+
+    (mine.length ? '<p><b>'+mine.map(esc).join(', ')+'</b> joined your squad for free!</p>' : '')+
     (all.length ? '<ul class="car-list">'+all.slice(0, 5).map(function(p){
-      return '<li><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+careerProfLink(p, p.nat+' '+esc(p.n))+'</b><br><span class="section-note">'+esc(p.club)+' · age '+careerAge(p)+' · POT '+careerPotRangeText(p)+'</span></span><b class="num">'+p.rating+'</b></li>'; }).join('')+'</ul>'+
-      '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn btn-primary" data-action="career-fut-go">Sign wonderkids</button></div>'+
-      (all.length>5 ? '<p class="section-note">And '+(all.length-5)+' more in Transfers.</p>' : '') : '')+'</div>';
+      return '<li><span class="pos-tag">'+p.pos[0]+'</span><span class="grow"><b>'+careerProfLink(p, p.nat+' '+esc(p.n))+'</b></span><b class="num">'+p.rating+'</b></li>'; }).join('')+'</ul>'+
+      '<div class="ucl-actions" style="justify-content:flex-start;"><button class="btn" data-action="career-fut-go">See all</button></div>' : '')+'</div>';
 }
 var _careerWkByClub = null, _careerWkEra = null;
 function careerWkAtClub(clubName, ci){
