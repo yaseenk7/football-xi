@@ -6499,6 +6499,7 @@ function careerEndSeason(){
   if(bad){ if(career.warned || gap>=Math.round(n/2.2)) sacked = true; else warn = true; }
   career.warned = warn;
   career.seasonOver = {pos:pos, prize:prize, promo:promoBonus, board:board, exp:expPos, wageOver:wageOver, warn:warn, sacked:sacked, money:career.seasonMoney, trophy:trophy, moved:h.moved, cups:(career.cupNews || []).slice(), growth:grown.length};
+  try{ careerMakeOffers(); }catch(e){ career.offers = null; }
 }
 /* Clubs that changed division drift towards the level of their new one. */
 function careerDrift(oldPyr, newPyr){
@@ -6624,10 +6625,76 @@ function careerJobOffers(){
   });
   return out;
 }
-function careerTakeJob(id){
-  if(!career || !career.seasonOver || !career.seasonOver.sacked) return;
+/* Every third season other clubs ring you, at home and abroad. How big they
+   are depends on how strong your club is and how your last three seasons went
+   (titles, cups, beating or missing what the board expected). */
+var CAREER_OFFER_EVERY = 3;
+function careerMakeOffers(){
+  career.offers = null;
+  if(career.season%CAREER_OFFER_EVERY!==0 || !career.seasonOver || career.seasonOver.sacked) return;
+  var form = 0;
+  career.history.slice(-CAREER_OFFER_EVERY).forEach(function(h){
+    if(h.pos===1) form += 1.5; else if(h.exp) form += Math.max(-1.5, Math.min(1.5, (h.exp-h.pos)*0.3));
+    form += Math.min(1, ((h.cups && h.cups.length) || 0)*0.4)+(h.moved==="up" ? 1 : h.moved==="down" ? -1.5 : 0);
+  });
+  var want = careerOvr(career.club)+Math.max(-5, Math.min(5, form));
+  var pyr = career.nextPyr || career.pyr, pool = [];
+  var R = careerRand(careerHash("offer|"+(career.id || "")+"|"+career.season));
+  careerWorld().countries.forEach(function(c){
+    var tiers = c.i===career.country ? pyr : [((career.abroad || {})[c.i] || {}).pyr ? career.abroad[c.i].pyr[0] : c.tiers[0].groups];
+    tiers.slice(0, career.tier+2).forEach(function(groups, t){ groups.forEach(function(g){ g.forEach(function(id){
+      if(c.i===career.country && id===career.club) return;
+      pool.push({ci:c.i, id:id, t:t, r:careerRefOvr(careerRef(c.i, id)), w:R()*3-c.money*3});
+    }); }); });
+  });
+  var out = [];
+  [3, 1, -1].forEach(function(d){
+    var best = null;
+    pool.forEach(function(x){
+      if(x.r>want+4 || out.some(function(o){ return o.ci===x.ci && (o.id===x.id || x.ci!==career.country); })) return;
+      var sc = Math.abs(x.r-(want+d))+x.w;
+      if(!best || sc<best.sc) best = {ci:x.ci, id:x.id, t:x.t, sc:sc};
+    });
+    if(best) out.push({ci:best.ci, id:best.id, t:best.t});
+  });
+  if(out.length) career.offers = {season:career.season, list:out};
+}
+function careerOffersHTML(){
+  var o = career.offers; if(!o || o.season!==career.season || !career.seasonOver || career.seasonOver.sacked) return '';
+  var w = careerWorld();
+  return '<div class="card mcard car-event" id="car-offers"><h3>📞 Other clubs want you!</h3><p>They\'ve seen what you did at '+esc(careerClub(career.club).n)+' and want you as their manager from '+careerSeasonLabel(career.season+1)+'.</p>'+
+    o.list.map(function(x, i){
+      var c = w.countries[x.ci], cl = c.clubs[x.id], ready = careerSquadsReady(x.ci);
+      return '<div class="car-job"><div><b>'+c.flag+' '+esc(cl.n)+'</b><br><span class="section-note">'+esc(c.tiers[x.t].name)+(ready ? ' · '+careerRefTeam(careerRef(x.ci, x.id)).ovr+' OVR' : '')+'</span></div>'+
+        '<button class="btn btn-primary" data-action="career-offer" data-i="'+i+'"'+(ready ? '' : ' disabled')+'>'+(ready ? 'Take the job' : 'Loading…')+'</button></div>'; }).join('')+
+    '<p class="section-note">Your club is '+careerOvr(career.club)+' OVR. Want to stay? Just start the next season.</p></div>';
+}
+function careerOfferTake(i){
+  var o = career && career.offers, x = o && o.season===career.season && o.list[i];
+  if(!x || !career.seasonOver || career.seasonOver.sacked || !careerSquadsReady(x.ci)) return;
+  var n = careerWorld().countries[x.ci].clubs[x.id].n;
+  askConfirm("Leave "+careerClub(career.club).n+" and manage "+n+" from "+careerSeasonLabel(career.season+1)+"? You get their squad and a new budget. Your players and money stay behind. You keep your trophies and CM Coins.", function(){ careerTakeJob(x.id, x.ci); });
+}
+/* A job in another country: that country's leagues take over, and the one you
+   leave is kept as it was in case you come back. */
+function careerMoveCountry(ci){
+  var was = career.abroad = career.abroad || {};
+  was[career.country] = {pyr:career.nextPyr || career.pyr, rt:career.rt || {}};
+  var there = was[ci] || {};
+  career.country = ci;
+  career.pyr = there.pyr || careerCountry().tiers.map(function(t){ return t.groups.map(function(g){ return g.slice(); }); });
+  career.rt = there.rt || {};
+  delete was[ci]; delete career.nextPyr;
+  career.topOrder = null; career.lastChamps = null;
+  if(career.prev) career.prev = {cont:career.prev.cont || {}};
+}
+function careerTakeJob(id, ci){
+  var offer = ci!=null;
+  if(!career || !career.seasonOver || (!career.seasonOver.sacked && !offer)) return;
   var from = careerClub(career.club).n;
   career.squad.concat((career.loanedOut || []).map(function(x){ return x.p; })).forEach(function(p){ delete career.taken[p.k]; });
+  if(offer && ci!==career.country) careerMoveCountry(ci);
+  career.offers = null; career.conAsk = null;
   career.club = id; career.name = careerClub(id).n;
   career.squad = careerRosterFresh(id);
   career.xi = null; career.subs = null; career.slotRole = null; career.slotPos = null; career.slotXY = null; career.loanedOut = []; career.acadLv = 1;
@@ -8335,7 +8402,7 @@ function careerOverviewHTML(){
       (so.trophy ? '<div class="ucl-reward">'+(so.trophy.cm ? 'You earned CM Coins for your first '+esc(so.trophy.name)+' title!' : 'You\'ve won the '+esc(so.trophy.name)+' before, so no CM Coins this time. Win a new trophy for more.')+'</div>' : '')+
     '</div>'+
     (so.warn ? '<div class="car-hint" style="position:static;margin:10px 0;">⚠️ <b>The board is not happy.</b> They expected you to finish '+ordinal(so.exp)+'. Do much better next season or you\'ll be sacked.</div>' : '')+
-    (so.sacked ? careerSackedHTML() : '<div class="ucl-actions"><button class="btn btn-primary" data-action="career-next">Start season '+careerSeasonLabel(career.season+1)+'</button><button class="btn" data-action="career-tab" data-tab="leagues">See every division</button><button class="btn" data-action="career-tab" data-tab="transfers">Transfers</button></div>');
+    (so.sacked ? careerSackedHTML() : careerOffersHTML()+'<div class="ucl-actions"><button class="btn btn-primary" data-action="career-next">Start season '+careerSeasonLabel(career.season+1)+'</button><button class="btn" data-action="career-tab" data-tab="leagues">See every division</button><button class="btn" data-action="career-tab" data-tab="transfers">Transfers</button></div>');
   } else if(career.coachEvent){
     main = careerCoachEventHTML();
   } else if(careerNextEvent()){
@@ -9471,6 +9538,7 @@ document.getElementById("app").addEventListener("click", function(e){
     case "career-conpop-all": if(career){ careerLeavingSoon().forEach(careerRenewNow); saveCareer(); careerConPopRedraw(); } break;
     case "career-conpop-close": state.careerConPop = null; render(); break;
     case "career-conpop-go": state.careerConPop = null; careerNextSeason(); break;
+    case "career-offer": careerOfferTake(+t.getAttribute("data-i")); break;
     case "career-job": careerTakeJob(+t.getAttribute("data-id")); break;
     case "career-quit": careerQuit(); break;
     case "career-formation":
