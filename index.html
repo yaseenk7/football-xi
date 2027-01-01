@@ -5474,6 +5474,30 @@ function careerBaseRating(c, club){
 /* Typical spending money in a division: about €100M in the Premier League,
    a third of that one division down, and so on. */
 function careerScale(c, tier){ return 100e6*c.money*Math.pow(0.33, tier); }
+/* The transfer budget you get when you take over a club. It grows with the
+   division's money and the club's rating; the richest clubs also have a least
+   budget of their own (in millions, from the year they became that rich). */
+var CAREER_RICH = {
+  "England":{"Manchester City":[250,2009], "Chelsea":[250,2004], "Liverpool":[230], "Arsenal":[220], "Manchester United":[200,2014], "Newcastle United":[150,2022], "Tottenham Hotspur":[150], "Aston Villa":[110,2020]},
+  "Spain":{"Real Madrid":[250,2009], "Barcelona":[170,2009], "Atlético Madrid":[140]},
+  "Germany":{"Bayern Munich":[190], "Borussia Dortmund":[110], "Bayer Leverkusen":[110], "RB Leipzig":[110]},
+  "Italy":{"Juventus":[130], "Inter Milan":[130], "AC Milan":[120], "Napoli":[120], "Roma":[95], "Atalanta":[90]},
+  "France":{"Paris Saint-Germain":[200,2012], "Marseille":[80], "Monaco":[75], "Lyon":[65]},
+  "Saudi Arabia":{"Al-Hilal":[220,2023], "Al-Nassr":[200,2023], "Al-Ittihad":[180,2023], "Al-Ahli":[180,2023], "Al-Qadsiah":[120,2024], "Neom":[120,2025]},
+  "Portugal":{"Benfica":[65], "Sporting CP":[65], "Porto":[55]},
+  "Netherlands":{"Ajax":[55], "PSV Eindhoven":[55], "Feyenoord":[45]},
+  "Turkey":{"Galatasaray":[80,2022], "Fenerbahçe":[80,2022], "Beşiktaş":[50,2022]},
+  "Brazil":{"Flamengo":[55,2019], "Palmeiras":[55,2019], "Botafogo":[40,2023]},
+  "United States":{"Inter Miami CF":[50,2023]}
+};
+function careerBudgetMult(){ var y = careerEraInfo().sy || careerEraNow() || 2026; return y>=2010 ? 1.5 : 1.25; }
+function careerBudget(c, tier, ovr, name){
+  var v = careerScale(c, tier)*0.5*careerBudgetMult()*Math.pow(1.12, ovr-careerTierBase(c, tier));
+  var x = (CAREER_RICH[c.name] || {})[name], y = careerEraInfo().sy || careerEraNow() || 2026;
+  if(x && y>=(x[1] || 2018)) v = Math.max(v, x[0]*1e6*Math.pow(0.33, tier));
+  var st = v>=1e7 ? 1e6 : v>=1e6 ? 1e5 : 1e4;
+  return Math.round(v/st)*st;
+}
 /* Market value from rating: about €200K for a 60, €1.6M for a 70,
    €12M for an 80, €35M for an 85 and €100M for a 90. */
 function careerValue(r){
@@ -6703,8 +6727,8 @@ function careerTakeJob(id, ci){
   career.jobs = (career.jobs || []).concat([{season:career.season, from:from, to:career.name}]);
   _careerTeamCache = {}; _careerMarket = null;
   careerNextSeason();
-  var c = careerCountry(), ovr = careerOvr(id), base = careerTierBase(c, career.tier);
-  career.money = Math.round(careerScale(c, career.tier)*0.5*Math.pow(1.12, ovr-base)/10000)*10000;
+  var c = careerCountry(), ovr = careerOvr(id);
+  career.money = careerBudget(c, career.tier, ovr, career.name);
   career.coachNews = "Welcome to "+career.name+"! A fresh start: new squad, new budget.";
   saveCareer(); render();
 }
@@ -6839,8 +6863,8 @@ function careerStart(ci, clubId){
   career.squad = careerRosterFresh(clubId);
   careerAcadInit();
   career.academy = careerAcademyIntake();
-  var ovr = careerOvr(clubId), base = careerTierBase(c, career.tier);
-  career.money = Math.round(careerScale(c, career.tier)*0.5*Math.pow(1.12, ovr-base)/10000)*10000;
+  var ovr = careerOvr(clubId);
+  career.money = careerBudget(c, career.tier, ovr, career.name);
   careerSetupCups();
   saveCareer();
   state.careerTab = "overview"; state.careerPick = null;
@@ -8365,7 +8389,7 @@ function careerSetupHTML(){
   return head+'<div class="card mcard"><div class="car-pick-head">'+back+'<h3>'+c.flag+' '+esc(c.name)+'</h3></div>'+
     '<div class="car-tabs">'+divs+'</div>'+groups+
     '<p class="section-note" style="margin:8px 0;">Division '+(t+1)+' of '+c.tiers.length+' · '+tier.groups.reduce(function(s, x){ return s+x.length; }, 0)+' clubs'+
-      ' · typical budget '+fmtMoney(S*0.5)+'</p>'+
+      ' · typical budget '+fmtMoney(S*0.5*careerBudgetMult())+'</p>'+
     '<ul class="car-list">'+rows+'</ul></div>';
 }
 /* Club level and starting budget before the career starts, for the setup list. */
@@ -8373,7 +8397,7 @@ function careerPreviewClubs(c, t, ids){
   return ids.map(function(id){
     var club = c.clubs[id], players = careerClubPlayers(c, club, careerBaseRating(c, club));
     var team = careerBestXI(players, "4-3-3", club.n, "", "#000"), ovr = Math.round(teamStrength(team).ovr);
-    var budget = Math.round(careerScale(c, t)*0.5*Math.pow(1.12, ovr-careerTierBase(c, t))/10000)*10000;
+    var budget = careerBudget(c, t, ovr, club.n);
     return {club:club, ovr:ovr, budget:budget};
   }).sort(function(a, b){ return b.ovr-a.ovr; });
 }
