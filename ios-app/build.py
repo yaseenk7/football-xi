@@ -21,10 +21,16 @@ COPY += sorted(n for n in os.listdir(SITE) if re.match(r"career-(world(-[a-z0-9]
 
 APP_CSS = ("<style id=\"fxi-app\">"
            "body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + var(--fxi-ad,0px)) env(safe-area-inset-left);}"
+           # a strip behind the clock and battery, so the page doesn't scroll through them
+           "body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:89;}"
+           # "body .x": the game's own styles come later in the page, so these must be stronger
+           "body .iap-flash{top:calc(18px + env(safe-area-inset-top));}"
            "#fxi-toast .toast{bottom:calc(18px + env(safe-area-inset-bottom) + var(--fxi-ad,0px));}"
            # keep pop-ups clear of the ad banner
-           ".confirm-backdrop,.neg-wrap{padding-bottom:calc(18px + env(safe-area-inset-bottom) + var(--fxi-ad,0px));}"
-           ".prof-card{max-height:calc(86vh - 2*var(--fxi-ad,0px));}"
+           "body .confirm-backdrop,body .neg-wrap{padding-bottom:calc(18px + env(safe-area-inset-bottom) + var(--fxi-ad,0px));}"
+           "body .start-bar{bottom:calc(14px + env(safe-area-inset-bottom) + var(--fxi-ad,0px));}"
+           "body .car-hint{top:calc(8px + env(safe-area-inset-top));}"
+           "body .prof-card{max-height:calc(86vh - 2*var(--fxi-ad,0px));}"
            "</style>")
 
 
