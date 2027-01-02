@@ -23,6 +23,8 @@ APP_CSS = ("<style id=\"fxi-app\">"
            "body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + var(--fxi-ad,0px)) env(safe-area-inset-left);}"
            # a strip behind the clock and battery, so the page doesn't scroll through them
            "body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:89;}"
+           # and one under the ad banner, only while an ad is showing
+           "body::after{content:'';position:fixed;bottom:0;left:0;right:0;height:min(env(safe-area-inset-bottom),var(--fxi-ad,0px));background:var(--bg);z-index:89;}"
            # "body .x": the game's own styles come later in the page, so these must be stronger
            "body .iap-flash{top:calc(18px + env(safe-area-inset-top));}"
            "#fxi-toast .toast{bottom:calc(18px + env(safe-area-inset-bottom) + var(--fxi-ad,0px));}"
