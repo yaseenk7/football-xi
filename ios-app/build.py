@@ -74,17 +74,17 @@ def build():
                             r"(!/(^|\\.)footballxi\\.co$/.test(location.hostname) && !window.Capacitor)", text, name, 1)
             # the AdMob banner (admob.js): told which screen is open after every render
             text = must_sub(r"(try\{ renderInner\(\); \} finally \{ trkRender\([^\n]*\); \})",
-                            r"\1\n  try{ if(window.fxiAds) fxiAds(state.screen, (sb && !isOnline()) || !playerName()); }catch(e){}", text, name, 1)
+                            r"\1\n  try{ if(window.fxiAds) fxiAds(state.screen, (sb && !isOnline()) || !playerName(), career ? career.season+':'+career.round : '', !!state.careerSkipping); }catch(e){}", text, name, 1)
             text = must_sub(r"</head><body>", '<script src="admob.js"></script></head><body>', text, name, 1)
             text = must_sub(r"</head><body>", APP_CSS + "</head><body>", text, name, 1)
         open(p, "w", encoding="utf-8").write(text)
     ads_js = open(os.path.join(HERE, "admob.js"), encoding="utf-8").read()
-    open(os.path.join(WWW, "admob.js"), "w", encoding="utf-8").write(ads_js.replace("__BANNER_ID__", ADS["bannerId"]))
+    open(os.path.join(WWW, "admob.js"), "w", encoding="utf-8").write(ads_js.replace("__BANNER_ID__", ADS["bannerId"]).replace("__VIDEO_ID__", ADS["videoId"]).replace("__VIDEO_MINUTES__", str(ADS["videoEveryMinutes"])))
     plist = os.path.join(HERE, "ios", "App", "App", "Info.plist")
     text = open(plist, encoding="utf-8").read()
     text = must_sub(r"(<key>GADApplicationIdentifier</key>\s*<string>)[^<]*", r"\g<1>" + ADS["appId"], text, "Info.plist", 1)
     open(plist, "w", encoding="utf-8").write(text)
-    if GOOGLE_TEST in ADS["appId"] or GOOGLE_TEST in ADS["bannerId"]:
+    if any(GOOGLE_TEST in ADS[k] for k in ("appId", "bannerId", "videoId")):
         print("*** TEST ADS: put the real AdMob IDs in admob.json before uploading to Apple ***")
     left = [n for n in ["index.html", "about.html", "privacy.html"]
             if re.search(r"googlesyndication|googletagmanager|consent\.js", open(os.path.join(WWW, n), encoding="utf-8").read())]

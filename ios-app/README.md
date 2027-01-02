@@ -7,9 +7,10 @@ internet).
 
 Differences from the website:
 
-- No AdSense, Google Analytics or cookie banner. Ads come from AdMob instead: one
-  banner, never on matches, drafts, packs, the Store or log-in, and gone with No Ads
-  (`admob.js`).
+- No AdSense, Google Analytics or cookie banner. Ads come from AdMob instead: a
+  banner, and a full-screen ad at the first break after every 3 minutes
+  (`videoEveryMinutes`). Never on matches, drafts, packs, the Store or log-in, and
+  gone with No Ads (`admob.js`).
 - The page leaves room for the iPhone notch and home bar.
 - The game's own play counter (the dashboard) also counts app players.
 
@@ -39,8 +40,8 @@ Needs an Apple Developer account ($99 a year, developer.apple.com).
 `admob.json` starts with Google's **test** IDs, which show pretend ads and earn
 nothing. In AdMob (the account owner does this):
 
-1. Add the iPhone app, then make one **Banner** ad unit.
-2. Put the app ID (`ca-app-pub-...~...`) and banner ID (`ca-app-pub-.../...`) in
+1. Add the iPhone app, then make one **Banner** and one **Interstitial** ad unit.
+2. Put the app ID (`ca-app-pub-...~...`) banner ID and interstitial ID (`ca-app-pub-.../...`, as `videoId`) in
    `admob.json`, then run `npm run build`. It warns you while test IDs are in there.
 3. In AdMob → Privacy & messaging, set up the European consent message. The app
    shows no ads when Google's consent check fails.

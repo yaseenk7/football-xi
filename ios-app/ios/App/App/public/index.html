@@ -9427,7 +9427,7 @@ function renderAchievements(root){
 function render(){
   var _t0 = performance.now();
   try{ renderInner(); } finally { trkRender(_lastTrackedScreen, performance.now()-_t0); }
-  try{ if(window.fxiAds) fxiAds(state.screen, (sb && !isOnline()) || !playerName()); }catch(e){}
+  try{ if(window.fxiAds) fxiAds(state.screen, (sb && !isOnline()) || !playerName(), career ? career.season+':'+career.round : '', !!state.careerSkipping); }catch(e){}
   try{ achCheck(); }catch(e){}
 }
 function renderInner(){
