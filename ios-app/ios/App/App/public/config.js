@@ -11,6 +11,6 @@ window.FXI_CONFIG = {
      RevenueCat > Project > API keys. iPhone app: "appl_...". Website (Web Billing
      with Stripe): "rcb_...". Leave them empty and the Store shows "Coming soon".
      NEVER put a RevenueCat secret key ("sk_...") here. */
-  revenuecatIosKey: "",
+  revenuecatIosKey: "appl_DQPyYSXxvDjzUgyXebNQADGCzeu",
   revenuecatWebKey: ""
 };

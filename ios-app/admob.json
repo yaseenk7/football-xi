@@ -1,0 +1,5 @@
+{
+  "_about": "AdMob IDs for the iPhone app (public, they sit inside the app). These two are Google's own TEST IDs: they show pretend ads that earn nothing. Swap both for the real ones from AdMob before uploading to Apple.",
+  "appId": "ca-app-pub-3940256099942544~1458002511",
+  "bannerId": "ca-app-pub-3940256099942544/2435281174"
+}

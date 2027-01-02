@@ -66,6 +66,11 @@ Data collection: **Yes, we collect data.**
 | Usage Data → Product Interaction (screens and buttons used) | Analytics | No | No |
 | Diagnostics → Other Diagnostic Data (error reports, load times) | Analytics | No | No |
 
+**From the first version with ads (AdMob) and purchases (RevenueCat)**, also go through
+Google's and RevenueCat's own App Privacy guides and add what they list (for example
+Device ID, Advertising Data, Coarse Location, Purchase History). The age rating
+questions also ask about advertising: answer **Yes**.
+
 No real email addresses are collected: accounts use only a username and a password.
 
 ## Age rating

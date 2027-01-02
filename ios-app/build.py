@@ -9,7 +9,7 @@
 
 `npm run build` does all three steps.
 """
-import os, re, shutil, sys
+import json, os, re, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.dirname(HERE)
@@ -20,9 +20,16 @@ COPY = ["index.html", "about.html", "privacy.html", "config.js", "vendor"]
 COPY += sorted(n for n in os.listdir(SITE) if re.match(r"career-(world(-[a-z0-9]+)?\.js|squads(-[a-z0-9]+)?)$", n))
 
 APP_CSS = ("<style id=\"fxi-app\">"
-           "body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}"
-           "#fxi-toast .toast{bottom:calc(18px + env(safe-area-inset-bottom));}"
+           "body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + var(--fxi-ad,0px)) env(safe-area-inset-left);}"
+           "#fxi-toast .toast{bottom:calc(18px + env(safe-area-inset-bottom) + var(--fxi-ad,0px));}"
+           # keep pop-ups clear of the ad banner
+           ".confirm-backdrop,.neg-wrap{padding-bottom:calc(18px + env(safe-area-inset-bottom) + var(--fxi-ad,0px));}"
+           ".prof-card{max-height:calc(86vh - 2*var(--fxi-ad,0px));}"
            "</style>")
+
+
+ADS = json.load(open(os.path.join(HERE, "admob.json"), encoding="utf-8"))
+GOOGLE_TEST = "ca-app-pub-3940256099942544"
 
 
 def must_sub(pattern, repl, text, name, count=0, flags=re.S):
@@ -65,8 +72,20 @@ def build():
             # the game's own play counter (Supabase) only runs on footballxi.co: let it run in the app too
             text = must_sub(r"!/\(\^\|\\\.\)footballxi\\\.co\$/\.test\(location\.hostname\)",
                             r"(!/(^|\\.)footballxi\\.co$/.test(location.hostname) && !window.Capacitor)", text, name, 1)
+            # the AdMob banner (admob.js): told which screen is open after every render
+            text = must_sub(r"(try\{ renderInner\(\); \} finally \{ trkRender\([^\n]*\); \})",
+                            r"\1\n  try{ if(window.fxiAds) fxiAds(state.screen, (sb && !isOnline()) || !playerName()); }catch(e){}", text, name, 1)
+            text = must_sub(r"</head><body>", '<script src="admob.js"></script></head><body>', text, name, 1)
             text = must_sub(r"</head><body>", APP_CSS + "</head><body>", text, name, 1)
         open(p, "w", encoding="utf-8").write(text)
+    ads_js = open(os.path.join(HERE, "admob.js"), encoding="utf-8").read()
+    open(os.path.join(WWW, "admob.js"), "w", encoding="utf-8").write(ads_js.replace("__BANNER_ID__", ADS["bannerId"]))
+    plist = os.path.join(HERE, "ios", "App", "App", "Info.plist")
+    text = open(plist, encoding="utf-8").read()
+    text = must_sub(r"(<key>GADApplicationIdentifier</key>\s*<string>)[^<]*", r"\g<1>" + ADS["appId"], text, "Info.plist", 1)
+    open(plist, "w", encoding="utf-8").write(text)
+    if GOOGLE_TEST in ADS["appId"] or GOOGLE_TEST in ADS["bannerId"]:
+        print("*** TEST ADS: put the real AdMob IDs in admob.json before uploading to Apple ***")
     left = [n for n in ["index.html", "about.html", "privacy.html"]
             if re.search(r"googlesyndication|googletagmanager|consent\.js", open(os.path.join(WWW, n), encoding="utf-8").read())]
     if left:
@@ -105,6 +124,49 @@ def vendor():
         text = must_sub(r'path: "[^"]*node_modules/@revenuecat/purchases-capacitor"', 'path: "symlinks/revenuecat-purchases-capacitor"', text, "Package.swift", 1)
         open(app_pkg, "w", encoding="utf-8").write(text)
         print("RevenueCat plugin copied into", rc_dst)
+
+    vendor_admob(spm)
+
+
+def vendor_admob(spm):
+    """Copy the AdMob plugin in without its "native ads" part. We only use banners,
+    and that part needs webview-native-ui/engine, which uses a private Apple API by
+    default: a reason for App Review to say no."""
+    src = os.path.join(HERE, "node_modules", "@capacitor-community", "admob")
+    dst = os.path.join(spm, "symlinks", "capacitor-community-admob")
+    if os.path.islink(dst) or os.path.isfile(dst):
+        os.remove(dst)
+    elif os.path.isdir(dst):
+        shutil.rmtree(dst)
+    os.makedirs(dst)
+    shutil.copytree(os.path.join(src, "ios", "Sources"), os.path.join(dst, "ios", "Sources"), ignore=shutil.ignore_patterns("NativeAds"))
+    shutil.copy2(os.path.join(src, "LICENSE"), dst)
+    p = os.path.join(dst, "ios", "Sources", "AdMobPlugin", "AdMobPlugin.swift")
+    t, n = open(p, encoding="utf-8").read(), "AdMobPlugin.swift"
+    t = must_sub(r"import WebViewNativeUIEngine\n", "", t, n, 1)
+    t = must_sub(r" *CAPPluginMethod\(name: \"\w*NativeAd\w*\"[^\n]*\n", "", t, n)
+    t = must_sub(r" *private let nativeAdExecutor[^\n]*\n *private var nativeAdDocument[^\n]*\n", "", t, n, 1)
+    t = must_sub(r"    deinit \{.*?\n    \}\n\n", "", t, n, 1)
+    t = must_sub(r" *nativeAdExecutor\.plugin = self\n", "", t, n, 1)
+    t = must_sub(r"\n    // MARK: Native ads research preview.*\Z", "}\n", t, n, 1)
+    open(p, "w", encoding="utf-8").write(t)
+    pkg = open(os.path.join(src, "Package.swift"), encoding="utf-8").read()
+    n = "AdMob Package.swift"
+    pkg = must_sub(r" *\.package\(url: \"[^\"]*webview-native-ui[^\n]*\n", "", pkg, n, 1)
+    pkg = must_sub(r" *\.product\(name: \"WebViewNativeUIEngine\"[^\n]*\n", "", pkg, n, 1)
+    pkg = must_sub(r"\.package\([^\n]*(ionic-team/capacitor|capacitor-ios)[^\n]*\),", '.package(name: "capacitor-ios", path: "../capacitor-ios"),', pkg, n, 1)
+    pkg = must_sub(r'(name: "Capacitor", package: )"[^"]*"', r'\1"capacitor-ios"', pkg, n, 1)
+    pkg = must_sub(r",\s*\.testTarget\(.*?path: \"ios/Tests/[^\"]*\"\)", "", pkg, n, 1)
+    open(os.path.join(dst, "Package.swift"), "w", encoding="utf-8").write(pkg)
+    for root, _, files in os.walk(dst):
+        for f in files:
+            if f.endswith(".swift") and re.search(r"NativeUI|nativeAd|NativeAd|webview-native", open(os.path.join(root, f), encoding="utf-8").read()):
+                sys.exit("build.py: native ads code still in " + f)
+    app_pkg = os.path.join(spm, "Package.swift")
+    text = open(app_pkg, encoding="utf-8").read()
+    text = must_sub(r'path: "[^"]*node_modules/@capacitor-community/admob"', 'path: "symlinks/capacitor-community-admob"', text, "Package.swift", 1)
+    open(app_pkg, "w", encoding="utf-8").write(text)
+    print("AdMob plugin copied into", dst)
 
 
 if __name__ == "__main__":
